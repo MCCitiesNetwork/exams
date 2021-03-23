@@ -8,7 +8,7 @@ import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
 import codes.bronze.mc.exams.hook.event.ExamConcludeEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignRemoveEvent;
-import codes.bronze.mc.exams.lang.Lang;
+import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.util.Format;
 import codes.bronze.mc.exams.yaml.YamlReaderExamData;
@@ -319,7 +319,7 @@ public final class Examiner implements State, Listener {
 
         if (takingExams.containsKey(event.getPlayer().getUniqueId())) {
 
-            plugin.sendMessage(event.getPlayer(), Lang.ERROR__SIGN__ALREADY_TAKING_EXAM);
+            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__ALREADY_TAKING_EXAM);
 
             return;
         }
@@ -331,14 +331,14 @@ public final class Examiner implements State, Listener {
                     .collect(Collectors.joining(", "));
 
 
-            plugin.sendMessage(event.getPlayer(), Lang.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", required);
+            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", required);
 
             return;
         }
 
         if (data.get().getMetadata().getCost() > 0.0 && !plugin.getExchange().charge(event.getPlayer(), data.get().getMetadata().getCost())) {
 
-            plugin.sendMessage(event.getPlayer(), Lang.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
+            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
                 NumberFormat.getCurrencyInstance().format(data.get().getMetadata().getCost()));
 
             return;

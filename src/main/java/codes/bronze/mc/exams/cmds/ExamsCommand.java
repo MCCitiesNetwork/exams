@@ -13,7 +13,7 @@ import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.Question;
-import codes.bronze.mc.exams.lang.Lang;
+import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -44,25 +44,25 @@ import java.util.logging.Level;
     public void answer(final Player player, char letter) {
         final Optional<Exam> exam = plugin.getExaminer().retrieveExam(player);
         if (!exam.isPresent()) {
-            plugin.sendMessage(player, Lang.ERROR__ANSWER__NOT_TAKING_EXAM);
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
 
         final OptionalInt index = Format.asResponseIdx(letter);
         if (!index.isPresent()) {
-            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_CHARACTER);
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_CHARACTER);
             return;
         }
 
         final Optional<Question> question = exam.flatMap(Exam::getQuestion);
         if (!question.isPresent()) {
-            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
 
             return;
         }
 
         if (!question.get().getResponseAt(index.getAsInt()).isPresent()) {
-            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_LETTER,
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_LETTER,
 
                 "{first_letter}", "A", "{final_letter}",
                 question.map(q -> q.getResponse().size() - 1).flatMap(Format::asResponseLet).map(Objects::toString).orElse("Z"));
@@ -73,7 +73,7 @@ import java.util.logging.Level;
         final boolean accepted = exam.get().acceptResponse(index.getAsInt());
         if (!accepted) {
 
-            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
 
             return; // invalid state
         }
@@ -86,12 +86,12 @@ import java.util.logging.Level;
 
             if (!exam.get().passing()) {
 
-                plugin.sendMessage(player, Lang.MESSAGE__EXAM__FAIL);
+                plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
 
                 return;
             }
 
-            plugin.sendMessage(player, Lang.MESSAGE__EXAM__PASS);
+            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__PASS);
 
             plugin.getExaminer().awardPassCommands(exam.get());
         }
@@ -105,26 +105,26 @@ import java.util.logging.Level;
     public void create(final Player player, @Values("@exams") String examName) {
         final Block target = player.getTargetBlockExact(5);
         if (target == null || !Tag.SIGNS.isTagged(target.getType())) {
-            plugin.sendMessage(player, Lang.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
+            plugin.sendMessage(player, MessageKeys.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
             return;
         }
 
 
         final Optional<ExamData> exam = plugin.getExaminer().findExamByName(examName);
         if (!exam.isPresent()) {
-            plugin.sendMessage(player, Lang.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
+            plugin.sendMessage(player, MessageKeys.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
             return;
         }
 
         final Optional<String> result = plugin.getExaminer().createExamSign(target, exam.get(), player);
         if (!result.isPresent()) {
 
-            plugin.sendMessage(player, Lang.MESSAGE__CREATE__SUCCESSFUL);
+            plugin.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
 
             return;
         }
 
-        plugin.sendMessage(player, Lang.ERROR__CREATE__FAIL, "{reason}", result.get());
+        plugin.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
     }
 
 
@@ -134,11 +134,11 @@ import java.util.logging.Level;
         try {
             plugin.reloadPlugin();
 
-            plugin.sendMessage(sender, Lang.MESSAGE__RELOAD__SUCCESSFUL);
+            plugin.sendMessage(sender, MessageKeys.MESSAGE__RELOAD__SUCCESSFUL);
         } catch (final Exception ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to reload plugin", ex);
 
-            plugin.sendMessage(sender, Lang.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
+            plugin.sendMessage(sender, MessageKeys.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
         }
     }
 

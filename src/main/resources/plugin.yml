@@ -2,7 +2,7 @@ name: "xExams"
 main: "codes.bronze.mc.exams.ExamsPlugin"
 
 version: "@version@"
-authors: [ "Bronze" ]
+authors: [ "Bronze", "andrewandy" ]
 website: "https://www.bronze.codes/"
 
 api-version: "1.13"
