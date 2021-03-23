@@ -9,6 +9,7 @@ import co.aikar.commands.annotation.Default;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
 import co.aikar.commands.annotation.Values;
+import codes.bronze.mc.exams.Examiner;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
@@ -20,6 +21,7 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -154,6 +156,21 @@ public final class ExamsCommand extends BaseCommand {
         }
 
         plugin.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
+    }
+
+    @CommandAlias("delsign")
+    @CommandPermission("exams.command.deletesign")
+    public void delSign(final Player player) {
+        final Examiner examiner = plugin.getExaminer();
+        final Block block = player.getTargetBlockExact(plugin.getGlobalSettings().deleteSignMaxDistance());
+        if (block == null) {
+            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+            return;
+        }
+        final Optional<String> deletionFailureMessage = examiner.deleteExamSign(block);
+        if (deletionFailureMessage.isPresent()) {
+            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+        }
     }
 
 

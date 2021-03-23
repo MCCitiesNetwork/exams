@@ -8,6 +8,7 @@ plugin :
   # Other locale files can be added, and the plugin will use those based on the client's locale.
   default-lang : "en-US"
   signs-header : "&8&l[&f&lExam&8&l]"
+  del-sign-max-distance: 5
 
 forms :
   question :

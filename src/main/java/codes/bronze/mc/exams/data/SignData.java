@@ -1,5 +1,6 @@
 package codes.bronze.mc.exams.data;
 
+import codes.bronze.mc.exams.util.BlockPosition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -8,16 +9,16 @@ import java.util.Objects;
 
 public final class SignData {
 
-    public final @NotNull String sign;
+    public final @NotNull BlockPosition sign;
     public final @NotNull String exam;
 
 
-    public SignData(@NotNull final String sign, @NotNull final String exam) {
+    public SignData(@NotNull final BlockPosition sign, @NotNull final String exam) {
         this.sign = sign;
         this.exam = exam;
     }
 
-    public SignData(@NotNull final Map.Entry<String, String> entry) {
+    public SignData(@NotNull final Map.Entry<BlockPosition, String> entry) {
         this(entry.getKey(), entry.getValue());
     }
 

@@ -14,10 +14,11 @@ error :
     not-enough-money : "You need {required} to take this exam"
     missing-needed-exams : "You need to pass the following exams first: {required}"
     already-taking-exam : "You are already taking an exam, complete it first!"
+    no-sign-found : "No sign was found"
 
 message :
   exam :
-    score: "Exam Result: {result}"
+    score : "Exam Result: {result}"
     fail : "You have failed the exam ;("
     pass : "You passed the exam!! Good Job!"
   create :

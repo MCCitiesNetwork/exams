@@ -5,6 +5,7 @@ import co.aikar.commands.BukkitCommandIssuer;
 import co.aikar.commands.PaperCommandManager;
 import co.aikar.locales.MessageKeyProvider;
 import codes.bronze.mc.exams.cmds.ExamsCommand;
+import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.Question;
 import codes.bronze.mc.exams.hook.Exchange;
@@ -12,6 +13,7 @@ import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.util.Format;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -40,6 +42,7 @@ public final class ExamsPlugin extends JavaPlugin {
     private final Replacer replacer = new Replacer();
 
     private final Examiner examiner = new Examiner(this);
+    private GlobalSettings globalSettings;
 
 
     private PaperCommandManager commands;
@@ -51,6 +54,8 @@ public final class ExamsPlugin extends JavaPlugin {
 
         getConfig().options().copyDefaults(false);
         getConfig().setDefaults(new YamlConfiguration());
+        setupSettingsObject();
+
     }
 
     @Override
@@ -71,6 +76,20 @@ public final class ExamsPlugin extends JavaPlugin {
         loadStorageLanguageFiles();
     }
 
+    @Override
+    public void reloadConfig() {
+        super.reloadConfig();
+        setupSettingsObject();
+    }
+
+    private void setupSettingsObject() {
+        ConfigurationSection section = getConfig().getConfigurationSection("plugin");
+        if (section == null) {
+            section = getConfig().createSection("plugin");
+        }
+        this.globalSettings = new GlobalSettings(section);
+    }
+
     @NotNull
     @Contract(pure = true)
     public Exchange getExchange() {
@@ -87,6 +106,12 @@ public final class ExamsPlugin extends JavaPlugin {
     @Contract(pure = true)
     public Replacer getReplacer() {
         return replacer;
+    }
+
+    @NotNull
+    @Contract(pure = true)
+    public GlobalSettings getGlobalSettings() {
+        return globalSettings;
     }
 
 
@@ -174,7 +199,7 @@ public final class ExamsPlugin extends JavaPlugin {
 
         this.commands.getLocales()
                 .setDefaultLocale(Locale.forLanguageTag(Optional
-                        .ofNullable(getConfig().getString("plugin.default-lang"))
+                        .ofNullable(globalSettings.defaultLanguage())
                         .orElse("en-US")));
 
 

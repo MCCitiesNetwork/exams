@@ -21,6 +21,7 @@ public enum MessageKeys implements MessageKeyProvider {
     ERROR__SIGN__NOT_ENOUGH_MONEY,
     ERROR__SIGN__MISSING_NEEDED_EXAMS,
     ERROR__SIGN__ALREADY_TAKING_EXAM,
+    ERROR__SIGN__NO_SIGN_FOUND,
 
 
     MESSAGE__CREATE__SUCCESSFUL,

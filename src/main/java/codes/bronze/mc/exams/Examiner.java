@@ -10,6 +10,7 @@ import codes.bronze.mc.exams.hook.event.ExamConcludeEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignRemoveEvent;
 import codes.bronze.mc.exams.lang.MessageKeys;
+import codes.bronze.mc.exams.util.BlockPosition;
 import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.util.Format;
 import codes.bronze.mc.exams.yaml.YamlReaderExamData;
@@ -65,17 +66,17 @@ public final class Examiner implements State, Listener {
 
 
     private final Map<String, ExamData> exams = new HashMap<>();
-    private final Map<String, String> signs = new HashMap<>();
+    private final Map<BlockPosition, String> signs = new HashMap<>();
 
 
     private final Map<UUID, Exam> takingExams = new HashMap<>();
 
 
     @NotNull
-    private final codes.bronze.mc.exams.ExamsPlugin plugin;
+    private final ExamsPlugin plugin;
 
 
-    Examiner(@NotNull final codes.bronze.mc.exams.ExamsPlugin plugin) {
+    Examiner(@NotNull final ExamsPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -118,12 +119,12 @@ public final class Examiner implements State, Listener {
         }
 
         //noinspection ConstantConditions {bad spigot annotation}
-        if (!Colors.strip(plugin.getConfig().getString("plugin.signs-header", MARKER))
+        if (!Colors.strip(plugin.getGlobalSettings().signsHeader(MARKER))
                 .equals(Colors.strip(((Sign) block.getState()).getLine(0)).trim())) {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(exams.get(signs.get(Format.encoded(block.getLocation()))));
+        return Optional.ofNullable(exams.get(signs.get(BlockPosition.from(block))));
     }
 
 
@@ -175,7 +176,7 @@ public final class Examiner implements State, Listener {
             return Optional.of("not a sign block");
         }
 
-        if (signs.putIfAbsent(Format.encoded(block.getLocation()), exam.getName()) != null) {
+        if (signs.putIfAbsent(BlockPosition.from(block), exam.getName()) != null) {
             return Optional.of("already an exam sign");
         }
 
@@ -190,8 +191,7 @@ public final class Examiner implements State, Listener {
 
         final Sign sign = (Sign) block.getState();
 
-        //noinspection ConstantConditions {bad spigot annotation}
-        sign.setLine(0, Colors.color(plugin.getConfig().getString("plugin.signs-header", MARKER)));
+        sign.setLine(0, Colors.color(plugin.getGlobalSettings().signsHeader(MARKER)));
 
         sign.setLine(2, exam.getMetadata().getName());
 
@@ -211,7 +211,7 @@ public final class Examiner implements State, Listener {
             return Optional.of("not a sign block");
         }
 
-        if (signs.remove(Format.encoded(block.getLocation())) == null) {
+        if (signs.remove(BlockPosition.from(block)) == null) {
             return Optional.of("not an exam sign");
         }
 
@@ -267,7 +267,7 @@ public final class Examiner implements State, Listener {
             }
 
             for (final SignData data : saved) {
-                final String sign = data.sign;
+                final BlockPosition sign = data.sign;
                 final String exam = data.exam;
 
                 signs.put(sign, exam);
@@ -275,7 +275,7 @@ public final class Examiner implements State, Listener {
         } catch (final FileNotFoundException ignored) {
 
         } catch (final JsonParseException | IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to load sign datas", ex);
+            plugin.getLogger().log(Level.SEVERE, "failed to load sign data", ex);
         }
     }
 
