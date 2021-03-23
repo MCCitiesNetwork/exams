@@ -67,7 +67,10 @@ public final class Exam {
     @NotNull
     public Optional<String> getResponse() {
         return getQuestion()
-            .flatMap(question -> Optional.of(this.responses[this.questionIndex]).filter(i -> i != -1).flatMap(question::getResponseAt));
+                .flatMap(question -> Optional
+                        .of(this.responses[this.questionIndex])
+                        .filter(i -> i != -1)
+                        .flatMap(question::getResponseAt));
     }
 
 
@@ -86,7 +89,7 @@ public final class Exam {
         }
 
         YamlReaderFormData.INSTANCE.read(plugin.getConfig().getConfigurationSection("forms"))
-            .ifPresent(it -> it.send(player, plugin, question.get(), questionIndex, this.data.getQuestions().size()));
+                .ifPresent(it -> it.send(player, plugin, question.get(), questionIndex, this.data.getQuestions().size()));
 
         return true;
     }
@@ -106,6 +109,10 @@ public final class Exam {
         return getData().getResponses().equals(getResponses());
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.data, this.player);
+    }
 
     @Override
     public boolean equals(final Object o) {
@@ -118,11 +125,6 @@ public final class Exam {
 
         final Exam that = (Exam) o;
         return this.data.equals(that.data) && this.player.equals(that.player);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.data, this.player);
     }
 
 }

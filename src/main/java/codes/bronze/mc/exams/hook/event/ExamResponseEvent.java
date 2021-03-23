@@ -26,7 +26,7 @@ public final class ExamResponseEvent extends ExamEvent implements Cancellable {
         this.response = exam.getResponse().orElse(null);
 
         this.right = getExam().getData().getResponseForQuestionAt(getExam().getQuestionIndex())
-            .map(response -> response.equals(getExam().getResponses().get(getExam().getQuestionIndex()))).orElse(false);
+                .map(response -> response.equals(getExam().getResponses().get(getExam().getQuestionIndex()))).orElse(false);
     }
 
 

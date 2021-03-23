@@ -54,6 +54,13 @@ public final class ExamsPlugin extends JavaPlugin {
     }
 
     @Override
+    public void onDisable() {
+        replacer.kill();
+        exchange.kill();
+        examiner.kill();
+    }
+
+    @Override
     public void onEnable() {
         exchange.load();
         replacer.load();
@@ -63,14 +70,6 @@ public final class ExamsPlugin extends JavaPlugin {
         initializeCommandManager();
         loadStorageLanguageFiles();
     }
-
-    @Override
-    public void onDisable() {
-        replacer.kill();
-        exchange.kill();
-        examiner.kill();
-    }
-
 
     @NotNull
     @Contract(pure = true)
@@ -111,7 +110,10 @@ public final class ExamsPlugin extends JavaPlugin {
         final String message = commands.getLocales().getMessage(issuer, provider.getMessageKey());
 
         issuer.sendMessage(
-            Colors.color(replacer.set(issuer.getPlayer(), replacements.length == 0 ? message : ACFUtil.replaceStrings(message, replacements))));
+                Colors.color(replacer.set(
+                        issuer.getPlayer(),
+                        replacements.length == 0 ? message : ACFUtil.replaceStrings(message, replacements)
+                )));
     }
 
 
@@ -143,7 +145,8 @@ public final class ExamsPlugin extends JavaPlugin {
 
     private void loadStorageLanguageFiles() {
         //noinspection UnstableApiUsage
-        final File[] langs = new File(getDataFolder(), "lang").listFiles(($, name) -> getFileExtension(name).equalsIgnoreCase("yml"));
+        final File[] langs = new File(getDataFolder(), "lang").listFiles(($, name) -> getFileExtension(name).equalsIgnoreCase(
+                "yml"));
         if (langs != null && langs.length > 0) {
             for (final File lang : langs) {
                 //noinspection UnstableApiUsage
@@ -170,7 +173,9 @@ public final class ExamsPlugin extends JavaPlugin {
 
 
         this.commands.getLocales()
-            .setDefaultLocale(Locale.forLanguageTag(Optional.ofNullable(getConfig().getString("plugin.default-lang")).orElse("en-US")));
+                .setDefaultLocale(Locale.forLanguageTag(Optional
+                        .ofNullable(getConfig().getString("plugin.default-lang"))
+                        .orElse("en-US")));
 
 
         this.commands.getCommandCompletions().registerCompletion("exams", context -> getExaminer().getExamNames());
@@ -186,8 +191,13 @@ public final class ExamsPlugin extends JavaPlugin {
                 return Collections.emptyList();
             }
 
-            return IntStream.range(0, question.getResponse().size()).mapToObj(Format::asResponseLet).filter(Optional::isPresent).map(Optional::get)
-                .map(Objects::toString).collect(Collectors.toList());
+            return IntStream
+                    .range(0, question.getResponse().size())
+                    .mapToObj(Format::asResponseLet)
+                    .filter(Optional::isPresent)
+                    .map(Optional::get)
+                    .map(Objects::toString)
+                    .collect(Collectors.toList());
         });
 
 

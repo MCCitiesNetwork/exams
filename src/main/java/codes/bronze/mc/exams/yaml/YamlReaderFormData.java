@@ -15,8 +15,11 @@ public final class YamlReaderFormData implements YamlReader<FormData> {
     @NotNull
     @Override
     public Optional<FormData> read(@Nullable final ConfigurationSection yaml) {
-        return Optional.of(new FormData(string(yaml, "question.header").orElse(null), string(yaml, "question.prompt").orElse(null),
-            string(yaml, "question.choice").orElse(null), string(yaml, "question.footer").orElse(null)));
+        return Optional.of(new FormData(string(yaml, "question.header").orElse(null),
+                string(yaml, "question.prompt").orElse(null),
+                string(yaml, "question.choice").orElse(null),
+                string(yaml, "question.footer").orElse(null)
+        ));
     }
 
 }

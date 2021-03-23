@@ -23,11 +23,13 @@ public final class YamlReaderExamData implements YamlReader<ExamData> {
     @NotNull
     @Override
     public Optional<ExamData> read(@Nullable final ConfigurationSection yaml) {
-        return Optional.of(new ExamData(Optional.ofNullable(yaml).map(ConfigurationSection::getName).orElse(""),
-            section(yaml, "meta").flatMap(YamlReaderExamMeta.INSTANCE::read).orElse(ExamMeta.NONE),
-            stringList(yaml, "pass_cmds").orElse(Collections.emptyList()),
-            section(yaml, "responses").flatMap(this::readResponses).orElse(Collections.emptyList()),
-            section(yaml, "questions").flatMap(this::readQuestions).orElse(Collections.emptyList())));
+        return Optional.of(new ExamData(
+                Optional.ofNullable(yaml).map(ConfigurationSection::getName).orElse(""),
+                section(yaml, "meta").flatMap(YamlReaderExamMeta.INSTANCE::read).orElse(ExamMeta.NONE),
+                stringList(yaml, "pass_cmds").orElse(Collections.emptyList()),
+                section(yaml, "responses").flatMap(this::readResponses).orElse(Collections.emptyList()),
+                section(yaml, "questions").flatMap(this::readQuestions).orElse(Collections.emptyList())
+        ));
     }
 
 

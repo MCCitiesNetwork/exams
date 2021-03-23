@@ -28,7 +28,12 @@ public final class FormData {
 
 
     @Contract(pure = true)
-    public FormData(@Nullable final String header, @Nullable final String prompt, @Nullable final String choice, @Nullable final String footer) {
+    public FormData(
+            @Nullable final String header,
+            @Nullable final String prompt,
+            @Nullable final String choice,
+            @Nullable final String footer
+    ) {
         this.header = header;
         this.prompt = prompt;
         this.choice = choice;
@@ -61,19 +66,26 @@ public final class FormData {
     }
 
 
-    public void send(@NotNull final Player player, @NotNull final ExamsPlugin plugin, @NotNull final Question question, final int index,
-        final int count) {
+    public void send(
+            @NotNull final Player player, @NotNull final ExamsPlugin plugin, @NotNull final Question question, final int index,
+            final int count
+    ) {
         player.spigot().sendMessage(format(player, plugin, question, index, count));
     }
 
     // dear god in heaven forgive me for what Java has forced me to write.
-    public BaseComponent[] format(@NotNull final OfflinePlayer player, @NotNull final ExamsPlugin plugin, @NotNull final Question question,
-        final int index, final int count) {
+    public BaseComponent[] format(
+            @NotNull final OfflinePlayer player, @NotNull final ExamsPlugin plugin, @NotNull final Question question,
+            final int index, final int count
+    ) {
         final ComponentBuilder builder = new ComponentBuilder();
 
         if (this.header != null) {
             builder.append(component(plugin, player,
-                this.header.replace("{question_index}", String.valueOf(index + 1)).replace("{question_count}", String.valueOf(count))));
+                    this.header
+                            .replace("{question_index}", String.valueOf(index + 1))
+                            .replace("{question_count}", String.valueOf(count))
+            ));
 
             if (this.prompt != null || this.choice != null || this.footer != null) {
                 builder.append("\n", ComponentBuilder.FormatRetention.NONE);
@@ -97,7 +109,11 @@ public final class FormData {
 
 
                 final TextComponent component =
-                    component(plugin, player, this.choice.replace("{choice_letter}", String.valueOf(letter)).replace("{choice_text}", response));
+                        component(
+                                plugin,
+                                player,
+                                this.choice.replace("{choice_letter}", String.valueOf(letter)).replace("{choice_text}", response)
+                        );
                 component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/exam " + letter));
 
 
@@ -124,6 +140,10 @@ public final class FormData {
         return builder.create();
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.header, this.prompt, this.choice, this.footer);
+    }
 
     @Override
     public boolean equals(final Object o) {
@@ -135,17 +155,18 @@ public final class FormData {
         }
 
         final FormData that = (FormData) o;
-        return Objects.equals(this.header, that.header) && Objects.equals(this.prompt, that.prompt) && Objects.equals(this.choice, that.choice)
-            && Objects.equals(this.footer, that.footer);
+        return Objects.equals(this.header, that.header) && Objects.equals(this.prompt, that.prompt) && Objects.equals(
+                this.choice,
+                that.choice
+        )
+                && Objects.equals(this.footer, that.footer);
     }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.header, this.prompt, this.choice, this.footer);
-    }
-
-
-    private TextComponent component(@NotNull final ExamsPlugin plugin, @Nullable final OfflinePlayer player, @NotNull final String text) {
+    private TextComponent component(
+            @NotNull final ExamsPlugin plugin,
+            @Nullable final OfflinePlayer player,
+            @NotNull final String text
+    ) {
         return new TextComponent(TextComponent.fromLegacyText(Colors.color(plugin.getReplacer().set(player, text))));
     }
 

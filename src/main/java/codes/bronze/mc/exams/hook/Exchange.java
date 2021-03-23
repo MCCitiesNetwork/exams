@@ -13,7 +13,10 @@ public final class Exchange implements State {
 
     @Override
     public void load() {
-        final RegisteredServiceProvider<Economy> provider = Bukkit.getServer().getServicesManager().getRegistration(Economy.class);
+        final RegisteredServiceProvider<Economy> provider = Bukkit
+                .getServer()
+                .getServicesManager()
+                .getRegistration(Economy.class);
         if (provider == null) {
             throw new IllegalStateException("server missing economy!");
         }

@@ -23,6 +23,10 @@ public final class SignData {
         this(entry.getKey(), entry.getValue());
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.sign, this.exam);
+    }
 
     @Override
     public boolean equals(final Object o) {
@@ -35,11 +39,6 @@ public final class SignData {
 
         final SignData that = (SignData) o;
         return Objects.equals(this.sign, that.sign) && Objects.equals(this.exam, that.exam);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.sign, this.exam);
     }
 
 }

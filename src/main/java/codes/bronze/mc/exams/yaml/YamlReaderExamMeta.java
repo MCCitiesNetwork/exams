@@ -17,7 +17,8 @@ public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
     @Override
     public Optional<ExamMeta> read(@Nullable final ConfigurationSection yaml) {
         return Optional.of(new ExamMeta(string(yaml, "name").orElse(""), stringList(yaml, "need").orElse(Collections.emptyList()),
-            numDouble(yaml, "cost").orElse(0.0)));
+                numDouble(yaml, "cost").orElse(0.0)
+        ));
     }
 
 }

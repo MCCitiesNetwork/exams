@@ -54,7 +54,11 @@ import java.util.stream.Collectors;
 
 public final class Examiner implements State, Listener {
 
-    private static final Gson GSON = new GsonBuilder().serializeNulls().enableComplexMapKeySerialization().disableHtmlEscaping().create();
+    private static final Gson GSON = new GsonBuilder()
+            .serializeNulls()
+            .enableComplexMapKeySerialization()
+            .disableHtmlEscaping()
+            .create();
     private static final String MARKER = "[Exam]";
 
 
@@ -113,7 +117,7 @@ public final class Examiner implements State, Listener {
 
         //noinspection ConstantConditions {bad spigot annotation}
         if (!Colors.strip(plugin.getConfig().getString("plugin.signs-header", MARKER))
-            .equals(Colors.strip(((Sign) block.getState()).getLine(0)).trim())) {
+                .equals(Colors.strip(((Sign) block.getState()).getLine(0)).trim())) {
             return Optional.empty();
         }
 
@@ -219,7 +223,7 @@ public final class Examiner implements State, Listener {
 
     public void awardPassCommands(final Exam exam) {
         exam.getData().getPassCmds().stream().map(command -> plugin.getReplacer().set(exam.getPlayer(), command))
-            .forEachOrdered(command -> plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), command));
+                .forEachOrdered(command -> plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), command));
     }
 
 
@@ -245,7 +249,10 @@ public final class Examiner implements State, Listener {
 
     private void loadSigns() {
         try (final FileReader reader = new FileReader(new File(plugin.getDataFolder(), "signs.json"))) {
-            final List<SignData> saved = GSON.fromJson(reader, TypeToken.getParameterized(ArrayList.class, SignData.class).getType());
+            final List<SignData> saved = GSON.fromJson(
+                    reader,
+                    TypeToken.getParameterized(ArrayList.class, SignData.class).getType()
+            );
             if (saved == null || saved.isEmpty()) {
                 return;
             }
@@ -324,11 +331,15 @@ public final class Examiner implements State, Listener {
             return;
         }
 
-        if (!data.get().getMetadata().getNeeds().stream().allMatch(exam -> event.getPlayer().hasPermission("exams.exam." + exam))) {
+        if (!data.get().getMetadata().getNeeds().stream().allMatch(exam -> event
+                .getPlayer()
+                .hasPermission("exams.exam." + exam))) {
 
             final String required =
-                data.get().getMetadata().getNeeds().stream().map(exams::get).filter(Objects::nonNull).map(exam -> exam.getMetadata().getName())
-                    .collect(Collectors.joining(", "));
+                    data.get().getMetadata().getNeeds().stream().map(exams::get).filter(Objects::nonNull).map(exam -> exam
+                            .getMetadata()
+                            .getName())
+                            .collect(Collectors.joining(", "));
 
 
             plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", required);
@@ -336,10 +347,14 @@ public final class Examiner implements State, Listener {
             return;
         }
 
-        if (data.get().getMetadata().getCost() > 0.0 && !plugin.getExchange().charge(event.getPlayer(), data.get().getMetadata().getCost())) {
+        if (data.get().getMetadata().getCost() > 0.0 && !plugin.getExchange().charge(
+                event.getPlayer(),
+                data.get().getMetadata().getCost()
+        )) {
 
             plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
-                NumberFormat.getCurrencyInstance().format(data.get().getMetadata().getCost()));
+                    NumberFormat.getCurrencyInstance().format(data.get().getMetadata().getCost())
+            );
 
             return;
         }

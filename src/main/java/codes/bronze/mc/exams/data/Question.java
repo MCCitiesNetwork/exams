@@ -54,6 +54,11 @@ public final class Question {
     }
 
     @Override
+    public int hashCode() {
+        return Objects.hash(this.question, this.response);
+    }
+
+    @Override
     public boolean equals(final Object o) {
         if (this == o) {
             return true;
@@ -64,11 +69,6 @@ public final class Question {
 
         final Question that = (Question) o;
         return this.question.equals(that.question) && this.response.equals(that.response);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.question, this.response);
     }
 
     @Override

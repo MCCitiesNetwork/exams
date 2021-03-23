@@ -12,7 +12,6 @@ public interface YamlReader<T> {
     @NotNull Optional<T> read(@Nullable final ConfigurationSection yaml);
 
 
-
     @NotNull
     default Optional<String> string(@Nullable final ConfigurationSection yaml, @NotNull final String path) {
         return Optional.ofNullable(yaml).map(section -> section.getString(path));

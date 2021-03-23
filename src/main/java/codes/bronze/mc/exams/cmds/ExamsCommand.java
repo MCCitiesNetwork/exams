@@ -25,7 +25,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.logging.Level;
 
-@CommandAlias("exam|exams") public final class ExamsCommand extends BaseCommand {
+@CommandAlias("exam|exams")
+public final class ExamsCommand extends BaseCommand {
 
     private final ExamsPlugin plugin;
     private final PaperCommandManager manager;
@@ -64,8 +65,13 @@ import java.util.logging.Level;
         if (!question.get().getResponseAt(index.getAsInt()).isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_LETTER,
 
-                "{first_letter}", "A", "{final_letter}",
-                question.map(q -> q.getResponse().size() - 1).flatMap(Format::asResponseLet).map(Objects::toString).orElse("Z"));
+                    "{first_letter}", "A", "{final_letter}",
+                    question
+                            .map(q -> q.getResponse().size() - 1)
+                            .flatMap(Format::asResponseLet)
+                            .map(Objects::toString)
+                            .orElse("Z")
+            );
 
             return;
         }

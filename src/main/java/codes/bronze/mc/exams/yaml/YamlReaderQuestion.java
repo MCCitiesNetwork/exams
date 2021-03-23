@@ -19,7 +19,9 @@ public final class YamlReaderQuestion implements YamlReader<Question> {
     @Override
     public Optional<Question> read(@Nullable final ConfigurationSection yaml) {
         return string(yaml, "question")
-            .flatMap(question -> section(yaml, "response").flatMap(this::readResponse).map(response -> Question.of(question, response)));
+                .flatMap(question -> section(yaml, "response")
+                        .flatMap(this::readResponse)
+                        .map(response -> Question.of(question, response)));
     }
 
 
