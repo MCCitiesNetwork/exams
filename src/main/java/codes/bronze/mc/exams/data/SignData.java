@@ -8,10 +8,8 @@ import java.util.Objects;
 
 public final class SignData {
 
-    @Nullable
-    public final String sign;
-    @Nullable
-    public final String exam;
+    public final @NotNull String sign;
+    public final @NotNull String exam;
 
 
     public SignData(@NotNull final String sign, @NotNull final String exam) {

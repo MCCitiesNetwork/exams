@@ -12,6 +12,7 @@ import co.aikar.commands.annotation.Values;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
+import codes.bronze.mc.exams.data.ExamMeta;
 import codes.bronze.mc.exams.data.Question;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
@@ -20,13 +21,18 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.text.DecimalFormat;
+import java.text.NumberFormat;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.logging.Level;
 
+@SuppressWarnings("unused")
 @CommandAlias("exam|exams")
 public final class ExamsCommand extends BaseCommand {
+
+    private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
 
     private final ExamsPlugin plugin;
     private final PaperCommandManager manager;
@@ -37,6 +43,20 @@ public final class ExamsCommand extends BaseCommand {
         this.manager = manager;
     }
 
+    @CommandPermission("exams.command.show")
+    @CommandAlias("show")
+    public void showQuestion(final Player player) {
+        final Optional<Exam> optionalExam = plugin.getExaminer().retrieveExam(player);
+        if (!optionalExam.isPresent()) {
+            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
+            return;
+        }
+        final Exam exam = optionalExam.get();
+        if (!exam.promptQuestion()) {
+            // failure to prompt... oopsies
+            plugin.getExaminer().concludeExam(player);
+        }
+    }
 
     @Default
     @Syntax("<answers>")
@@ -89,6 +109,9 @@ public final class ExamsCommand extends BaseCommand {
         } else {
             // exam over
             plugin.getExaminer().concludeExam(player);
+
+            final double score = exam.get().calculateScore();
+            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
 
             if (!exam.get().passing()) {
 

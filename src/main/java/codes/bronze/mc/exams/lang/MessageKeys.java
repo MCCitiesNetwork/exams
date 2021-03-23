@@ -26,6 +26,7 @@ public enum MessageKeys implements MessageKeyProvider {
     MESSAGE__CREATE__SUCCESSFUL,
     MESSAGE__RELOAD__SUCCESSFUL,
 
+    MESSAGE__EXAM__SCORE,
     MESSAGE__EXAM__FAIL,
     MESSAGE__EXAM__PASS;
 

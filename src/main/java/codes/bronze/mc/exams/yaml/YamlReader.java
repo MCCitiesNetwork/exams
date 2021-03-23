@@ -4,8 +4,10 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.text.NumberFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 public interface YamlReader<T> {
 
@@ -28,8 +30,33 @@ public interface YamlReader<T> {
     }
 
     @NotNull
-    default Optional<Double> numDouble(@Nullable final ConfigurationSection yaml, @NotNull final String path) {
-        return Optional.ofNullable(yaml).map(section -> section.getDouble(path));
+    default OptionalDouble numDouble(@Nullable final ConfigurationSection yaml, @NotNull final String path) {
+        if (yaml == null) {
+            return OptionalDouble.empty();
+        }
+        return OptionalDouble.of(yaml.getDouble(path));
+    }
+
+    default OptionalDouble numPercentage(@Nullable final ConfigurationSection yaml, @NotNull final String path) {
+        if (yaml == null) {
+            return OptionalDouble.empty();
+        }
+        final String raw = yaml.getString(path);
+        if (raw == null || raw.isEmpty()) {
+            return OptionalDouble.empty();
+        }
+        final String rawNumber;
+        if (raw.endsWith("%")) {
+            rawNumber = raw.substring(0, raw.length() - 1);
+        } else {
+            rawNumber = raw;
+        }
+        try {
+            double percentage = Double.parseDouble(rawNumber);
+            return OptionalDouble.of(percentage);
+        } catch (NumberFormatException ex) {
+            return OptionalDouble.empty();
+        }
     }
 
 }

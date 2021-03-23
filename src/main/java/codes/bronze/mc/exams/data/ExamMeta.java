@@ -10,8 +10,12 @@ import java.util.Objects;
 
 public final class ExamMeta {
 
+    public static @NotNull ExamMetaBuilder builder() {
+        return new ExamMetaBuilder();
+    }
+
     @NotNull
-    public static final ExamMeta NONE = new ExamMeta("", Collections.emptyList(), 0.0);
+    public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), 0.0);
 
 
     @NotNull
@@ -19,12 +23,17 @@ public final class ExamMeta {
     @NotNull
     private final List<String> need;
     private final double cost;
-
+    private final double minPassScore;
 
     public ExamMeta(@NotNull final String name, @NotNull final List<String> need, final double cost) {
+        this(name, need, cost, 1.0);
+    }
+
+    public ExamMeta(@NotNull final String name, @NotNull final List<String> need, final double cost, final double minPassScore) {
         this.name = name;
         this.need = need;
         this.cost = cost;
+        this.minPassScore = minPassScore;
     }
 
 
@@ -46,6 +55,15 @@ public final class ExamMeta {
         return cost;
     }
 
+    @Contract(pure = true)
+    public double getPassingScorePercentage() {
+        return minPassScore;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.name, this.need, this.cost);
+    }
 
     @Override
     public boolean equals(final Object o) {
@@ -58,11 +76,6 @@ public final class ExamMeta {
 
         final ExamMeta that = (ExamMeta) o;
         return this.cost == that.cost && this.name.equals(that.name) && this.need.equals(that.need);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.name, this.need, this.cost);
     }
 
     @Override

@@ -23,7 +23,7 @@ public final class Exam {
     private final ExamData data;
     @NotNull
     private final Player player;
-    @NotNull
+
     private final int[] responses;
     private int questionIndex = 0;
 
@@ -106,7 +106,21 @@ public final class Exam {
 
 
     public boolean passing() {
-        return getData().getResponses().equals(getResponses());
+        final ExamMeta meta = this.data.getMetadata();
+        if (meta.getPassingScorePercentage() == 0) {
+            return true;
+        } else if (meta.getPassingScorePercentage() > 100.0 || meta.getPassingScorePercentage() == -1) {
+            return false;
+        }
+        return this.data.calculateScorePercentage(this.responses) >= meta.getPassingScorePercentage();
+    }
+
+    public double calculateScore() {
+        return this.data.calculateScore(this.responses);
+    }
+
+    public double calculateScorePercentage() {
+        return calculateScore() * 100;
     }
 
     @Override

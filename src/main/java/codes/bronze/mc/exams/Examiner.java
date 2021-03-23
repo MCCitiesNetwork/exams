@@ -4,6 +4,7 @@ import codes.bronze.mc.exams.base.State;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.SignData;
+import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
 import codes.bronze.mc.exams.hook.event.ExamConcludeEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
@@ -16,6 +17,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -158,7 +160,7 @@ public final class Examiner implements State, Listener {
         if (exam == null) {
             return Optional.empty();
         }
-
+        
         plugin.getServer().getPluginManager().callEvent(new ExamConcludeEvent(exam, player));
 
         return Optional.of(exam);
@@ -222,8 +224,15 @@ public final class Examiner implements State, Listener {
 
 
     public void awardPassCommands(final Exam exam) {
-        exam.getData().getPassCmds().stream().map(command -> plugin.getReplacer().set(exam.getPlayer(), command))
-                .forEachOrdered(command -> plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), command));
+        final ExamData examData = exam.getData();
+        final List<String> passCommands = examData.getPassCmds();
+        final Replacer replacer = plugin.getReplacer();
+        final Player player = exam.getPlayer();
+        for (String command : passCommands) {
+            // Fill placeholders
+            final String newCommand = replacer.set(player, command);
+            Bukkit.getServer().dispatchCommand(Bukkit.getConsoleSender(), newCommand);
+        }
     }
 
 
@@ -260,10 +269,6 @@ public final class Examiner implements State, Listener {
             for (final SignData data : saved) {
                 final String sign = data.sign;
                 final String exam = data.exam;
-
-                if (sign == null || exam == null) {
-                    continue;
-                }
 
                 signs.put(sign, exam);
             }
@@ -366,7 +371,8 @@ public final class Examiner implements State, Listener {
         }
 
         if (!exam.get().promptQuestion()) {
-            concludeExam(event.getPlayer()); // failure to prompt... oopsies
+            // failure to prompt... oopsies
+            concludeExam(event.getPlayer());
         }
     }
 

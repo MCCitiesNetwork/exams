@@ -11,9 +11,18 @@ import java.util.Optional;
 
 public final class ExamData {
 
+    public static @NotNull ExamDataBuilder builder() {
+        return new ExamDataBuilder();
+    }
+
     @NotNull
-    public static final ExamData NONE =
-        new ExamData("None", ExamMeta.NONE, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+    public static final ExamData EMPTY = new ExamData(
+            "None",
+            ExamMeta.EMPTY,
+            Collections.emptyList(),
+            Collections.emptyList(),
+            Collections.emptyList()
+    );
 
 
     @NotNull
@@ -27,10 +36,13 @@ public final class ExamData {
     @NotNull
     private final List<Question> questions;
 
-
-    @Contract(pure = true)
-    public ExamData(@NotNull final String name, @NotNull final ExamMeta metadata, @NotNull final List<String> passCmds,
-        @NotNull final List<Integer> responses, @NotNull final List<Question> questions) {
+    public ExamData(
+            @NotNull final String name,
+            @NotNull final ExamMeta metadata,
+            @NotNull final List<String> passCmds,
+            @NotNull final List<Integer> responses,
+            @NotNull final List<Question> questions
+    ) {
         this.name = name;
 
         this.metadata = metadata;
@@ -38,8 +50,8 @@ public final class ExamData {
 
         this.responses = responses;
         this.questions = questions;
-    }
 
+    }
 
     @NotNull
     @Contract(pure = true)
@@ -88,6 +100,42 @@ public final class ExamData {
     }
 
 
+    public double calculateScore(final int[] responses) {
+        if (this.responses.size() == 0) {
+            return 0.0;
+        }
+        int correct = 0;
+        final int[] correctResponses = this.responses.stream().mapToInt(Integer::intValue).toArray();
+
+        if (correctResponses.length <= responses.length) {
+            for (int i = 0; i < correctResponses.length; i++) {
+                int correctResponse = correctResponses[i];
+                int actual = responses[i];
+                if (correctResponse == actual) {
+                    correct++;
+                }
+            }
+        } else {
+            for (int i = 0; i < responses.length; i++) {
+                int correctResponse = correctResponses[i];
+                int actual = responses[i];
+                if (correctResponse == actual) {
+                    correct++;
+                }
+            }
+        }
+        return (double) correct / correctResponses.length;
+    }
+
+    public double calculateScorePercentage(int[] responses) {
+        return calculateScore(responses) * 100;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.name, this.metadata, this.responses, this.questions);
+    }
+
     @Override
     public boolean equals(final Object o) {
         if (this == o) {
@@ -99,18 +147,19 @@ public final class ExamData {
 
         final ExamData that = (ExamData) o;
         return this.name.equals(that.name) && this.metadata.equals(that.metadata) && this.responses.equals(that.responses) && this.questions
-            .equals(that.questions);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.name, this.metadata, this.responses, this.questions);
+                .equals(that.questions);
     }
 
     @Override
     public String toString() {
         return String
-            .format("ExamData[name: %s, metadata: %s, responses: %s, questions: %s]", this.name, this.metadata, this.responses, this.questions);
+                .format(
+                        "ExamData[name: %s, metadata: %s, responses: %s, questions: %s]",
+                        this.name,
+                        this.metadata,
+                        this.responses,
+                        this.questions
+                );
     }
 
 }

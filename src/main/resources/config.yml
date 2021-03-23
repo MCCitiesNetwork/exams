@@ -21,6 +21,7 @@ exams :
     meta :
       name : "Basic Intro Exam"
       cost : 400
+      min_pass_score: 100.0%
     pass_cmds :
       - "lp user %player_name% permission set exams.exam.basic true"
     responses :
@@ -37,6 +38,7 @@ exams :
     meta :
       name : "Driver Qualification Exam"
       cost : 4000
+      min_pass_score: 100.0%
       need :
         - "basic"
     pass_cmds :
