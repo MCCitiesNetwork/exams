@@ -1,8 +1,7 @@
 package codes.bronze.mc.exams.base;
 
-public interface State
-{
-	void load();
+public interface State {
+    void load();
 
-	void kill();
+    void kill();
 }

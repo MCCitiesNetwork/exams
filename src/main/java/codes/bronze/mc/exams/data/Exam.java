@@ -1,151 +1,128 @@
 package codes.bronze.mc.exams.data;
 
-import com.google.common.primitives.Ints;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.yaml.YamlReaderFormData;
+import com.google.common.primitives.Ints;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.UnmodifiableView;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class Exam
-{
+public final class Exam {
 
-	@NotNull
-	private final ExamsPlugin plugin;
+    @NotNull
+    private final ExamsPlugin plugin;
 
-	@NotNull
-	private final ExamData data;
-	@NotNull
-	private final Player   player;
-
-
-	private int questionIndex = 0;
-
-
-	@NotNull
-	private final int[] responses;
+    @NotNull
+    private final ExamData data;
+    @NotNull
+    private final Player player;
+    @NotNull
+    private final int[] responses;
+    private int questionIndex = 0;
 
 
-	@Contract(pure = true)
-	public Exam(@NotNull final ExamData data, @NotNull final ExamsPlugin plugin, @NotNull final Player player)
-	{
-		this.data = data;
+    @Contract(pure = true)
+    public Exam(@NotNull final ExamData data, @NotNull final ExamsPlugin plugin, @NotNull final Player player) {
+        this.data = data;
 
-		this.plugin = plugin;
-		this.player = player;
+        this.plugin = plugin;
+        this.player = player;
 
-		this.responses = new int[data.getQuestions().size()];
-		Arrays.fill(this.responses, -1);
-	}
-
-
-	@NotNull
-	@Contract(pure = true)
-	public ExamData getData()
-	{
-		return this.data;
-	}
-
-	@NotNull
-	@Contract(pure = true)
-	public Player getPlayer()
-	{
-		return this.player;
-	}
+        this.responses = new int[data.getQuestions().size()];
+        Arrays.fill(this.responses, -1);
+    }
 
 
-	@Contract(pure = true)
-	public int getQuestionIndex()
-	{
-		return this.questionIndex;
-	}
+    @NotNull
+    @Contract(pure = true)
+    public ExamData getData() {
+        return this.data;
+    }
+
+    @NotNull
+    @Contract(pure = true)
+    public Player getPlayer() {
+        return this.player;
+    }
 
 
-	@NotNull
-	public Optional<Question> getQuestion()
-	{
-		return this.data.getQuestionAt(this.questionIndex);
-	}
-
-	@NotNull
-	public Optional<String> getResponse()
-	{
-		return getQuestion().flatMap(question -> Optional.of(this.responses[this.questionIndex]).filter(i -> i != -1).flatMap(question::getResponseAt));
-	}
+    @Contract(pure = true)
+    public int getQuestionIndex() {
+        return this.questionIndex;
+    }
 
 
-	@NotNull
-	@Contract(pure = true)
-	@UnmodifiableView
-	public List<Integer> getResponses()
-	{
-		return Collections.unmodifiableList(Ints.asList(responses));
-	}
+    @NotNull
+    public Optional<Question> getQuestion() {
+        return this.data.getQuestionAt(this.questionIndex);
+    }
+
+    @NotNull
+    public Optional<String> getResponse() {
+        return getQuestion()
+            .flatMap(question -> Optional.of(this.responses[this.questionIndex]).filter(i -> i != -1).flatMap(question::getResponseAt));
+    }
 
 
-	public boolean promptQuestion()
-	{
-		final Optional<Question> question = getQuestion();
-		if (!question.isPresent())
-		{
-			return false;
-		}
-
-		YamlReaderFormData.INSTANCE.read(plugin.getConfig().getConfigurationSection("forms"))
-								   .ifPresent(it -> it.send(player, plugin, question.get(), questionIndex, this.data.getQuestions().size()));
-
-		return true;
-	}
-
-	public boolean acceptResponse(final int responseIndex)
-	{
-		if (!getQuestion().flatMap(question -> question.getResponseAt(responseIndex)).isPresent())
-		{
-			return false;
-		}
-
-		this.responses[this.questionIndex++] = responseIndex;
-
-		return true;
-	}
+    @NotNull
+    @Contract(pure = true)
+    @UnmodifiableView
+    public List<Integer> getResponses() {
+        return Collections.unmodifiableList(Ints.asList(responses));
+    }
 
 
-	public boolean passing()
-	{
-		return getData().getResponses().equals(getResponses());
-	}
+    public boolean promptQuestion() {
+        final Optional<Question> question = getQuestion();
+        if (!question.isPresent()) {
+            return false;
+        }
+
+        YamlReaderFormData.INSTANCE.read(plugin.getConfig().getConfigurationSection("forms"))
+            .ifPresent(it -> it.send(player, plugin, question.get(), questionIndex, this.data.getQuestions().size()));
+
+        return true;
+    }
+
+    public boolean acceptResponse(final int responseIndex) {
+        if (!getQuestion().flatMap(question -> question.getResponseAt(responseIndex)).isPresent()) {
+            return false;
+        }
+
+        this.responses[this.questionIndex++] = responseIndex;
+
+        return true;
+    }
 
 
-	@Override
-	public boolean equals(final Object o)
-	{
-		if (this == o)
-		{
-			return true;
-		}
-		if (!(o instanceof Exam))
-		{
-			return false;
-		}
+    public boolean passing() {
+        return getData().getResponses().equals(getResponses());
+    }
 
-		final Exam that = (Exam) o;
-		return this.data.equals(that.data) &&
-			   this.player.equals(that.player);
-	}
 
-	@Override
-	public int hashCode()
-	{
-		return Objects.hash(this.data,
-							this.player);
-	}
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Exam)) {
+            return false;
+        }
+
+        final Exam that = (Exam) o;
+        return this.data.equals(that.data) && this.player.equals(that.player);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.data, this.player);
+    }
 
 }

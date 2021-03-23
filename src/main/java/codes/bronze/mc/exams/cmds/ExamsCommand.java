@@ -25,142 +25,121 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.logging.Level;
 
-@CommandAlias("exam|exams")
-public final class ExamsCommand extends BaseCommand
-{
+@CommandAlias("exam|exams") public final class ExamsCommand extends BaseCommand {
 
-	private final ExamsPlugin         plugin;
-	private final PaperCommandManager manager;
+    private final ExamsPlugin plugin;
+    private final PaperCommandManager manager;
 
 
-	public ExamsCommand(final ExamsPlugin plugin, final PaperCommandManager manager)
-	{
-		this.plugin  = plugin;
-		this.manager = manager;
-	}
+    public ExamsCommand(final ExamsPlugin plugin, final PaperCommandManager manager) {
+        this.plugin = plugin;
+        this.manager = manager;
+    }
 
 
-	@Default
-	@Syntax("<answers>")
-	@CommandCompletion("@answers")
-	@CommandPermission("exams.command.answer")
-	public void answer(final Player player, char letter)
-	{
-		final Optional<Exam> exam = plugin.getExaminer().retrieveExam(player);
-		if (!exam.isPresent())
-		{
-			plugin.sendMessage(player, Lang.ERROR__ANSWER__NOT_TAKING_EXAM);
-			return;
-		}
+    @Default
+    @Syntax("<answers>")
+    @CommandCompletion("@answers")
+    @CommandPermission("exams.command.answer")
+    public void answer(final Player player, char letter) {
+        final Optional<Exam> exam = plugin.getExaminer().retrieveExam(player);
+        if (!exam.isPresent()) {
+            plugin.sendMessage(player, Lang.ERROR__ANSWER__NOT_TAKING_EXAM);
+            return;
+        }
 
-		final OptionalInt index = Format.asResponseIdx(letter);
-		if (!index.isPresent())
-		{
-			plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_CHARACTER);
-			return;
-		}
+        final OptionalInt index = Format.asResponseIdx(letter);
+        if (!index.isPresent()) {
+            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_CHARACTER);
+            return;
+        }
 
-		final Optional<Question> question = exam.flatMap(Exam::getQuestion);
-		if (!question.isPresent())
-		{
-			plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
+        final Optional<Question> question = exam.flatMap(Exam::getQuestion);
+        if (!question.isPresent()) {
+            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
 
-			return;
-		}
+            return;
+        }
 
-		if (!question.get().getResponseAt(index.getAsInt()).isPresent())
-		{
-			plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_LETTER,
+        if (!question.get().getResponseAt(index.getAsInt()).isPresent()) {
+            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_LETTER,
 
-							   "{first_letter}", "A",
-							   "{final_letter}", question.map(q -> q.getResponse().size() - 1).flatMap(Format::asResponseLet).map(Objects::toString).orElse("Z"));
+                "{first_letter}", "A", "{final_letter}",
+                question.map(q -> q.getResponse().size() - 1).flatMap(Format::asResponseLet).map(Objects::toString).orElse("Z"));
 
-			return;
-		}
+            return;
+        }
 
-		final boolean accepted = exam.get().acceptResponse(index.getAsInt());
-		if (!accepted)
-		{
+        final boolean accepted = exam.get().acceptResponse(index.getAsInt());
+        if (!accepted) {
 
-			plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
+            plugin.sendMessage(player, Lang.ERROR__ANSWER__INVALID_QUESTION);
 
-			return; // invalid state
-		}
+            return; // invalid state
+        }
 
-		if (exam.get().getQuestionIndex() < exam.get().getData().getQuestions().size())
-		{
-			exam.get().promptQuestion();
-		}
-		else
-		{
-			// exam over
-			plugin.getExaminer().concludeExam(player);
+        if (exam.get().getQuestionIndex() < exam.get().getData().getQuestions().size()) {
+            exam.get().promptQuestion();
+        } else {
+            // exam over
+            plugin.getExaminer().concludeExam(player);
 
-			if (!exam.get().passing())
-			{
+            if (!exam.get().passing()) {
 
-				plugin.sendMessage(player, Lang.MESSAGE__EXAM__FAIL);
+                plugin.sendMessage(player, Lang.MESSAGE__EXAM__FAIL);
 
-				return;
-			}
+                return;
+            }
 
-			plugin.sendMessage(player, Lang.MESSAGE__EXAM__PASS);
+            plugin.sendMessage(player, Lang.MESSAGE__EXAM__PASS);
 
-			plugin.getExaminer().awardPassCommands(exam.get());
-		}
-	}
+            plugin.getExaminer().awardPassCommands(exam.get());
+        }
+    }
 
 
-	@Syntax("<exam>")
-	@Subcommand("create")
-	@CommandCompletion("@exams")
-	@CommandPermission("exams.command.create")
-	public void create(final Player player, @Values("@exams") String examName)
-	{
-		final Block target = player.getTargetBlockExact(5);
-		if (target == null || !Tag.SIGNS.isTagged(target.getType()))
-		{
-			plugin.sendMessage(player, Lang.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
-			return;
-		}
+    @Syntax("<exam>")
+    @Subcommand("create")
+    @CommandCompletion("@exams")
+    @CommandPermission("exams.command.create")
+    public void create(final Player player, @Values("@exams") String examName) {
+        final Block target = player.getTargetBlockExact(5);
+        if (target == null || !Tag.SIGNS.isTagged(target.getType())) {
+            plugin.sendMessage(player, Lang.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
+            return;
+        }
 
 
-		final Optional<ExamData> exam = plugin.getExaminer().findExamByName(examName);
-		if (!exam.isPresent())
-		{
-			plugin.sendMessage(player, Lang.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
-			return;
-		}
+        final Optional<ExamData> exam = plugin.getExaminer().findExamByName(examName);
+        if (!exam.isPresent()) {
+            plugin.sendMessage(player, Lang.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
+            return;
+        }
 
-		final Optional<String> result = plugin.getExaminer().createExamSign(target, exam.get(), player);
-		if (!result.isPresent())
-		{
+        final Optional<String> result = plugin.getExaminer().createExamSign(target, exam.get(), player);
+        if (!result.isPresent()) {
 
-			plugin.sendMessage(player, Lang.MESSAGE__CREATE__SUCCESSFUL);
+            plugin.sendMessage(player, Lang.MESSAGE__CREATE__SUCCESSFUL);
 
-			return;
-		}
+            return;
+        }
 
-		plugin.sendMessage(player, Lang.ERROR__CREATE__FAIL, "{reason}", result.get());
-	}
+        plugin.sendMessage(player, Lang.ERROR__CREATE__FAIL, "{reason}", result.get());
+    }
 
 
-	@Subcommand("reload")
-	@CommandPermission("exams.command.reload")
-	public void reload(final CommandSender sender)
-	{
-		try
-		{
-			plugin.reloadPlugin();
+    @Subcommand("reload")
+    @CommandPermission("exams.command.reload")
+    public void reload(final CommandSender sender) {
+        try {
+            plugin.reloadPlugin();
 
-			plugin.sendMessage(sender, Lang.MESSAGE__RELOAD__SUCCESSFUL);
-		}
-		catch (final Exception ex)
-		{
-			plugin.getLogger().log(Level.SEVERE, "failed to reload plugin", ex);
+            plugin.sendMessage(sender, Lang.MESSAGE__RELOAD__SUCCESSFUL);
+        } catch (final Exception ex) {
+            plugin.getLogger().log(Level.SEVERE, "failed to reload plugin", ex);
 
-			plugin.sendMessage(sender, Lang.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
-		}
-	}
+            plugin.sendMessage(sender, Lang.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
+        }
+    }
 
 }

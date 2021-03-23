@@ -7,53 +7,44 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-public class ExamEvent extends Event
-{
+public class ExamEvent extends Event {
 
-	private static final HandlerList HANDLERS = new HandlerList();
-
-
-	@NotNull
-	private final Exam   exam;
-	@NotNull
-	private final Player player;
+    private static final HandlerList HANDLERS = new HandlerList();
 
 
-	@Contract(pure = true)
-	protected ExamEvent(@NotNull final Exam exam, @NotNull final Player player)
-	{
-		this.exam   = exam;
-		this.player = player;
-	}
+    @NotNull
+    private final Exam exam;
+    @NotNull
+    private final Player player;
 
 
-	@NotNull
-	@Contract(pure = true)
-	public final Exam getExam()
-	{
-		return this.exam;
-	}
+    @Contract(pure = true)
+    protected ExamEvent(@NotNull final Exam exam, @NotNull final Player player) {
+        this.exam = exam;
+        this.player = player;
+    }
 
-	@NotNull
-	@Contract(pure = true)
-	public final Player getPlayer()
-	{
-		return this.player;
-	}
+    @NotNull
+    public static HandlerList getHandlerList() {
+        return HANDLERS;
+    }
 
+    @NotNull
+    @Contract(pure = true)
+    public final Exam getExam() {
+        return this.exam;
+    }
 
-	@NotNull
-	@Override
-	public final HandlerList getHandlers()
-	{
-		return HANDLERS;
-	}
+    @NotNull
+    @Contract(pure = true)
+    public final Player getPlayer() {
+        return this.player;
+    }
 
-
-	@NotNull
-	public static HandlerList getHandlerList()
-	{
-		return HANDLERS;
-	}
+    @NotNull
+    @Override
+    public final HandlerList getHandlers() {
+        return HANDLERS;
+    }
 
 }

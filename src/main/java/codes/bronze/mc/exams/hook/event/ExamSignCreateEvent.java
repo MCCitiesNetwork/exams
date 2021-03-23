@@ -5,12 +5,10 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-public final class ExamSignCreateEvent extends ExamSignEvent
-{
+public final class ExamSignCreateEvent extends ExamSignEvent {
 
-	public ExamSignCreateEvent(@NotNull final Block block, @NotNull final Player player)
-	{
-		super(block, player);
-	}
+    public ExamSignCreateEvent(@NotNull final Block block, @NotNull final Player player) {
+        super(block, player);
+    }
 
 }

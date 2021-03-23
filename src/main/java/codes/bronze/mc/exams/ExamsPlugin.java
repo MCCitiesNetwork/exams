@@ -34,192 +34,164 @@ import java.util.stream.IntStream;
 import static com.google.common.io.Files.getFileExtension;
 import static com.google.common.io.Files.getNameWithoutExtension;
 
-public final class ExamsPlugin extends JavaPlugin
-{
+public final class ExamsPlugin extends JavaPlugin {
 
-	private final Exchange exchange = new Exchange();
-	private final Replacer replacer = new Replacer();
+    private final Exchange exchange = new Exchange();
+    private final Replacer replacer = new Replacer();
 
-	private final Examiner examiner = new Examiner(this);
-
-
-	private PaperCommandManager commands;
+    private final Examiner examiner = new Examiner(this);
 
 
-	@Override
-	public void onLoad()
-	{
-		saveDefaultConfig();
-
-		getConfig().options().copyDefaults(false);
-		getConfig().setDefaults(new YamlConfiguration());
-	}
-
-	@Override
-	public void onEnable()
-	{
-		exchange.load();
-		replacer.load();
-		examiner.load();
-
-		saveDefaultLanguageFiles();
-		initializeCommandManager();
-		loadStorageLanguageFiles();
-	}
-
-	@Override
-	public void onDisable()
-	{
-		replacer.kill();
-		exchange.kill();
-		examiner.kill();
-	}
+    private PaperCommandManager commands;
 
 
-	@NotNull
-	@Contract(pure = true)
-	public Exchange getExchange()
-	{
-		return exchange;
-	}
+    @Override
+    public void onLoad() {
+        saveDefaultConfig();
 
-	@NotNull
-	@Contract(pure = true)
-	public Examiner getExaminer()
-	{
-		return examiner;
-	}
+        getConfig().options().copyDefaults(false);
+        getConfig().setDefaults(new YamlConfiguration());
+    }
 
-	@NotNull
-	@Contract(pure = true)
-	public Replacer getReplacer()
-	{
-		return replacer;
-	}
+    @Override
+    public void onEnable() {
+        exchange.load();
+        replacer.load();
+        examiner.load();
 
+        saveDefaultLanguageFiles();
+        initializeCommandManager();
+        loadStorageLanguageFiles();
+    }
 
-	public void reloadPlugin()
-	{
-		reloadConfig();
-
-		loadStorageLanguageFiles();
-
-		replacer.kill();
-		exchange.kill();
-		examiner.kill();
-
-		exchange.load();
-		replacer.load();
-		examiner.load();
-	}
+    @Override
+    public void onDisable() {
+        replacer.kill();
+        exchange.kill();
+        examiner.kill();
+    }
 
 
-	public void sendMessage(final CommandSender sender, final MessageKeyProvider provider, final String... replacements)
-	{
-		final BukkitCommandIssuer issuer  = commands.getCommandIssuer(sender);
-		final String              message = commands.getLocales().getMessage(issuer, provider.getMessageKey());
+    @NotNull
+    @Contract(pure = true)
+    public Exchange getExchange() {
+        return exchange;
+    }
 
-		issuer.sendMessage(Colors.color(replacer.set(issuer.getPlayer(), replacements.length == 0 ? message : ACFUtil.replaceStrings(message, replacements))));
-	}
+    @NotNull
+    @Contract(pure = true)
+    public Examiner getExaminer() {
+        return examiner;
+    }
 
-
-	private void saveDefaultLanguageFiles()
-	{
-		final File path = new File(getDataFolder(), "lang");
-		if (!path.exists() && !path.mkdirs())
-		{
-			return;
-		}
-
-		final String[] langs = {"en-US.yml"};
-
-		for (final String lang : langs)
-		{
-			final File file = new File(path, lang);
-			if (file.exists())
-			{
-				continue;
-			}
-
-			try (final InputStream resource = getResource("lang/" + lang))
-			{
-				if (resource == null)
-				{
-					continue;
-				}
-
-				Files.copy(resource, file.toPath());
-			}
-			catch (IOException ex)
-			{
-				getLogger().log(Level.WARNING, "could not save language file for " + lang, ex);
-			}
-		}
-	}
-
-	private void loadStorageLanguageFiles()
-	{
-		//noinspection UnstableApiUsage
-		final File[] langs = new File(getDataFolder(), "lang").listFiles(($, name) -> getFileExtension(name).equalsIgnoreCase("yml"));
-		if (langs != null && langs.length > 0)
-		{
-			for (final File lang : langs)
-			{
-				//noinspection UnstableApiUsage
-				final Locale locale = Locale.forLanguageTag(getNameWithoutExtension(lang.getName()));
-
-				commands.addSupportedLanguage(locale);
-				try
-				{
-					commands.getLocales().loadYamlLanguageFile(lang, locale);
-
-					getLogger().info("loaded locale: " + locale.getDisplayName());
-				}
-				catch (final IOException | InvalidConfigurationException ex)
-				{
-					getLogger().log(Level.WARNING, "could not load language file for " + lang, ex);
-				}
-			}
-		}
-	}
-
-	private void initializeCommandManager()
-	{
-		this.commands = new PaperCommandManager(this);
+    @NotNull
+    @Contract(pure = true)
+    public Replacer getReplacer() {
+        return replacer;
+    }
 
 
-		this.commands.enableUnstableAPI("brigadier");
-		this.commands.usePerIssuerLocale(true, true);
+    public void reloadPlugin() {
+        reloadConfig();
+
+        loadStorageLanguageFiles();
+
+        replacer.kill();
+        exchange.kill();
+        examiner.kill();
+
+        exchange.load();
+        replacer.load();
+        examiner.load();
+    }
 
 
-		this.commands.getLocales().setDefaultLocale(Locale.forLanguageTag(Optional.ofNullable(getConfig().getString("plugin.default-lang")).orElse("en-US")));
+    public void sendMessage(final CommandSender sender, final MessageKeyProvider provider, final String... replacements) {
+        final BukkitCommandIssuer issuer = commands.getCommandIssuer(sender);
+        final String message = commands.getLocales().getMessage(issuer, provider.getMessageKey());
+
+        issuer.sendMessage(
+            Colors.color(replacer.set(issuer.getPlayer(), replacements.length == 0 ? message : ACFUtil.replaceStrings(message, replacements))));
+    }
 
 
-		this.commands.getCommandCompletions().registerCompletion("exams", context -> getExaminer().getExamNames());
+    private void saveDefaultLanguageFiles() {
+        final File path = new File(getDataFolder(), "lang");
+        if (!path.exists() && !path.mkdirs()) {
+            return;
+        }
 
-		this.commands.getCommandCompletions().registerCompletion("answers", context -> {
-			final Player player = context.getPlayer();
-			if (player == null)
-			{
-				return Collections.emptyList();
-			}
+        final String[] langs = {"en-US.yml"};
 
-			final Question question = getExaminer().retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
-			if (question == null)
-			{
-				return Collections.emptyList();
-			}
+        for (final String lang : langs) {
+            final File file = new File(path, lang);
+            if (file.exists()) {
+                continue;
+            }
 
-			return IntStream.range(0, question.getResponse().size())
-							.mapToObj(Format::asResponseLet)
-							.filter(Optional::isPresent)
-							.map(Optional::get)
-							.map(Objects::toString)
-							.collect(Collectors.toList());
-		});
+            try (final InputStream resource = getResource("lang/" + lang)) {
+                if (resource == null) {
+                    continue;
+                }
+
+                Files.copy(resource, file.toPath());
+            } catch (IOException ex) {
+                getLogger().log(Level.WARNING, "could not save language file for " + lang, ex);
+            }
+        }
+    }
+
+    private void loadStorageLanguageFiles() {
+        //noinspection UnstableApiUsage
+        final File[] langs = new File(getDataFolder(), "lang").listFiles(($, name) -> getFileExtension(name).equalsIgnoreCase("yml"));
+        if (langs != null && langs.length > 0) {
+            for (final File lang : langs) {
+                //noinspection UnstableApiUsage
+                final Locale locale = Locale.forLanguageTag(getNameWithoutExtension(lang.getName()));
+
+                commands.addSupportedLanguage(locale);
+                try {
+                    commands.getLocales().loadYamlLanguageFile(lang, locale);
+
+                    getLogger().info("loaded locale: " + locale.getDisplayName());
+                } catch (final IOException | InvalidConfigurationException ex) {
+                    getLogger().log(Level.WARNING, "could not load language file for " + lang, ex);
+                }
+            }
+        }
+    }
+
+    private void initializeCommandManager() {
+        this.commands = new PaperCommandManager(this);
 
 
-		this.commands.registerCommand(new ExamsCommand(this, commands));
-	}
+        this.commands.enableUnstableAPI("brigadier");
+        this.commands.usePerIssuerLocale(true, true);
+
+
+        this.commands.getLocales()
+            .setDefaultLocale(Locale.forLanguageTag(Optional.ofNullable(getConfig().getString("plugin.default-lang")).orElse("en-US")));
+
+
+        this.commands.getCommandCompletions().registerCompletion("exams", context -> getExaminer().getExamNames());
+
+        this.commands.getCommandCompletions().registerCompletion("answers", context -> {
+            final Player player = context.getPlayer();
+            if (player == null) {
+                return Collections.emptyList();
+            }
+
+            final Question question = getExaminer().retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
+            if (question == null) {
+                return Collections.emptyList();
+            }
+
+            return IntStream.range(0, question.getResponse().size()).mapToObj(Format::asResponseLet).filter(Optional::isPresent).map(Optional::get)
+                .map(Objects::toString).collect(Collectors.toList());
+        });
+
+
+        this.commands.registerCommand(new ExamsCommand(this, commands));
+    }
 
 }

@@ -10,36 +10,32 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-public final class YamlReaderQuestion implements YamlReader<Question>
-{
+public final class YamlReaderQuestion implements YamlReader<Question> {
 
-	public static final YamlReader<Question> INSTANCE = new YamlReaderQuestion();
-
-
-	@NotNull
-	@Override
-	public Optional<Question> read(@Nullable final ConfigurationSection yaml)
-	{
-		return string(yaml, "question").flatMap(question -> section(yaml, "response").flatMap(this::readResponse).map(response -> Question.of(question, response)));
-	}
+    public static final YamlReader<Question> INSTANCE = new YamlReaderQuestion();
 
 
-	private Optional<List<String>> readResponse(@NotNull final ConfigurationSection section)
-	{
-		final Set<String> keys = section.getKeys(false);
-		if (keys.isEmpty())
-		{
-			return Optional.empty();
-		}
+    @NotNull
+    @Override
+    public Optional<Question> read(@Nullable final ConfigurationSection yaml) {
+        return string(yaml, "question")
+            .flatMap(question -> section(yaml, "response").flatMap(this::readResponse).map(response -> Question.of(question, response)));
+    }
 
-		final List<String> response = new ArrayList<>(keys.size());
 
-		for (final String index : keys)
-		{
-			string(section, index).ifPresent(response::add);
-		}
+    private Optional<List<String>> readResponse(@NotNull final ConfigurationSection section) {
+        final Set<String> keys = section.getKeys(false);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
 
-		return Optional.of(response);
-	}
+        final List<String> response = new ArrayList<>(keys.size());
+
+        for (final String index : keys) {
+            string(section, index).ifPresent(response::add);
+        }
+
+        return Optional.of(response);
+    }
 
 }

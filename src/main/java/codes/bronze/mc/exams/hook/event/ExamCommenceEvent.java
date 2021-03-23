@@ -7,29 +7,25 @@ import org.bukkit.event.Cancellable;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-public final class ExamCommenceEvent extends ExamEvent implements Cancellable
-{
+public final class ExamCommenceEvent extends ExamEvent implements Cancellable {
 
-	private boolean cancelled;
-
-
-	@Contract(pure = true)
-	public ExamCommenceEvent(@NotNull final Exam exam, @NotNull final Player player)
-	{
-		super(exam, player);
-	}
+    private boolean cancelled;
 
 
-	@Override
-	public boolean isCancelled()
-	{
-		return this.cancelled;
-	}
+    @Contract(pure = true)
+    public ExamCommenceEvent(@NotNull final Exam exam, @NotNull final Player player) {
+        super(exam, player);
+    }
 
-	@Override
-	public void setCancelled(final boolean cancel)
-	{
-		this.cancelled = cancel;
-	}
+
+    @Override
+    public boolean isCancelled() {
+        return this.cancelled;
+    }
+
+    @Override
+    public void setCancelled(final boolean cancel) {
+        this.cancelled = cancel;
+    }
 
 }

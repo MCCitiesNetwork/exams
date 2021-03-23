@@ -1,9 +1,9 @@
 package codes.bronze.mc.exams.yaml;
 
-import com.google.common.primitives.Ints;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.ExamMeta;
 import codes.bronze.mc.exams.data.Question;
+import com.google.common.primitives.Ints;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,72 +14,62 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-public final class YamlReaderExamData implements YamlReader<ExamData>
-{
+public final class YamlReaderExamData implements YamlReader<ExamData> {
 
-	@NotNull
-	public static final YamlReader<ExamData> INSTANCE = new YamlReaderExamData();
-
-
-	@NotNull
-	@Override
-	public Optional<ExamData> read(@Nullable final ConfigurationSection yaml)
-	{
-		return Optional.of(new ExamData(Optional.ofNullable(yaml).map(ConfigurationSection::getName).orElse(""),
-										section(yaml, "meta").flatMap(YamlReaderExamMeta.INSTANCE::read).orElse(ExamMeta.NONE),
-										stringList(yaml, "pass_cmds").orElse(Collections.emptyList()),
-										section(yaml, "responses").flatMap(this::readResponses).orElse(Collections.emptyList()),
-										section(yaml, "questions").flatMap(this::readQuestions).orElse(Collections.emptyList())));
-	}
+    @NotNull
+    public static final YamlReader<ExamData> INSTANCE = new YamlReaderExamData();
 
 
-	private Optional<List<Integer>> readResponses(@NotNull final ConfigurationSection section)
-	{
-		final Set<String> keys = section.getKeys(false);
-		if (keys.isEmpty())
-		{
-			return Optional.empty();
-		}
+    @NotNull
+    @Override
+    public Optional<ExamData> read(@Nullable final ConfigurationSection yaml) {
+        return Optional.of(new ExamData(Optional.ofNullable(yaml).map(ConfigurationSection::getName).orElse(""),
+            section(yaml, "meta").flatMap(YamlReaderExamMeta.INSTANCE::read).orElse(ExamMeta.NONE),
+            stringList(yaml, "pass_cmds").orElse(Collections.emptyList()),
+            section(yaml, "responses").flatMap(this::readResponses).orElse(Collections.emptyList()),
+            section(yaml, "questions").flatMap(this::readQuestions).orElse(Collections.emptyList())));
+    }
 
-		final List<Integer> responses = new ArrayList<>(keys.size());
 
-		for (final String index : keys)
-		{
-			//noinspection UnstableApiUsage
-			final Optional<Integer> response = string(section, index).map(Ints::tryParse);
-			if (!response.isPresent())
-			{
-				throw new IllegalStateException("failed to read response index at key: " + index);
-			}
+    private Optional<List<Integer>> readResponses(@NotNull final ConfigurationSection section) {
+        final Set<String> keys = section.getKeys(false);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
 
-			responses.add(response.get());
-		}
+        final List<Integer> responses = new ArrayList<>(keys.size());
 
-		return Optional.of(responses);
-	}
+        for (final String index : keys) {
+            //noinspection UnstableApiUsage
+            final Optional<Integer> response = string(section, index).map(Ints::tryParse);
+            if (!response.isPresent()) {
+                throw new IllegalStateException("failed to read response index at key: " + index);
+            }
 
-	private Optional<List<Question>> readQuestions(@NotNull final ConfigurationSection section)
-	{
-		final Set<String> keys = section.getKeys(false);
-		if (keys.isEmpty())
-		{
-			return Optional.empty();
-		}
+            responses.add(response.get());
+        }
 
-		final List<Question> questions = new ArrayList<>(keys.size());
+        return Optional.of(responses);
+    }
 
-		for (final String path : keys)
-		{
-			final Optional<Question> question = section(section, path).flatMap(YamlReaderQuestion.INSTANCE::read);
-			if (!question.isPresent())
-			{
-				throw new IllegalStateException("failed to read question value at key: " + path);
-			}
+    private Optional<List<Question>> readQuestions(@NotNull final ConfigurationSection section) {
+        final Set<String> keys = section.getKeys(false);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
 
-			questions.add(question.get());
-		}
+        final List<Question> questions = new ArrayList<>(keys.size());
 
-		return Optional.of(questions);
-	}
+        for (final String path : keys) {
+            final Optional<Question> question = section(section, path).flatMap(YamlReaderQuestion.INSTANCE::read);
+            if (!question.isPresent()) {
+                throw new IllegalStateException("failed to read question value at key: " + path);
+            }
+
+            questions.add(question.get());
+        }
+
+        return Optional.of(questions);
+    }
 
 }
