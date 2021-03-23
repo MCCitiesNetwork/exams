@@ -1,0 +1,15 @@
+name: "xExams"
+main: "codes.bronze.mc.exams.ExamsPlugin"
+
+version: "1.0.0"
+authors: ["Bronze"]
+website: "https://www.bronze.codes/"
+
+api-version: "1.13"
+
+depend:
+  - "Vault"
+
+softdepend:
+  - "PlaceholderAPI"
+  - "MVdWPlaceholderAPI"

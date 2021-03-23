@@ -1,0 +1,25 @@
+error:
+  answer:
+    invalid-question: "Invalid question"
+    not-taking-exam: "You are not currently taking an exam"
+    invalid-character: "That is not a valid answer letter"
+    invalid-letter: "This question only accepts the letters {first_letter}-{final_letter}"
+  create:
+    fail: "Failed to create an exam sign here: {reason}"
+    exam-not-found: "Could not find exam named {provided}"
+    not-looking-at-a-sign: "You must be looking at a sign to do this!"
+  reload:
+    fail: "Failed to reload plugin: {reason}"
+  sign:
+    not-enough-money: "You need {required} to take this exam"
+    missing-needed-exams: "You need to pass the following exams first: {required}"
+    already-taking-exam: "You are already taking an exam, complete it first!"
+
+message:
+  exam:
+    fail: "You have failed the exam ;("
+    pass: "You passed the exam!! Good Job!"
+  create:
+    successful: "Successfully created an exam sign here!"
+  reload:
+    successful: "Exams successfully reloaded"
