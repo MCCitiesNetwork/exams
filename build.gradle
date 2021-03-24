@@ -40,6 +40,17 @@ dependencies {
     implementation("org.jetbrains:annotations:20.1.0")
     implementation("co.aikar:acf-paper:0.5.0-SNAPSHOT")
 
+    implementation("io.papermc:paperlib:1.0.6")
+    implementation("com.google.inject:guice:5.0.1") {
+        exclude(group: "com.google.guava", module: "guava")
+    }
+    implementation("com.google.inject.extensions:guice-assistedinject:5.0.1") {
+        exclude(group: "com.google.guava", module: "guava")
+    }
+
+    implementation("net.kyori:adventure-text-minimessage:4.1.0-SNAPSHOT")
+    implementation("net.kyori:adventure-platform-bukkit:4.0.0-SNAPSHOT")
+
     compileOnly("org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT")
 
     compileOnly("me.clip:placeholderapi:2.10.9")
@@ -76,10 +87,25 @@ jar {
 
 shadowJar {
 
+    relocate("org.jetbrains.annotations", "codes.bronze.mc.exams.shaded.annotations")
+
+    relocate("io.papermc.lib", "codes.bronze.mc.exams.shaded.paperlib")
+
     relocate("co.aikar.commands", "codes.bronze.mc.exams.shaded.commands")
     relocate("co.aikar.table", "codes.bronze.mc.exams.shaded.table")
     relocate("co.aikar.locales", "codes.bronze.mc.exams.shaded.locales")
-    relocate("org.jetbrains.annotations", "codes.bronze.mc.exams.shaded.annotations")
+
+    relocate("net.kyori.adventure", "codes.bronze.mc.exams.shaded.adventure")
+    relocate("net.kyori.examination", "codes.bronze.mc.exams.shaded.examination")
+
+    relocate("com.google.inject", "codes.bronze.mc.exams.shaded.inject")
+    relocate("javax.inject", "codes.bronze.mc.exams.shaded.javax.inject")
+    relocate("org.aopalliance", "codes.bronze.mc.exams.shaded.aopalliance")
+
+
+    relocate("org.checkerframework", "codes.bronze.mc.exams.shaded.checkerframework")
+    relocate("org.intellij.lang", "codes.bronze.mc.exams.shaded.intellij")
+
     minimize()
 
 }
