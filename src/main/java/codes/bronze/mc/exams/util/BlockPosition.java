@@ -6,10 +6,11 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
-public class BlockPosition {
+public class BlockPosition implements Serializable {
 
     private final UUID world;
     private final int x;
@@ -113,6 +114,16 @@ public class BlockPosition {
             return false;
         }
         return world.equals(that.world);
+    }
+
+    @Override
+    public String toString() {
+        return "BlockPosition{" +
+                "world=" + world +
+                ", x=" + x +
+                ", y=" + y +
+                ", z=" + z +
+                '}';
     }
 
 }

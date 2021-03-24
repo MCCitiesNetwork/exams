@@ -8,7 +8,8 @@ plugin :
   # Other locale files can be added, and the plugin will use those based on the client's locale.
   default-lang : "en-US"
   signs-header : "&8&l[&f&lExam&8&l]"
-  del-sign-max-distance: 5
+  del-sign-max-distance : 5
+  default-message-color: "BLUE"
 
 forms :
   question :
@@ -22,7 +23,7 @@ exams :
     meta :
       name : "Basic Intro Exam"
       cost : 400
-      min_pass_score: 100.0%
+      min_pass_score : 100.0%
     pass_cmds :
       - "lp user %player_name% permission set exams.exam.basic true"
     responses :
@@ -39,7 +40,7 @@ exams :
     meta :
       name : "Driver Qualification Exam"
       cost : 4000
-      min_pass_score: 100.0%
+      min_pass_score : 100.0%
       need :
         - "basic"
     pass_cmds :

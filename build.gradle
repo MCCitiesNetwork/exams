@@ -44,22 +44,30 @@ dependencies {
     implementation("com.google.inject:guice:5.0.1") {
         exclude(group: "com.google.guava", module: "guava")
     }
-    /*
+
     implementation("com.google.inject.extensions:guice-assistedinject:5.0.1") {
         exclude(group: "com.google.guava", module: "guava")
     }
-    */
 
-    implementation("net.kyori:adventure-text-minimessage:4.1.0-SNAPSHOT")
-    implementation("net.kyori:adventure-platform-bukkit:4.0.0-SNAPSHOT")
+    implementation("net.kyori:adventure-text-minimessage:4.1.0-SNAPSHOT") {
+        exclude(group: "net.kyori", module: "adventure-platform-bukkit")
+        exclude(group: "net.kyori", module: "adventure-api")
+    }
+    implementation("net.kyori:adventure-text-serializer-plain:4.7.0") {
+        exclude(group: "net.kyori", module: "adventure-platform-bukkit")
+        exclude(group: "net.kyori", module: "adventure-api")
+    }
 
-    compileOnly("org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT")
+    compileOnly("com.destroystokyo.paper:paper-api:1.16.5-R0.1-SNAPSHOT")
 
     compileOnly("me.clip:placeholderapi:2.10.9")
 
     compileOnly("com.github.MilkBowl:VaultAPI:1.7") {
         exclude group: 'org.bukkit'
     }
+
+    compileOnly("net.luckperms:api:5.3")
+
     compileOnly("be.maximvdw:MVdWPlaceholderAPI:3.1.1-SNAPSHOT") {
         exclude group: 'org.spigotmc'
     }
@@ -97,8 +105,8 @@ shadowJar {
     relocate("co.aikar.table", "codes.bronze.mc.exams.shaded.table")
     relocate("co.aikar.locales", "codes.bronze.mc.exams.shaded.locales")
 
-    relocate("net.kyori.adventure", "codes.bronze.mc.exams.shaded.adventure")
-    relocate("net.kyori.examination", "codes.bronze.mc.exams.shaded.examination")
+    relocate("net.kyori.adventure.text.minimessage", "codes.bronze.mc.exams.shaded.text.minimessage")
+    relocate("net.kyori.adventure.text.serializer.plain", "codes.bronze.mc.exams.shaded.text.serializer.plain")
 
     relocate("com.google.inject", "codes.bronze.mc.exams.shaded.inject")
     relocate("javax.inject", "codes.bronze.mc.exams.shaded.javax.inject")

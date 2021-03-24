@@ -1,13 +1,12 @@
 package codes.bronze.mc.exams.hook;
 
-import codes.bronze.mc.exams.base.State;
+import codes.bronze.mc.exams.util.State;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.BiFunction;
 

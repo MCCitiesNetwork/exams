@@ -1,22 +1,23 @@
 package codes.bronze.mc.exams;
 
-import co.aikar.commands.ACFUtil;
-import co.aikar.commands.BukkitCommandIssuer;
 import co.aikar.commands.PaperCommandManager;
-import co.aikar.locales.MessageKeyProvider;
 import codes.bronze.mc.exams.cmds.ExamsCommand;
 import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.Question;
-import codes.bronze.mc.exams.hook.Exchange;
+import codes.bronze.mc.exams.hook.EconomyService;
+import codes.bronze.mc.exams.hook.LuckPermsPermissionService;
+import codes.bronze.mc.exams.hook.PermissionService;
 import codes.bronze.mc.exams.hook.Replacer;
+import codes.bronze.mc.exams.hook.VaultEconomyService;
+import codes.bronze.mc.exams.hook.VaultPermissionService;
 import codes.bronze.mc.exams.module.BukkitModule;
-import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.util.Format;
+import codes.bronze.mc.exams.util.MessageBridge;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Stage;
-import org.bukkit.command.CommandSender;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -43,8 +44,10 @@ import static com.google.common.io.Files.getNameWithoutExtension;
 public final class ExamsPlugin extends JavaPlugin {
 
     private Injector injector;
-    private Exchange exchange;
+    private EconomyService economyService;
+    private PermissionService permissionService;
     private Replacer replacer;
+    private MessageBridge messageBridge;
 
     private Examiner examiner;
     private IExamRegistry examRegistry;
@@ -53,28 +56,34 @@ public final class ExamsPlugin extends JavaPlugin {
 
     private PaperCommandManager commands;
 
-
     @Override
     public void onLoad() {
         saveDefaultConfig();
 
         getConfig().options().copyDefaults(false);
         getConfig().setDefaults(new YamlConfiguration());
-        loadInjector();
-        setupSettingsObject();
     }
 
     @Override
     public void onDisable() {
         replacer.kill();
-        exchange.kill();
         examiner.kill();
         examRegistry.kill();
+
+        // Shutdown services
+        economyService.kill();
+        permissionService.kill();
     }
 
     @Override
     public void onEnable() {
-        exchange.load();
+
+        loadInjector();
+        reloadSettingsObject();
+        // Init services first
+        economyService.load();
+        permissionService.load();
+
         replacer.load();
         examRegistry.load();
         examiner.load();
@@ -82,23 +91,24 @@ public final class ExamsPlugin extends JavaPlugin {
         saveDefaultLanguageFiles();
         initializeCommandManager();
         loadStorageLanguageFiles();
-    }
 
-    @Override
-    public void reloadConfig() {
-        super.reloadConfig();
-        setupSettingsObject();
     }
 
     public void loadInjector() {
-        this.injector = Guice.createInjector(Stage.PRODUCTION, new BukkitModule(this));
+        this.economyService = provideEconomyService();
+        this.permissionService = providePermissionService();
+        final BukkitModule module = new BukkitModule(this, this.economyService, this.permissionService);
+        this.injector = Guice.createInjector(Stage.PRODUCTION, module);
+        this.replacer = injector.getInstance(Replacer.class);
+        this.commands = injector.getInstance(PaperCommandManager.class);
+        this.messageBridge = injector.getInstance(MessageBridge.class);
         this.globalSettings = injector.getInstance(GlobalSettings.class);
         this.examRegistry = injector.getInstance(IExamRegistry.class);
         this.examiner = injector.getInstance(Examiner.class);
-        this.exchange = injector.getInstance(Exchange.class);
+
     }
 
-    private void setupSettingsObject() {
+    private void reloadSettingsObject() {
         ConfigurationSection section = getConfig().getConfigurationSection("plugin");
         if (section == null) {
             section = getConfig().createSection("plugin");
@@ -106,10 +116,29 @@ public final class ExamsPlugin extends JavaPlugin {
         this.globalSettings.load(section);
     }
 
+    private @NotNull EconomyService provideEconomyService() {
+        return new VaultEconomyService();
+    }
+
+    private @NotNull PermissionService providePermissionService() {
+        PermissionService permissionService = new VaultPermissionService();
+        if (Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+            getLogger().info("Detected LuckPerms! Initializing LP permission service...");
+            try {
+                permissionService = new LuckPermsPermissionService();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                getLogger().warning("Could not initialize the LuckPerms vault provider! Falling back to vault.");
+            }
+        }
+        return permissionService;
+    }
+
+
     @NotNull
     @Contract(pure = true)
-    public Exchange getExchange() {
-        return exchange;
+    public EconomyService getEconomyService() {
+        return economyService;
     }
 
     @NotNull
@@ -133,28 +162,19 @@ public final class ExamsPlugin extends JavaPlugin {
 
     public void reloadPlugin() {
         reloadConfig();
+        reloadSettingsObject();
 
         loadStorageLanguageFiles();
 
         replacer.kill();
-        exchange.kill();
+        economyService.kill();
         examiner.kill();
+        examRegistry.kill();
 
-        exchange.load();
+        economyService.load();
         replacer.load();
         examiner.load();
-    }
-
-
-    public void sendMessage(final CommandSender sender, final MessageKeyProvider provider, final String... replacements) {
-        final BukkitCommandIssuer issuer = commands.getCommandIssuer(sender);
-        final String message = commands.getLocales().getMessage(issuer, provider.getMessageKey());
-
-        issuer.sendMessage(
-                Colors.color(replacer.set(
-                        issuer.getPlayer(),
-                        replacements.length == 0 ? message : ACFUtil.replaceStrings(message, replacements)
-                )));
+        examRegistry.load();
     }
 
 
@@ -206,8 +226,6 @@ public final class ExamsPlugin extends JavaPlugin {
     }
 
     private void initializeCommandManager() {
-        this.commands = new PaperCommandManager(this);
-
 
         this.commands.enableUnstableAPI("brigadier");
         this.commands.usePerIssuerLocale(true, true);
@@ -227,7 +245,7 @@ public final class ExamsPlugin extends JavaPlugin {
                 return Collections.emptyList();
             }
 
-            final Question question = examRegistry.retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
+            final Question question = examiner.retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
             if (question == null) {
                 return Collections.emptyList();
             }
@@ -242,7 +260,7 @@ public final class ExamsPlugin extends JavaPlugin {
         });
 
 
-        this.commands.registerCommand(new ExamsCommand(this, commands, examRegistry, examiner, globalSettings));
+        this.commands.registerCommand(new ExamsCommand(this, commands, examRegistry, examiner, globalSettings, messageBridge));
     }
 
 }

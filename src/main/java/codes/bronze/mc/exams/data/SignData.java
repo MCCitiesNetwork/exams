@@ -2,20 +2,19 @@ package codes.bronze.mc.exams.data;
 
 import codes.bronze.mc.exams.util.BlockPosition;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Objects;
 
 public final class SignData {
 
-    public final @NotNull BlockPosition sign;
-    public final @NotNull String exam;
+    public final @NotNull BlockPosition signPosition;
+    public final @NotNull String examName;
 
 
-    public SignData(@NotNull final BlockPosition sign, @NotNull final String exam) {
-        this.sign = sign;
-        this.exam = exam;
+    public SignData(@NotNull final BlockPosition signPosition, @NotNull final String examName) {
+        this.signPosition = signPosition;
+        this.examName = examName;
     }
 
     public SignData(@NotNull final Map.Entry<BlockPosition, String> entry) {
@@ -24,7 +23,7 @@ public final class SignData {
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.sign, this.exam);
+        return Objects.hash(this.signPosition, this.examName);
     }
 
     @Override
@@ -37,7 +36,7 @@ public final class SignData {
         }
 
         final SignData that = (SignData) o;
-        return Objects.equals(this.sign, that.sign) && Objects.equals(this.exam, that.exam);
+        return Objects.equals(this.signPosition, that.signPosition) && Objects.equals(this.examName, that.examName);
     }
 
 }

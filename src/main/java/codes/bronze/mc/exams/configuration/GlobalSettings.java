@@ -1,22 +1,48 @@
 package codes.bronze.mc.exams.configuration;
 
+import codes.bronze.mc.exams.util.TextUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.regex.Pattern;
 
 public final class GlobalSettings {
 
+    private static final Pattern HEX_PATTERN = Pattern.compile("#[0-9A-F]{6}", Pattern.CASE_INSENSITIVE);
+
     private int deleteSignMaxDistance;
     private String defaultLanguage;
-    private String signsHeader;
+    private TextColor defaultMessageColor;
+    private Component signsHeader;
 
-    public GlobalSettings(@NotNull ConfigurationSection configuration) {
-       load(configuration);
-    }
 
     public void load(@NotNull ConfigurationSection configuration) {
         this.defaultLanguage = configuration.getString("default-lang", "en_US");
-        this.signsHeader = configuration.getString("signs-header", "&8&l[&f&lExam&8&l]");
-        this.deleteSignMaxDistance = configuration.getInt("del-sign-max-distance", 5);
+        final String rawHeader = configuration.getString("signs-header", "&8&l[&f&lExam&8&l]");
+        assert rawHeader != null;
+        if (TextUtil.isLegacy(rawHeader)) {
+            signsHeader = LegacyComponentSerializer.legacyAmpersand().deserialize(rawHeader);
+        } else {
+            signsHeader = MiniMessage.get().parse(rawHeader);
+        }
+
+        this.deleteSignMaxDistance = configuration.getInt("del-signPosition-max-distance", 5);
+        final String rawMessageColor = configuration.getString("default-message-color", "BLUE");
+        assert rawMessageColor != null;
+        if (HEX_PATTERN.matcher(rawMessageColor).find()) {
+            this.defaultMessageColor = TextColor.fromHexString(rawMessageColor);
+        }
+        if (this.defaultMessageColor == null) {
+            TextColor textColor = NamedTextColor.NAMES.value(rawMessageColor);
+            this.defaultMessageColor = textColor == null ? NamedTextColor.BLUE : textColor;
+        }
+
     }
 
     public int deleteSignMaxDistance() {
@@ -27,11 +53,15 @@ public final class GlobalSettings {
         return this.defaultLanguage;
     }
 
-    public String signsHeader() {
+    public @NotNull TextColor defaultMessageColor() {
+        return this.defaultMessageColor;
+    }
+
+    public @Nullable Component signsHeader() {
         return this.signsHeader;
     }
 
-    public @NotNull String signsHeader(@NotNull String def) {
+    public @NotNull Component signsHeader(@NotNull Component def) {
         if (this.signsHeader == null) {
             return def;
         }

@@ -1,4 +1,4 @@
-package codes.bronze.mc.exams.base;
+package codes.bronze.mc.exams.util;
 
 public interface State {
 

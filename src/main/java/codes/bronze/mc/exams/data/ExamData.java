@@ -11,10 +11,6 @@ import java.util.Optional;
 
 public final class ExamData {
 
-    public static @NotNull ExamDataBuilder builder() {
-        return new ExamDataBuilder();
-    }
-
     @NotNull
     public static final ExamData EMPTY = new ExamData(
             "None",
@@ -23,8 +19,6 @@ public final class ExamData {
             Collections.emptyList(),
             Collections.emptyList()
     );
-
-
     @NotNull
     private final String name;
     @NotNull
@@ -35,7 +29,6 @@ public final class ExamData {
     private final List<Integer> responses;
     @NotNull
     private final List<Question> questions;
-
     public ExamData(
             @NotNull final String name,
             @NotNull final ExamMeta metadata,
@@ -51,6 +44,10 @@ public final class ExamData {
         this.responses = responses;
         this.questions = questions;
 
+    }
+
+    public static @NotNull ExamDataBuilder builder() {
+        return new ExamDataBuilder();
     }
 
     @NotNull

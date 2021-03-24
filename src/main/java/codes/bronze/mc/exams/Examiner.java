@@ -1,14 +1,17 @@
 package codes.bronze.mc.exams;
 
-import codes.bronze.mc.exams.base.State;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
+import codes.bronze.mc.exams.data.ExamFactory;
 import codes.bronze.mc.exams.data.ExamMeta;
-import codes.bronze.mc.exams.hook.Exchange;
+import codes.bronze.mc.exams.hook.EconomyService;
+import codes.bronze.mc.exams.hook.PermissionService;
 import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignRemoveEvent;
 import codes.bronze.mc.exams.lang.MessageKeys;
+import codes.bronze.mc.exams.util.MessageBridge;
+import codes.bronze.mc.exams.util.State;
 import com.google.inject.Inject;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -33,21 +36,32 @@ import java.util.UUID;
 
 public final class Examiner implements State, Listener {
 
-    private static final String MARKER = "[Exam]";
     private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
+    private final Map<UUID, Exam> takingExams = new HashMap<>();
+
+    @Inject
+    private ExamFactory examFactory;
 
     @Inject
     private IExamRegistry examRegistry;
+
     @Inject
     private ExamsPlugin plugin;
+
     @Inject
-    private Exchange exchange;
+    private MessageBridge messageBridge;
+
+    @Inject
+    private EconomyService economyService;
+
+    @Inject
+    private PermissionService permissionService;
+
     @Inject
     private Examiner examiner;
+
     @Inject
     private Replacer replacer;
-
-    private final Map<UUID, Exam> takingExams = new HashMap<>();
 
 
     public Examiner() {
@@ -65,6 +79,10 @@ public final class Examiner implements State, Listener {
         HandlerList.unregisterAll(this);
     }
 
+    public @NotNull Optional<Exam> retrieveExam(@NotNull final Player player) {
+        return Optional.ofNullable(takingExams.get(player.getUniqueId()));
+    }
+
     @NotNull
     public Optional<Exam> commenceExam(@NotNull final Player player, @NotNull final ExamData data) {
         final Exam prev = takingExams.get(player.getUniqueId());
@@ -72,10 +90,10 @@ public final class Examiner implements State, Listener {
             return Optional.empty();
         }
 
-        final Exam exam = new Exam(data, plugin, player);
+        final Exam exam = examFactory.createExam(data, player);
 
         final ExamCommenceEvent event = new ExamCommenceEvent(exam, player);
-        plugin.getServer().getPluginManager().callEvent(event);
+        Bukkit.getPluginManager().callEvent(event);
 
         if (event.isCancelled()) {
             return Optional.empty();
@@ -93,14 +111,14 @@ public final class Examiner implements State, Listener {
             return Optional.empty();
         }
         final double score = exam.calculateScore();
-        plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
+        messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
         if (!exam.passing()) {
 
-            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
+            messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
             return Optional.of(exam);
         }
 
-        plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__PASS);
+        messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__PASS);
 
         examiner.awardPassCommands(exam);
         return Optional.of(exam);
@@ -126,13 +144,13 @@ public final class Examiner implements State, Listener {
 
         if (!event.getPlayer().hasPermission("exams.command.create")) {
 
-            event.setCancelled(true); // no permission to break exam signs
+            event.setCancelled(true); // no permission to break examName signs
 
             return;
         }
 
         final ExamSignRemoveEvent removeEvent = new ExamSignRemoveEvent(event.getBlock(), event.getPlayer());
-        plugin.getServer().getPluginManager().callEvent(removeEvent);
+        Bukkit.getPluginManager().callEvent(removeEvent);
 
         if (removeEvent.isCancelled()) {
 
@@ -141,7 +159,9 @@ public final class Examiner implements State, Listener {
             return;
         }
 
-        event.setCancelled(!examRegistry.removeExamSign(event.getBlock()).isPresent()); // cancel if the sign could not be deleted
+        event.setCancelled(!examRegistry
+                .removeExamSign(event.getBlock())
+                .isPresent()); // cancel if the signPosition could not be deleted
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -159,7 +179,7 @@ public final class Examiner implements State, Listener {
 
         if (takingExams.containsKey(event.getPlayer().getUniqueId())) {
 
-            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__ALREADY_TAKING_EXAM);
+            messageBridge.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__ALREADY_TAKING_EXAM);
 
             return;
         }
@@ -168,7 +188,7 @@ public final class Examiner implements State, Listener {
         final ExamMeta examMeta = examData.getMetadata();
         boolean hasPerms = true;
         for (String examName : examMeta.getNeeds()) {
-            if (!player.hasPermission("exams.exam." + examName)) {
+            if (!permissionService.hasPermission(player, "exams.exam." + examName)) {
                 hasPerms = false;
             }
         }
@@ -178,13 +198,13 @@ public final class Examiner implements State, Listener {
                 final Optional<ExamData> optionalExamData = examRegistry.findExamByName(examName);
                 optionalExamData.map(examData1 -> examData1.getMetadata().getName()).ifPresent(joiner::add);
             }
-            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
+            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
             return;
         }
 
-        if (examMeta.getCost() > 0.0 && !exchange.charge(player, examMeta.getCost())) {
+        if (examMeta.getCost() > 0.0 && !economyService.charge(player, examMeta.getCost())) {
 
-            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
+            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
                     NumberFormat.getCurrencyInstance().format(examMeta.getCost())
             );
 
@@ -194,7 +214,7 @@ public final class Examiner implements State, Listener {
         final Optional<Exam> optionalExam = commenceExam(player, examData);
         optionalExam.ifPresent(exam -> {
             if (!exam.promptQuestion()) {
-                // End exam if question prompt fails
+                // End examName if question prompt fails
                 concludeExam(player);
             }
         });

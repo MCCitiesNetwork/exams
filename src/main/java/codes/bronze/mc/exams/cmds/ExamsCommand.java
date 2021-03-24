@@ -18,6 +18,7 @@ import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.Question;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
+import codes.bronze.mc.exams.util.MessageBridge;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -31,7 +32,7 @@ import java.util.OptionalInt;
 import java.util.logging.Level;
 
 @SuppressWarnings("unused")
-@CommandAlias("exam|exams")
+@CommandAlias("examName|exams")
 public final class ExamsCommand extends BaseCommand {
 
     private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
@@ -40,6 +41,7 @@ public final class ExamsCommand extends BaseCommand {
     private final IExamRegistry examRegistry;
     private final Examiner examiner;
     private final ExamsPlugin plugin;
+    private final MessageBridge messageBridge;
     private final PaperCommandManager manager;
     private final GlobalSettings settings;
 
@@ -49,9 +51,11 @@ public final class ExamsCommand extends BaseCommand {
             final PaperCommandManager manager,
             final IExamRegistry examRegistry,
             final Examiner examiner,
-            final GlobalSettings settings
+            final GlobalSettings settings,
+            final MessageBridge messageBridge
     ) {
         this.plugin = plugin;
+        this.messageBridge = messageBridge;
         this.manager = manager;
         this.examRegistry = examRegistry;
         this.examiner = examiner;
@@ -61,9 +65,9 @@ public final class ExamsCommand extends BaseCommand {
     @CommandPermission("exams.command.show")
     @CommandAlias("show")
     public void showQuestion(final Player player) {
-        final Optional<Exam> optionalExam = examRegistry.retrieveExam(player);
+        final Optional<Exam> optionalExam = examiner.retrieveExam(player);
         if (!optionalExam.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
         final Exam exam = optionalExam.get();
@@ -78,27 +82,27 @@ public final class ExamsCommand extends BaseCommand {
     @CommandCompletion("@answers")
     @CommandPermission("exams.command.answer")
     public void answer(final Player player, char letter) {
-        final Optional<Exam> optionalExam = examRegistry.retrieveExam(player);
+        final Optional<Exam> optionalExam = examiner.retrieveExam(player);
         if (!optionalExam.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
         final Exam exam = optionalExam.get();
 
         final OptionalInt index = Format.asResponseIdx(letter);
         if (!index.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_CHARACTER);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_CHARACTER);
             return;
         }
 
         final Optional<Question> question = optionalExam.flatMap(Exam::getQuestion);
         if (!question.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
             return;
         }
 
         if (!question.get().getResponseAt(index.getAsInt()).isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_LETTER,
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_LETTER,
 
                     "{first_letter}", "A", "{final_letter}",
                     question
@@ -114,7 +118,7 @@ public final class ExamsCommand extends BaseCommand {
         final boolean accepted = exam.acceptResponse(index.getAsInt());
         if (!accepted) {
 
-            plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
 
             return; // invalid state
         }
@@ -122,7 +126,7 @@ public final class ExamsCommand extends BaseCommand {
         if (exam.getQuestionIndex() < exam.getData().getQuestions().size()) {
             exam.promptQuestion();
         } else {
-            // exam over
+            // examName over
             examiner.concludeExam(player);
         }
     }
@@ -135,26 +139,26 @@ public final class ExamsCommand extends BaseCommand {
     public void create(final Player player, @Values("@exams") String examName) {
         final Block target = player.getTargetBlockExact(5);
         if (target == null || !Tag.SIGNS.isTagged(target.getType())) {
-            plugin.sendMessage(player, MessageKeys.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
             return;
         }
 
 
         final Optional<ExamData> exam = examRegistry.findExamByName(examName);
         if (!exam.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
             return;
         }
 
         final Optional<String> result = examRegistry.createExamSign(target, exam.get(), player);
         if (!result.isPresent()) {
 
-            plugin.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
+            messageBridge.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
 
             return;
         }
 
-        plugin.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
+        messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
     }
 
     @CommandAlias("delsign")
@@ -162,12 +166,12 @@ public final class ExamsCommand extends BaseCommand {
     public void delSign(final Player player) {
         final Block block = player.getTargetBlockExact(settings.deleteSignMaxDistance());
         if (block == null) {
-            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
             return;
         }
         final Optional<String> deletionFailureMessage = examRegistry.removeExamSign(block);
         if (deletionFailureMessage.isPresent()) {
-            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
         }
     }
 
@@ -178,11 +182,11 @@ public final class ExamsCommand extends BaseCommand {
         try {
             plugin.reloadPlugin();
 
-            plugin.sendMessage(sender, MessageKeys.MESSAGE__RELOAD__SUCCESSFUL);
+            messageBridge.sendMessage(sender, MessageKeys.MESSAGE__RELOAD__SUCCESSFUL);
         } catch (final Exception ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to reload plugin", ex);
+            plugin.getLogger().log(Level.SEVERE, "failed to reload messageBridge", ex);
 
-            plugin.sendMessage(sender, MessageKeys.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
+            messageBridge.sendMessage(sender, MessageKeys.ERROR__RELOAD__FAIL, "{reason}", ex.getMessage());
         }
     }
 

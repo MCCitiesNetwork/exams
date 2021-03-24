@@ -3,6 +3,9 @@ package codes.bronze.mc.exams.data;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.yaml.YamlReaderFormData;
 import com.google.common.primitives.Ints;
+import com.google.inject.Inject;
+import com.google.inject.assistedinject.Assisted;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -17,22 +20,25 @@ import java.util.Optional;
 public final class Exam {
 
     @NotNull
-    private final ExamsPlugin plugin;
-
-    @NotNull
     private final ExamData data;
+
     @NotNull
     private final Player player;
 
     private final int[] responses;
+
+    @Inject
+    private ExamsPlugin plugin;
+    @Inject
+    private YamlReaderFormData formDataReader;
+
     private int questionIndex = 0;
 
 
+    @Inject
     @Contract(pure = true)
-    public Exam(@NotNull final ExamData data, @NotNull final ExamsPlugin plugin, @NotNull final Player player) {
+    Exam(@Assisted @NotNull final ExamData data, @Assisted @NotNull final Player player) {
         this.data = data;
-
-        this.plugin = plugin;
         this.player = player;
 
         this.responses = new int[data.getQuestions().size()];
@@ -87,10 +93,13 @@ public final class Exam {
         if (!question.isPresent()) {
             return false;
         }
-
-        YamlReaderFormData.INSTANCE.read(plugin.getConfig().getConfigurationSection("forms"))
-                .ifPresent(it -> it.send(player, plugin, question.get(), questionIndex, this.data.getQuestions().size()));
-
+        final ConfigurationSection section = plugin.getConfig().getConfigurationSection("forms");
+        formDataReader.read(section).ifPresent(it -> it.send(
+                player,
+                question.get(),
+                questionIndex,
+                this.data.getQuestions().size()
+        ));
         return true;
     }
 

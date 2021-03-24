@@ -6,7 +6,6 @@ import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.SignData;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
 import codes.bronze.mc.exams.util.BlockPosition;
-import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.yaml.YamlReaderExamData;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -15,6 +14,8 @@ import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
 import io.papermc.lib.PaperLib;
 import io.papermc.lib.features.blockstatesnapshot.BlockStateSnapshotResult;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -48,15 +49,15 @@ public class SimpleExamRegistry implements IExamRegistry {
             .disableHtmlEscaping()
             .create();
 
-    private static final String MARKER = "[Exam]";
+    private static final Component MARKER = Component.text("[Exam]");
+    private final Map<String, ExamData> exams = new HashMap<>();
+    private final Map<BlockPosition, String> signs = new HashMap<>();
 
     @Inject
     private GlobalSettings globalSettings;
+
     @Inject
     private ExamsPlugin plugin;
-
-    private final Map<String, ExamData> exams = new HashMap<>();
-    private final Map<BlockPosition, String> signs = new HashMap<>();
 
     @Override
     public void load() {
@@ -89,27 +90,17 @@ public class SimpleExamRegistry implements IExamRegistry {
         final BlockStateSnapshotResult result = PaperLib.getBlockState(block, true);
         final Sign sign = (Sign) result.getState();
 
-        if (!Colors.strip(globalSettings.signsHeader(MARKER)).equals(Colors.strip(sign.getLine(0).trim()))) {
+        final Component line0 = sign.line(0);
+        final String line0PlainText = PlainComponentSerializer.plain().serialize(line0).trim();
+        final Component signHeader = globalSettings.signsHeader(MARKER);
+        final String signHeaderPlainText = PlainComponentSerializer.plain().serialize(signHeader);
+        if (!line0PlainText.equals(signHeaderPlainText)) {
+            signs.remove(BlockPosition.from(block));
             return Optional.empty();
         }
-
-        return Optional.ofNullable(exams.get(signs.get(BlockPosition.from(block))));
-    }
-
-    @Override
-    public @NotNull Optional<Exam> retrieveExam(@NotNull final Player player) {
-        return Optional.empty();
-    }
-
-    @Override
-    public @NotNull Optional<String> removeExamSign(@NotNull final BlockPosition blockPosition) {
-        Optional<ExamData> optionalExamData = findExamBySign(blockPosition.getBlock());
-        optionalExamData.ifPresent((unused) -> blockPosition.getBlock().setType(Material.AIR));
-        if (optionalExamData.isPresent()) {
-            return Optional.empty();
-        } else {
-            return Optional.of("No exam sign found!");
-        }
+        final String examName = signs.get(BlockPosition.from(block));
+        final ExamData examData = exams.get(examName);
+        return Optional.ofNullable(examData);
     }
 
     @Override
@@ -121,12 +112,26 @@ public class SimpleExamRegistry implements IExamRegistry {
     }
 
     @Override
+    public @NotNull Optional<String> removeExamSign(@NotNull final BlockPosition blockPosition) {
+        Optional<ExamData> optionalExamData = findExamBySign(blockPosition.getBlock());
+        optionalExamData.ifPresent((unused) -> {
+            blockPosition.getBlock().setType(Material.AIR);
+            signs.remove(blockPosition);
+        });
+        if (optionalExamData.isPresent()) {
+            return Optional.empty();
+        } else {
+            return Optional.of("No exam sign found!");
+        }
+    }
+
+    @Override
     public @NotNull Optional<String> createExamSign(
             @NotNull final Block block,
             @NotNull final ExamData exam,
             @NotNull final Player player
     ) {
-        if (block == null || !Tag.SIGNS.isTagged(block.getType())) {
+        if (!Tag.SIGNS.isTagged(block.getType())) {
             return Optional.of("not a sign block");
         }
 
@@ -145,17 +150,23 @@ public class SimpleExamRegistry implements IExamRegistry {
 
         final Sign sign = (Sign) block.getState();
 
-        sign.setLine(0, Colors.color(plugin.getGlobalSettings().signsHeader(MARKER)));
+        sign.line(0, globalSettings.signsHeader(MARKER));
 
-        sign.setLine(2, exam.getMetadata().getName());
+        sign.line(2, Component.text(exam.getMetadata().getName()));
 
         if (exam.getMetadata().getCost() > 0.0) {
-            sign.setLine(3, "$" + exam.getMetadata().getCost());
+            sign.line(3, Component.text("$" + exam.getMetadata().getCost()));
         }
 
         sign.update(true);
         saveSigns();
         return Optional.empty();
+    }
+
+    @Override
+    public void clear() {
+        exams.clear();
+        signs.clear();
     }
 
     private void loadExams() {
@@ -189,10 +200,10 @@ public class SimpleExamRegistry implements IExamRegistry {
             }
 
             for (final SignData data : saved) {
-                final BlockPosition sign = data.sign;
-                final String exam = data.exam;
+                final BlockPosition sign = data.signPosition;
+                final String examName = data.examName;
 
-                signs.put(sign, exam);
+                signs.put(sign, examName);
             }
         } catch (final FileNotFoundException ignored) {
 
@@ -209,12 +220,6 @@ public class SimpleExamRegistry implements IExamRegistry {
         } catch (final IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to save sign data", ex);
         }
-    }
-
-    @Override
-    public void clear() {
-        exams.clear();
-        signs.clear();
     }
 
 }

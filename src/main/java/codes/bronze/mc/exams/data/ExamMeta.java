@@ -10,21 +10,14 @@ import java.util.Objects;
 
 public final class ExamMeta {
 
-    public static @NotNull ExamMetaBuilder builder() {
-        return new ExamMetaBuilder();
-    }
-
     @NotNull
     public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), 0.0);
-
-
     @NotNull
     private final String name;
     @NotNull
     private final List<String> need;
     private final double cost;
     private final double minPassScore;
-
     public ExamMeta(@NotNull final String name, @NotNull final List<String> need, final double cost) {
         this(name, need, cost, 1.0);
     }
@@ -36,6 +29,9 @@ public final class ExamMeta {
         this.minPassScore = minPassScore;
     }
 
+    public static @NotNull ExamMetaBuilder builder() {
+        return new ExamMetaBuilder();
+    }
 
     @NotNull
     @Contract(pure = true)

@@ -1,11 +1,12 @@
 package codes.bronze.mc.exams.data;
 
-import codes.bronze.mc.exams.ExamsPlugin;
-import codes.bronze.mc.exams.util.Colors;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.TextComponent;
+import codes.bronze.mc.exams.hook.Replacer;
+import com.google.inject.Inject;
+import com.google.inject.assistedinject.Assisted;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
@@ -26,13 +27,17 @@ public final class FormData {
     @Nullable
     private final String footer;
 
+    @Inject
+    private Replacer replacer;
 
+
+    @Inject
     @Contract(pure = true)
-    public FormData(
-            @Nullable final String header,
-            @Nullable final String prompt,
-            @Nullable final String choice,
-            @Nullable final String footer
+    FormData(
+            @Nullable @Assisted("header") final String header,
+            @Nullable @Assisted("prompt") final String prompt,
+            @Nullable @Assisted("choice") final String choice,
+            @Nullable @Assisted("footer") final String footer
     ) {
         this.header = header;
         this.prompt = prompt;
@@ -66,37 +71,41 @@ public final class FormData {
     }
 
 
-    public void send(
-            @NotNull final Player player, @NotNull final ExamsPlugin plugin, @NotNull final Question question, final int index,
-            final int count
-    ) {
-        player.spigot().sendMessage(format(player, plugin, question, index, count));
+    public void send(@NotNull final Player player, @NotNull final Question question, final int index, final int count) {
+        final Component message = format(player, question, index, count);
+        player.sendMessage(message);
     }
 
-    // dear god in heaven forgive me for what Java has forced me to write.
-    public BaseComponent[] format(
-            @NotNull final OfflinePlayer player, @NotNull final ExamsPlugin plugin, @NotNull final Question question,
-            final int index, final int count
+    public Component format(
+            @NotNull final OfflinePlayer player,
+            @NotNull final Question question,
+            final int index,
+            final int count
     ) {
-        final ComponentBuilder builder = new ComponentBuilder();
+
+        final TextComponent.Builder builder = Component.text();
+        final LegacyComponentSerializer componentSerializer = LegacyComponentSerializer.legacyAmpersand();
 
         if (this.header != null) {
-            builder.append(component(plugin, player,
-                    this.header
-                            .replace("{question_index}", String.valueOf(index + 1))
-                            .replace("{question_count}", String.valueOf(count))
-            ));
+            final String raw = this.header
+                    .replace("{question_index}", String.valueOf(index + 1))
+                    .replace("{question_count}", String.valueOf(count));
+            final String processed = replacer.set(player, raw);
 
+            final Component headerComponent = componentSerializer.deserialize(processed);
+            builder.append(headerComponent);
             if (this.prompt != null || this.choice != null || this.footer != null) {
-                builder.append("\n", ComponentBuilder.FormatRetention.NONE);
+                builder.append(Component.newline());
             }
         }
 
         if (this.prompt != null) {
-            builder.append(component(plugin, player, this.prompt.replace("{question_prompt}", question.getQuestion())));
-
+            final String raw = this.prompt.replace("{question_prompt}", question.getQuestion());
+            final String processed = replacer.set(player, raw);
+            final Component promptComponent = componentSerializer.deserialize(processed);
+            builder.append(promptComponent);
             if (this.choice != null || this.footer != null) {
-                builder.append("\n", ComponentBuilder.FormatRetention.NONE);
+                builder.append(Component.newline());
             }
         }
 
@@ -106,21 +115,15 @@ public final class FormData {
             final List<String> questionResponse = question.getResponse();
             for (int i = 0; i < questionResponse.size(); i++) {
                 final String response = questionResponse.get(i);
-
-
-                final TextComponent component =
-                        component(
-                                plugin,
-                                player,
-                                this.choice.replace("{choice_letter}", String.valueOf(letter)).replace("{choice_text}", response)
-                        );
-                component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/exam " + letter));
-
-
-                builder.append(component);
+                final String raw = this.choice
+                        .replace("{choice_letter}", String.valueOf(letter))
+                        .replace("{choice_text}", response);
+                final Component component = componentSerializer.deserialize(raw);
+                final ClickEvent clickEvent = ClickEvent.clickEvent(ClickEvent.Action.RUN_COMMAND, "/examName " + letter);
+                builder.append(component.clickEvent(clickEvent));
 
                 if (i < questionResponse.size() - 1) {
-                    builder.append("\n", ComponentBuilder.FormatRetention.NONE);
+                    builder.append(Component.newline());
                 }
 
                 if (++letter > 'Z') {
@@ -129,15 +132,15 @@ public final class FormData {
             }
 
             if (this.footer != null) {
-                builder.append("\n", ComponentBuilder.FormatRetention.NONE);
+                builder.append(Component.newline());
             }
         }
 
         if (this.footer != null) {
-            builder.append(component(plugin, player, this.footer));
+            final Component footerComponent = componentSerializer.deserialize(this.footer);
+            builder.append(footerComponent);
         }
-
-        return builder.create();
+        return builder.build();
     }
 
     @Override
@@ -160,14 +163,6 @@ public final class FormData {
                 that.choice
         )
                 && Objects.equals(this.footer, that.footer);
-    }
-
-    private TextComponent component(
-            @NotNull final ExamsPlugin plugin,
-            @Nullable final OfflinePlayer player,
-            @NotNull final String text
-    ) {
-        return new TextComponent(TextComponent.fromLegacyText(Colors.color(plugin.getReplacer().set(player, text))));
     }
 
 }
