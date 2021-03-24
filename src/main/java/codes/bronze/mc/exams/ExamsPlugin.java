@@ -10,8 +10,12 @@ import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.Question;
 import codes.bronze.mc.exams.hook.Exchange;
 import codes.bronze.mc.exams.hook.Replacer;
+import codes.bronze.mc.exams.module.BukkitModule;
 import codes.bronze.mc.exams.util.Colors;
 import codes.bronze.mc.exams.util.Format;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.Stage;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -38,10 +42,12 @@ import static com.google.common.io.Files.getNameWithoutExtension;
 
 public final class ExamsPlugin extends JavaPlugin {
 
-    private final Exchange exchange = new Exchange();
-    private final Replacer replacer = new Replacer();
+    private Injector injector;
+    private Exchange exchange;
+    private Replacer replacer;
 
-    private final Examiner examiner = new Examiner(this);
+    private Examiner examiner;
+    private IExamRegistry examRegistry;
     private GlobalSettings globalSettings;
 
 
@@ -54,8 +60,8 @@ public final class ExamsPlugin extends JavaPlugin {
 
         getConfig().options().copyDefaults(false);
         getConfig().setDefaults(new YamlConfiguration());
+        loadInjector();
         setupSettingsObject();
-
     }
 
     @Override
@@ -63,12 +69,14 @@ public final class ExamsPlugin extends JavaPlugin {
         replacer.kill();
         exchange.kill();
         examiner.kill();
+        examRegistry.kill();
     }
 
     @Override
     public void onEnable() {
         exchange.load();
         replacer.load();
+        examRegistry.load();
         examiner.load();
 
         saveDefaultLanguageFiles();
@@ -82,12 +90,20 @@ public final class ExamsPlugin extends JavaPlugin {
         setupSettingsObject();
     }
 
+    public void loadInjector() {
+        this.injector = Guice.createInjector(Stage.PRODUCTION, new BukkitModule(this));
+        this.globalSettings = injector.getInstance(GlobalSettings.class);
+        this.examRegistry = injector.getInstance(IExamRegistry.class);
+        this.examiner = injector.getInstance(Examiner.class);
+        this.exchange = injector.getInstance(Exchange.class);
+    }
+
     private void setupSettingsObject() {
         ConfigurationSection section = getConfig().getConfigurationSection("plugin");
         if (section == null) {
             section = getConfig().createSection("plugin");
         }
-        this.globalSettings = new GlobalSettings(section);
+        this.globalSettings.load(section);
     }
 
     @NotNull
@@ -203,7 +219,7 @@ public final class ExamsPlugin extends JavaPlugin {
                         .orElse("en-US")));
 
 
-        this.commands.getCommandCompletions().registerCompletion("exams", context -> getExaminer().getExamNames());
+        this.commands.getCommandCompletions().registerCompletion("exams", context -> this.examRegistry.getExamNames());
 
         this.commands.getCommandCompletions().registerCompletion("answers", context -> {
             final Player player = context.getPlayer();
@@ -211,7 +227,7 @@ public final class ExamsPlugin extends JavaPlugin {
                 return Collections.emptyList();
             }
 
-            final Question question = getExaminer().retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
+            final Question question = examRegistry.retrieveExam(player).flatMap(Exam::getQuestion).orElse(null);
             if (question == null) {
                 return Collections.emptyList();
             }
@@ -226,7 +242,7 @@ public final class ExamsPlugin extends JavaPlugin {
         });
 
 
-        this.commands.registerCommand(new ExamsCommand(this, commands));
+        this.commands.registerCommand(new ExamsCommand(this, commands, examRegistry, examiner, globalSettings));
     }
 
 }

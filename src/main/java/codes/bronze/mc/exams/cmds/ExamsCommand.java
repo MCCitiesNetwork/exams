@@ -11,9 +11,10 @@ import co.aikar.commands.annotation.Syntax;
 import co.aikar.commands.annotation.Values;
 import codes.bronze.mc.exams.Examiner;
 import codes.bronze.mc.exams.ExamsPlugin;
+import codes.bronze.mc.exams.IExamRegistry;
+import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
-import codes.bronze.mc.exams.data.ExamMeta;
 import codes.bronze.mc.exams.data.Question;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
@@ -21,7 +22,6 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.util.RayTraceResult;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -36,19 +36,32 @@ public final class ExamsCommand extends BaseCommand {
 
     private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
 
+
+    private final IExamRegistry examRegistry;
+    private final Examiner examiner;
     private final ExamsPlugin plugin;
     private final PaperCommandManager manager;
+    private final GlobalSettings settings;
 
 
-    public ExamsCommand(final ExamsPlugin plugin, final PaperCommandManager manager) {
+    public ExamsCommand(
+            final ExamsPlugin plugin,
+            final PaperCommandManager manager,
+            final IExamRegistry examRegistry,
+            final Examiner examiner,
+            final GlobalSettings settings
+    ) {
         this.plugin = plugin;
         this.manager = manager;
+        this.examRegistry = examRegistry;
+        this.examiner = examiner;
+        this.settings = settings;
     }
 
     @CommandPermission("exams.command.show")
     @CommandAlias("show")
     public void showQuestion(final Player player) {
-        final Optional<Exam> optionalExam = plugin.getExaminer().retrieveExam(player);
+        final Optional<Exam> optionalExam = examRegistry.retrieveExam(player);
         if (!optionalExam.isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
@@ -56,7 +69,7 @@ public final class ExamsCommand extends BaseCommand {
         final Exam exam = optionalExam.get();
         if (!exam.promptQuestion()) {
             // failure to prompt... oopsies
-            plugin.getExaminer().concludeExam(player);
+            examiner.concludeExam(player);
         }
     }
 
@@ -65,11 +78,12 @@ public final class ExamsCommand extends BaseCommand {
     @CommandCompletion("@answers")
     @CommandPermission("exams.command.answer")
     public void answer(final Player player, char letter) {
-        final Optional<Exam> exam = plugin.getExaminer().retrieveExam(player);
-        if (!exam.isPresent()) {
+        final Optional<Exam> optionalExam = examRegistry.retrieveExam(player);
+        if (!optionalExam.isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
+        final Exam exam = optionalExam.get();
 
         final OptionalInt index = Format.asResponseIdx(letter);
         if (!index.isPresent()) {
@@ -77,10 +91,9 @@ public final class ExamsCommand extends BaseCommand {
             return;
         }
 
-        final Optional<Question> question = exam.flatMap(Exam::getQuestion);
+        final Optional<Question> question = optionalExam.flatMap(Exam::getQuestion);
         if (!question.isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
-
             return;
         }
 
@@ -98,7 +111,7 @@ public final class ExamsCommand extends BaseCommand {
             return;
         }
 
-        final boolean accepted = exam.get().acceptResponse(index.getAsInt());
+        final boolean accepted = exam.acceptResponse(index.getAsInt());
         if (!accepted) {
 
             plugin.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
@@ -106,25 +119,11 @@ public final class ExamsCommand extends BaseCommand {
             return; // invalid state
         }
 
-        if (exam.get().getQuestionIndex() < exam.get().getData().getQuestions().size()) {
-            exam.get().promptQuestion();
+        if (exam.getQuestionIndex() < exam.getData().getQuestions().size()) {
+            exam.promptQuestion();
         } else {
             // exam over
-            plugin.getExaminer().concludeExam(player);
-
-            final double score = exam.get().calculateScore();
-            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
-
-            if (!exam.get().passing()) {
-
-                plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
-
-                return;
-            }
-
-            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__PASS);
-
-            plugin.getExaminer().awardPassCommands(exam.get());
+            examiner.concludeExam(player);
         }
     }
 
@@ -141,13 +140,13 @@ public final class ExamsCommand extends BaseCommand {
         }
 
 
-        final Optional<ExamData> exam = plugin.getExaminer().findExamByName(examName);
+        final Optional<ExamData> exam = examRegistry.findExamByName(examName);
         if (!exam.isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
             return;
         }
 
-        final Optional<String> result = plugin.getExaminer().createExamSign(target, exam.get(), player);
+        final Optional<String> result = examRegistry.createExamSign(target, exam.get(), player);
         if (!result.isPresent()) {
 
             plugin.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
@@ -161,13 +160,12 @@ public final class ExamsCommand extends BaseCommand {
     @CommandAlias("delsign")
     @CommandPermission("exams.command.deletesign")
     public void delSign(final Player player) {
-        final Examiner examiner = plugin.getExaminer();
-        final Block block = player.getTargetBlockExact(plugin.getGlobalSettings().deleteSignMaxDistance());
+        final Block block = player.getTargetBlockExact(settings.deleteSignMaxDistance());
         if (block == null) {
             plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
             return;
         }
-        final Optional<String> deletionFailureMessage = examiner.deleteExamSign(block);
+        final Optional<String> deletionFailureMessage = examRegistry.removeExamSign(block);
         if (deletionFailureMessage.isPresent()) {
             plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
         }

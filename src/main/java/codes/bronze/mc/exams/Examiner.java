@@ -3,27 +3,14 @@ package codes.bronze.mc.exams;
 import codes.bronze.mc.exams.base.State;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
-import codes.bronze.mc.exams.data.SignData;
+import codes.bronze.mc.exams.data.ExamMeta;
+import codes.bronze.mc.exams.hook.Exchange;
 import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
-import codes.bronze.mc.exams.hook.event.ExamConcludeEvent;
-import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
 import codes.bronze.mc.exams.hook.event.ExamSignRemoveEvent;
 import codes.bronze.mc.exams.lang.MessageKeys;
-import codes.bronze.mc.exams.util.BlockPosition;
-import codes.bronze.mc.exams.util.Colors;
-import codes.bronze.mc.exams.util.Format;
-import codes.bronze.mc.exams.yaml.YamlReaderExamData;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
-import com.google.gson.reflect.TypeToken;
+import com.google.inject.Inject;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.Tag;
-import org.bukkit.block.Block;
-import org.bukkit.block.Sign;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -34,105 +21,49 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.UnmodifiableView;
 
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.UUID;
-import java.util.logging.Level;
-import java.util.stream.Collectors;
 
 public final class Examiner implements State, Listener {
 
-    private static final Gson GSON = new GsonBuilder()
-            .serializeNulls()
-            .enableComplexMapKeySerialization()
-            .disableHtmlEscaping()
-            .create();
     private static final String MARKER = "[Exam]";
+    private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
 
-
-    private final Map<String, ExamData> exams = new HashMap<>();
-    private final Map<BlockPosition, String> signs = new HashMap<>();
-
+    @Inject
+    private IExamRegistry examRegistry;
+    @Inject
+    private ExamsPlugin plugin;
+    @Inject
+    private Exchange exchange;
+    @Inject
+    private Examiner examiner;
+    @Inject
+    private Replacer replacer;
 
     private final Map<UUID, Exam> takingExams = new HashMap<>();
 
 
-    @NotNull
-    private final ExamsPlugin plugin;
+    public Examiner() {
 
-
-    Examiner(@NotNull final ExamsPlugin plugin) {
-        this.plugin = plugin;
     }
 
 
     @Override
     public void load() {
-        loadExams();
-        loadSigns();
-
-        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     @Override
     public void kill() {
-        saveSigns();
-
-        exams.clear();
-        signs.clear();
-
         HandlerList.unregisterAll(this);
     }
-
-
-    @NotNull
-    @UnmodifiableView
-    public Collection<String> getExamNames() {
-        return Collections.unmodifiableSet(this.exams.keySet());
-    }
-
-
-    @NotNull
-    public Optional<ExamData> findExamByName(@NotNull final String name) {
-        return Optional.ofNullable(this.exams.get(name));
-    }
-
-    @NotNull
-    public Optional<ExamData> findExamBySign(@Nullable final Block block) {
-        if (block == null || !Tag.SIGNS.isTagged(block.getType())) {
-            return Optional.empty();
-        }
-
-        //noinspection ConstantConditions {bad spigot annotation}
-        if (!Colors.strip(plugin.getGlobalSettings().signsHeader(MARKER))
-                .equals(Colors.strip(((Sign) block.getState()).getLine(0)).trim())) {
-            return Optional.empty();
-        }
-
-        return Optional.ofNullable(exams.get(signs.get(BlockPosition.from(block))));
-    }
-
-
-    @NotNull
-    public Optional<Exam> retrieveExam(@NotNull final Player player) {
-        return Optional.ofNullable(takingExams.get(player.getUniqueId()));
-    }
-
 
     @NotNull
     public Optional<Exam> commenceExam(@NotNull final Player player, @NotNull final ExamData data) {
@@ -161,72 +92,23 @@ public final class Examiner implements State, Listener {
         if (exam == null) {
             return Optional.empty();
         }
-        
-        plugin.getServer().getPluginManager().callEvent(new ExamConcludeEvent(exam, player));
+        final double score = exam.calculateScore();
+        plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
+        if (!exam.passing()) {
 
+            plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
+            return Optional.of(exam);
+        }
+
+        plugin.sendMessage(player, MessageKeys.MESSAGE__EXAM__PASS);
+
+        examiner.awardPassCommands(exam);
         return Optional.of(exam);
     }
-
-
-    /**
-     * @return empty optional if created successfully, otherwise contains a message as to why it wasn't
-     */
-    public Optional<String> createExamSign(final Block block, final ExamData exam, final Player player) {
-        if (block == null || !Tag.SIGNS.isTagged(block.getType())) {
-            return Optional.of("not a sign block");
-        }
-
-        if (signs.putIfAbsent(BlockPosition.from(block), exam.getName()) != null) {
-            return Optional.of("already an exam sign");
-        }
-
-
-        final ExamSignCreateEvent createEvent = new ExamSignCreateEvent(block, player);
-        plugin.getServer().getPluginManager().callEvent(createEvent);
-
-        if (createEvent.isCancelled()) {
-            return Optional.of("creation blocked");
-        }
-
-
-        final Sign sign = (Sign) block.getState();
-
-        sign.setLine(0, Colors.color(plugin.getGlobalSettings().signsHeader(MARKER)));
-
-        sign.setLine(2, exam.getMetadata().getName());
-
-        if (exam.getMetadata().getCost() > 0.0) {
-            sign.setLine(3, "$" + exam.getMetadata().getCost());
-        }
-
-        sign.update(true);
-
-        saveSigns();
-
-        return Optional.empty();
-    }
-
-    public Optional<String> deleteExamSign(final Block block) {
-        if (block == null || !Tag.SIGNS.isTagged(block.getType())) {
-            return Optional.of("not a sign block");
-        }
-
-        if (signs.remove(BlockPosition.from(block)) == null) {
-            return Optional.of("not an exam sign");
-        }
-
-        block.setType(Material.AIR);
-
-        saveSigns();
-
-        return Optional.empty();
-    }
-
 
     public void awardPassCommands(final Exam exam) {
         final ExamData examData = exam.getData();
         final List<String> passCommands = examData.getPassCmds();
-        final Replacer replacer = plugin.getReplacer();
         final Player player = exam.getPlayer();
         for (String command : passCommands) {
             // Fill placeholders
@@ -236,63 +118,9 @@ public final class Examiner implements State, Listener {
     }
 
 
-    private void loadExams() {
-        final ConfigurationSection section = plugin.getConfig().getConfigurationSection("exams");
-        if (section == null) {
-            return;
-        }
-
-        for (final String name : section.getKeys(false)) {
-            try {
-                final Optional<ExamData> exam = YamlReaderExamData.INSTANCE.read(section.getConfigurationSection(name));
-                if (!exam.isPresent()) {
-                    continue;
-                }
-
-                exams.put(name, exam.get());
-            } catch (final IllegalStateException ex) {
-                plugin.getLogger().log(Level.WARNING, "failed to read exam: " + name, ex);
-            }
-        }
-    }
-
-    private void loadSigns() {
-        try (final FileReader reader = new FileReader(new File(plugin.getDataFolder(), "signs.json"))) {
-            final List<SignData> saved = GSON.fromJson(
-                    reader,
-                    TypeToken.getParameterized(ArrayList.class, SignData.class).getType()
-            );
-            if (saved == null || saved.isEmpty()) {
-                return;
-            }
-
-            for (final SignData data : saved) {
-                final BlockPosition sign = data.sign;
-                final String exam = data.exam;
-
-                signs.put(sign, exam);
-            }
-        } catch (final FileNotFoundException ignored) {
-
-        } catch (final JsonParseException | IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to load sign data", ex);
-        }
-    }
-
-    private void saveSigns() {
-        final File file = new File(plugin.getDataFolder(), "signs.json");
-
-        try (final FileWriter writer = new FileWriter(file)) {
-            GSON.toJson(signs.entrySet().stream().map(SignData::new).collect(Collectors.toList()), writer);
-        } catch (final IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to save sign datas", ex);
-        }
-    }
-
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExamSignBreak(@NotNull final BlockBreakEvent event) {
-        if (!findExamBySign(event.getBlock()).isPresent()) {
+        if (!examRegistry.findExamBySign(event.getBlock()).isPresent()) {
             return;
         }
 
@@ -313,7 +141,7 @@ public final class Examiner implements State, Listener {
             return;
         }
 
-        event.setCancelled(!deleteExamSign(event.getBlock()).isPresent()); // cancel if the sign could not be deleted
+        event.setCancelled(!examRegistry.removeExamSign(event.getBlock()).isPresent()); // cancel if the sign could not be deleted
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -322,7 +150,7 @@ public final class Examiner implements State, Listener {
             return;
         }
 
-        final Optional<ExamData> data = findExamBySign(event.getClickedBlock());
+        final Optional<ExamData> data = examRegistry.findExamBySign(event.getClickedBlock());
         if (!data.isPresent()) {
             return;
         }
@@ -335,45 +163,41 @@ public final class Examiner implements State, Listener {
 
             return;
         }
-
-        if (!data.get().getMetadata().getNeeds().stream().allMatch(exam -> event
-                .getPlayer()
-                .hasPermission("exams.exam." + exam))) {
-
-            final String required =
-                    data.get().getMetadata().getNeeds().stream().map(exams::get).filter(Objects::nonNull).map(exam -> exam
-                            .getMetadata()
-                            .getName())
-                            .collect(Collectors.joining(", "));
-
-
-            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", required);
-
+        final Player player = event.getPlayer();
+        final ExamData examData = data.get();
+        final ExamMeta examMeta = examData.getMetadata();
+        boolean hasPerms = true;
+        for (String examName : examMeta.getNeeds()) {
+            if (!player.hasPermission("exams.exam." + examName)) {
+                hasPerms = false;
+            }
+        }
+        if (!hasPerms) {
+            final StringJoiner joiner = new StringJoiner(", ");
+            for (String examName : examMeta.getNeeds()) {
+                final Optional<ExamData> optionalExamData = examRegistry.findExamByName(examName);
+                optionalExamData.map(examData1 -> examData1.getMetadata().getName()).ifPresent(joiner::add);
+            }
+            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
             return;
         }
 
-        if (data.get().getMetadata().getCost() > 0.0 && !plugin.getExchange().charge(
-                event.getPlayer(),
-                data.get().getMetadata().getCost()
-        )) {
+        if (examMeta.getCost() > 0.0 && !exchange.charge(player, examMeta.getCost())) {
 
-            plugin.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
-                    NumberFormat.getCurrencyInstance().format(data.get().getMetadata().getCost())
+            plugin.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
+                    NumberFormat.getCurrencyInstance().format(examMeta.getCost())
             );
 
             return;
         }
 
-
-        final Optional<Exam> exam = commenceExam(event.getPlayer(), data.get());
-        if (!exam.isPresent()) {
-            return;
-        }
-
-        if (!exam.get().promptQuestion()) {
-            // failure to prompt... oopsies
-            concludeExam(event.getPlayer());
-        }
+        final Optional<Exam> optionalExam = commenceExam(player, examData);
+        optionalExam.ifPresent(exam -> {
+            if (!exam.promptQuestion()) {
+                // End exam if question prompt fails
+                concludeExam(player);
+            }
+        });
     }
 
 

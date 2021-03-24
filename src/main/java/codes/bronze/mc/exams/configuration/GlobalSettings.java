@@ -5,11 +5,15 @@ import org.jetbrains.annotations.NotNull;
 
 public final class GlobalSettings {
 
-    private final int deleteSignMaxDistance;
-    private final String defaultLanguage;
-    private final String signsHeader;
+    private int deleteSignMaxDistance;
+    private String defaultLanguage;
+    private String signsHeader;
 
     public GlobalSettings(@NotNull ConfigurationSection configuration) {
+       load(configuration);
+    }
+
+    public void load(@NotNull ConfigurationSection configuration) {
         this.defaultLanguage = configuration.getString("default-lang", "en_US");
         this.signsHeader = configuration.getString("signs-header", "&8&l[&f&lExam&8&l]");
         this.deleteSignMaxDistance = configuration.getInt("del-sign-max-distance", 5);
