@@ -24,6 +24,25 @@ exams :
       name : "Basic Intro Exam"
       cost : 400
       min_pass_score : 100.0%
+      predicates:
+        permission:
+          # The nodes needed
+          required-nodes:
+            - "example.basic"
+            - "example.advanced"
+          # The error message for when a player cannot take the exam
+          error-message: "<red>Insufficient permission</red>"
+          # Whether all the nodes are required
+          inclusive: false
+        statistics:
+          # The statistic
+          statistic: "minecraft:PLAY_ONE_MINUTE"
+          # The error message for when a player cannot take the exam
+          error-message: "<red>You need to have %operator% %time_played% played</red>"
+          # The value in ticks
+          value: 20
+          # The operation
+          operator: GREATER_THAN
     pass_cmds :
       - "lp user %player_name% permission set exams.exam.basic true"
     responses :

@@ -4,6 +4,7 @@ import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.ExamFactory;
 import codes.bronze.mc.exams.data.ExamMeta;
+import codes.bronze.mc.exams.data.predicate.ExamPredicate;
 import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.hook.PermissionService;
 import codes.bronze.mc.exams.hook.Replacer;
@@ -91,6 +92,17 @@ public final class Examiner implements State, Listener {
         }
 
         final Exam exam = examFactory.createExam(data, player);
+        final ExamMeta meta = exam.getData().getMetadata();
+        boolean eligible = true;
+        for (ExamPredicate predicate : meta.getExamPredicates()) {
+            if (!predicate.test(player)) {
+                player.sendMessage(predicate.errorMessage(player));
+                eligible = false;
+            }
+        }
+        if (!eligible) {
+            return Optional.empty();
+        }
 
         final ExamCommenceEvent event = new ExamCommenceEvent(exam, player);
         Bukkit.getPluginManager().callEvent(event);

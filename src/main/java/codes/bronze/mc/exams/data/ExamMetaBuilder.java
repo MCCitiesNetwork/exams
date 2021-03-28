@@ -1,11 +1,16 @@
 package codes.bronze.mc.exams.data;
 
+import codes.bronze.mc.exams.data.predicate.ExamPredicate;
+
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class ExamMetaBuilder {
 
     private String name;
     private List<String> need;
+    private Set<ExamPredicate> examPredicates;
     private double cost;
     private double minPassScore;
 
@@ -32,8 +37,13 @@ public final class ExamMetaBuilder {
         return this;
     }
 
+    public ExamMetaBuilder examPredicates(Set<ExamPredicate> predicates) {
+        this.examPredicates = new HashSet<>(predicates);
+        return this;
+    }
+
     public ExamMeta build() {
-        return new ExamMeta(name, need, cost, minPassScore);
+        return new ExamMeta(name, need, examPredicates, cost, minPassScore);
     }
 
 }

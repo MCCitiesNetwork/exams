@@ -1,12 +1,15 @@
 package codes.bronze.mc.exams.yaml;
 
 import codes.bronze.mc.exams.data.ExamMeta;
+import codes.bronze.mc.exams.data.predicate.ExamPredicate;
+import codes.bronze.mc.exams.data.predicate.ExamPredicateYamlSerializer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 
 public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
 
@@ -19,13 +22,19 @@ public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
         if (yaml == null) {
             return Optional.empty();
         }
+        final Set<ExamPredicate> predicates = section(yaml, "predicates")
+                .map(ExamPredicateYamlSerializer.INSTANCE::deserializeAll)
+                .orElse(Collections.emptySet());
+
         final ExamMeta meta = ExamMeta.builder()
                 .name(string(yaml, "name").orElse(""))
                 .need(stringList(yaml, "need").orElse(Collections.emptyList()))
                 .cost(numDouble(yaml, "cost").orElse(0.0))
                 .minPassScore(numPercentage(yaml, "min_pass_score").orElse(100))
+                .examPredicates(predicates)
                 .build();
         return Optional.of(meta);
+
     }
 
 }
