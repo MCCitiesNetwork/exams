@@ -9,7 +9,7 @@ plugin :
   default-lang : "en-US"
   signs-header : "&8&l[&f&lExam&8&l]"
   del-sign-max-distance : 5
-  default-message-color: "BLUE"
+  default-message-color : "BLUE"
 
 forms :
   question :
@@ -24,25 +24,25 @@ exams :
       name : "Basic Intro Exam"
       cost : 400
       min_pass_score : 100.0%
-      predicates:
-        permission:
+      predicates :
+        permission :
           # The nodes needed
-          required-nodes:
+          required-nodes :
             - "example.basic"
             - "example.advanced"
           # The error message for when a player cannot take the exam
-          error-message: "<red>Insufficient permission</red>"
+          error-message : "<red>Insufficient permission</red>"
           # Whether all the nodes are required
-          inclusive: false
-        statistics:
+          inclusive : false
+        statistics :
           # The statistic
-          statistic: "minecraft:PLAY_ONE_MINUTE"
+          statistic : "minecraft:PLAY_ONE_MINUTE"
           # The error message for when a player cannot take the exam
-          error-message: "<red>You need to have %operator% %time_played% played</red>"
+          error-message : "<red>You need to have %operator% %time_played% played</red>"
           # The value in ticks
-          value: 20
+          value : 20
           # The operation
-          operator: GREATER_THAN
+          operator : GREATER_THAN
     pass_cmds :
       - "lp user %player_name% permission set exams.exam.basic true"
     responses :

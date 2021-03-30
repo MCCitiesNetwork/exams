@@ -44,9 +44,11 @@ public class PermissionPredicate implements ExamPredicate {
         }
     }
 
-    public PermissionPredicate(@Assisted @NotNull Collection<String> requiredNodes,
-                               @NotNull Component errorMessage,
-                               @Assisted boolean inclusive) {
+    public PermissionPredicate(
+            @Assisted @NotNull Collection<String> requiredNodes,
+            @NotNull Component errorMessage,
+            @Assisted boolean inclusive
+    ) {
         this.requiredNodes = Collections.unmodifiableSet(new HashSet<>(requiredNodes));
         this.inclusive = inclusive;
         this.errorMessage = errorMessage;

@@ -8,9 +8,11 @@ import java.util.Collection;
 
 public interface PredicateFactory {
 
-    @NotNull PermissionPredicate createPermissionPredicate(@NotNull Collection<String> requiredNodes,
-                                                           @NotNull Component errorMessage,
-                                                           boolean inclusive);
+    @NotNull PermissionPredicate createPermissionPredicate(
+            @NotNull Collection<String> requiredNodes,
+            @NotNull Component errorMessage,
+            boolean inclusive
+    );
 
     @NotNull StatisticsPredicate createStatisticsPredicate(
             @NotNull IntStatistic required,

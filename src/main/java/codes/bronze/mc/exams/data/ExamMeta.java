@@ -1,7 +1,6 @@
 package codes.bronze.mc.exams.data;
 
 import codes.bronze.mc.exams.data.predicate.ExamPredicate;
-import org.checkerframework.checker.units.qual.A;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -31,18 +30,22 @@ public final class ExamMeta {
     private final double cost;
     private final double minPassScore;
 
-    public ExamMeta(@NotNull final String name,
-                    @NotNull final List<String> need,
-                    @NotNull final Collection<ExamPredicate> examPredicates,
-                    final double cost) {
+    public ExamMeta(
+            @NotNull final String name,
+            @NotNull final List<String> need,
+            @NotNull final Collection<ExamPredicate> examPredicates,
+            final double cost
+    ) {
         this(name, need, examPredicates, cost, 1.0);
     }
 
-    public ExamMeta(@NotNull final String name,
-                    @NotNull final List<String> need,
-                    @NotNull final Collection<ExamPredicate> examPredicates,
-                    final double cost,
-                    final double minPassScore) {
+    public ExamMeta(
+            @NotNull final String name,
+            @NotNull final List<String> need,
+            @NotNull final Collection<ExamPredicate> examPredicates,
+            final double cost,
+            final double minPassScore
+    ) {
         this.name = name;
         this.need = Collections.unmodifiableList(new ArrayList<>(need));
         this.cost = cost;

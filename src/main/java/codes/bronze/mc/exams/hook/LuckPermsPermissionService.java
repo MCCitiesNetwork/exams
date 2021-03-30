@@ -21,6 +21,12 @@ public class LuckPermsPermissionService implements PermissionService {
     public LuckPermsPermissionService() {
     }
 
+    public static boolean hasPermission(User user, String permission) {
+        final CachedDataManager dataManager = user.getCachedData();
+        final CachedPermissionData permissionData = dataManager.getPermissionData();
+        return permissionData.checkPermission(permission).asBoolean();
+    }
+
     @Override
     public void load() {
         luckPerms = LuckPermsProvider.get();
@@ -30,12 +36,6 @@ public class LuckPermsPermissionService implements PermissionService {
     @Override
     public void kill() {
 
-    }
-
-    public static boolean hasPermission(User user, String permission) {
-        final CachedDataManager dataManager = user.getCachedData();
-        final CachedPermissionData permissionData = dataManager.getPermissionData();
-        return permissionData.checkPermission(permission).asBoolean();
     }
 
     @Override

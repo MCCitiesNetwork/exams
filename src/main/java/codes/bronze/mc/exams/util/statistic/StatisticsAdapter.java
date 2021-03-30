@@ -1,6 +1,5 @@
 package codes.bronze.mc.exams.util.statistic;
 
-import com.google.inject.Singleton;
 import net.kyori.adventure.key.Key;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Statistic;

@@ -12,10 +12,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.DateFormat;
-import java.text.NumberFormat;
-import java.util.concurrent.TimeUnit;
-
 public class StatisticsPredicate implements ExamPredicate {
 
     private static final String KEY_STATISTIC = "statistic";

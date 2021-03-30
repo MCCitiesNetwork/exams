@@ -1,7 +1,6 @@
 package codes.bronze.mc.exams;
 
 import codes.bronze.mc.exams.configuration.GlobalSettings;
-import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.SignData;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;

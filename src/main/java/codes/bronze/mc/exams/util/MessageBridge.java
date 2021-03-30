@@ -33,14 +33,14 @@ public class MessageBridge {
             finalMessage = ACFUtil.replaceStrings(message, replacements);
         }
         final OfflinePlayer player = sender instanceof OfflinePlayer ? (OfflinePlayer) sender : null;
-        final String processedMessage = replacer.set(player, message);
+        final String processedMessage = replacer.set(player, finalMessage);
         final LegacyComponentSerializer legacyComponentSerializer = LegacyComponentSerializer.legacyAmpersand();
         final Component component;
         if (TextUtil.isLegacy(processedMessage)) {
-            component = legacyComponentSerializer.deserialize(finalMessage);
+            component = legacyComponentSerializer.deserialize(processedMessage);
         } else {
             // Try to use mini message
-            component = MiniMessage.get().parse(finalMessage);
+            component = MiniMessage.get().parse(processedMessage);
         }
         final Component colorized = component.colorIfAbsent(settings.defaultMessageColor());
         sender.sendMessage(Identity.nil(), colorized);

@@ -1,7 +1,6 @@
 package codes.bronze.mc.exams.util.statistic;
 
 import org.bukkit.OfflinePlayer;
-import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.jetbrains.annotations.NotNull;
 
 public interface IntStatistic extends IStatistic<Integer> {

@@ -12,7 +12,8 @@ public class ExamPredicateYamlSerializer {
 
     public static final ExamPredicateYamlSerializer INSTANCE = new ExamPredicateYamlSerializer();
 
-    private ExamPredicateYamlSerializer() {}
+    private ExamPredicateYamlSerializer() {
+    }
 
     public @NotNull Optional<@NotNull ExamPredicate> deserialize(@NotNull ConfigurationSection section) {
         final String name = section.getName();
