@@ -2,7 +2,7 @@ import org.apache.tools.ant.filters.ReplaceTokens
 
 plugins {
     id 'java'
-    id 'com.github.johnrengelman.shadow' version '6.0.0'
+    id 'com.github.johnrengelman.shadow' version '7.0.0'
 }
 
 
@@ -11,6 +11,11 @@ version '1.2.0'
 
 
 repositories {
+    mavenCentral()
+    maven {
+        name = "sonatype-oss-snapshots"
+        url = uri("https://oss.sonatype.org/content/repositories/snapshots/")
+    }
     maven {
         url = uri("https://jitpack.io")
     }
@@ -26,13 +31,8 @@ repositories {
     maven {
         url = uri("https://repo.mvdw-software.com/content/groups/public/")
     }
-    maven {
-        name = "sonatype-oss-snapshots"
-        url = "https://oss.sonatype.org/content/repositories/snapshots/"
-    }
 
     //mavenLocal()
-    mavenCentral()
 }
 
 dependencies {
@@ -80,15 +80,26 @@ test {
     useJUnitPlatform()
 }
 
-sourceSets {
-    test.compileClasspath += configurations.compileOnly
-    test.runtimeClasspath += configurations.compileOnly
-}
 
 processResources {
-    from(sourceSets.main.resources.srcDirs) {
+    filesMatching("plugin.yml") {
         filter ReplaceTokens, tokens: [version: project.version]
     }
+}
+
+tasks.withType(JavaCompile) {
+    Provider<JavaCompiler> compiler = javaToolchains.compilerFor {
+        JavaLanguageVersion.of(8)
+    }
+    if (compiler.present && compiler.get().metadata.languageVersion.asInt() > 9) {
+        // Mark release as 8 if the compiler is Java 10 or newer
+        options.release.set(8)
+    } else {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+    options.encoding = "UTF-8"
+    options.fork = true
 }
 
 jar {
@@ -118,11 +129,4 @@ shadowJar {
 
     minimize()
 
-}
-
-tasks.withType(JavaCompile) {
-    options.encoding = 'UTF-8'
-
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
 }
