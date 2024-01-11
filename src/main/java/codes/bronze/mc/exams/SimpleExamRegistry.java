@@ -20,6 +20,8 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -169,23 +171,37 @@ public class SimpleExamRegistry implements IExamRegistry {
     }
 
     private void loadExams() {
-        final ConfigurationSection section = plugin.getConfig().getConfigurationSection("exams");
-        if (section == null) {
+        File examsFolder = new File(plugin.getDataFolder(), "exams");
+        if (!examsFolder.isDirectory()) {
             return;
         }
+        File[] files = examsFolder.listFiles((dir, fileName) -> fileName.endsWith(".yml"));
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            YamlConfiguration configuration = new YamlConfiguration();
+            try {
+                configuration.load(file);
+            } catch (IOException | InvalidConfigurationException ex) {
+                plugin.getLogger().throwing(getClass().getSimpleName(), "loadExams", ex);
+                continue;
+            }
+            parseExams(configuration).forEach(examData -> this.exams.put(examData.getName(), examData));
+        }
+    }
 
+    private Collection<ExamData> parseExams(ConfigurationSection section) {
+        Collection<ExamData> examDatas = new ArrayList<>();
         for (final String name : section.getKeys(false)) {
             try {
                 final Optional<ExamData> exam = YamlReaderExamData.INSTANCE.read(section.getConfigurationSection(name));
-                if (!exam.isPresent()) {
-                    continue;
-                }
-
-                exams.put(name, exam.get());
+                exam.ifPresent(examDatas::add);
             } catch (final IllegalStateException ex) {
                 plugin.getLogger().log(Level.WARNING, "failed to read exam: " + name, ex);
             }
         }
+        return examDatas;
     }
 
     private void loadSigns() {
