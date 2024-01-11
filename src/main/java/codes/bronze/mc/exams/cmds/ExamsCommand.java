@@ -1,10 +1,12 @@
 package codes.bronze.mc.exams.cmds;
 
 import co.aikar.commands.BaseCommand;
+import co.aikar.commands.CommandHelp;
 import co.aikar.commands.annotation.CommandAlias;
 import co.aikar.commands.annotation.CommandCompletion;
 import co.aikar.commands.annotation.CommandPermission;
 import co.aikar.commands.annotation.Default;
+import co.aikar.commands.annotation.HelpCommand;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
 import co.aikar.commands.annotation.Values;
@@ -19,6 +21,11 @@ import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
 import codes.bronze.mc.exams.util.MessageBridge;
+import codes.bronze.mc.exams.util.TextUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -26,6 +33,8 @@ import org.bukkit.entity.Player;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -61,6 +70,40 @@ public final class ExamsCommand extends BaseCommand {
         this.economyService = economyService;
     }
 
+    @Default
+    @CommandAlias("exams")
+    @CommandPermission("exams.command")
+    public void baseCommand(final CommandSender commandSender) {
+        listExams(commandSender);
+    }
+
+    @HelpCommand
+    private void doHelp(final CommandSender sender, final CommandHelp commandHelp) {
+        commandHelp.showHelp();
+    }
+
+    private void listExams(CommandSender commandSender) {
+        if (examRegistry.getExams().isEmpty()) {
+            commandSender.sendMessage(Component.text("No exams are available.", NamedTextColor.BLUE));
+            return;
+        }
+        List<Component> messages = new ArrayList<>();
+        int index = 1;
+        messages.add(Component.text("Available Exams: ", NamedTextColor.BLUE));
+        for (ExamData exam : examRegistry.getExams()) {
+            String name = exam.name();
+            Component nameAsComponent;
+            if (TextUtil.isLegacy(name)) {
+                nameAsComponent = LegacyComponentSerializer.legacyAmpersand().deserialize(name);
+            } else {
+                nameAsComponent = MiniMessage.miniMessage().deserialize(name);
+            }
+            Component msg = Component.text(index + ") ", NamedTextColor.BLUE).append(nameAsComponent);
+            messages.add(msg);
+        }
+        messages.forEach(commandSender::sendMessage);
+    }
+
     @CommandPermission("exams.command.cancel")
     @Subcommand("cancel")
     public void cancelExam(final Player player) {
@@ -79,7 +122,7 @@ public final class ExamsCommand extends BaseCommand {
     }
 
     @CommandPermission("exams.command.show")
-    @CommandAlias("show")
+    @Subcommand("show")
     public void showQuestion(final Player player) {
         final Optional<Exam> optionalExam = examiner.retrieveExam(player);
         if (optionalExam.isEmpty()) {
@@ -93,7 +136,6 @@ public final class ExamsCommand extends BaseCommand {
         }
     }
 
-    @Default
     @Syntax("<answers>")
     @CommandCompletion("@answers")
     @CommandPermission("exams.command.answer")
@@ -177,7 +219,7 @@ public final class ExamsCommand extends BaseCommand {
         messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
     }
 
-    @CommandAlias("delsign")
+    @Subcommand("delsign")
     @CommandPermission("exams.command.deletesign")
     public void delSign(final Player player) {
         final Block block = player.getTargetBlockExact(settings.deleteSignMaxDistance());

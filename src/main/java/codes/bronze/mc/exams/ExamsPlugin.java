@@ -256,6 +256,8 @@ public final class ExamsPlugin extends JavaPlugin {
                     .map(Objects::toString)
                     .toList();
         });
+        //noinspection deprecation
+        this.commands.enableUnstableAPI("help");
 
         ExamsCommand command = new ExamsCommand(this, examRegistry, examiner, globalSettings, messageBridge, economyService);
         this.commands.registerCommand(command);

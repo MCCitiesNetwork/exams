@@ -1,6 +1,7 @@
 package codes.bronze.mc.exams;
 
 import codes.bronze.mc.exams.configuration.GlobalSettings;
+import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.SignData;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
@@ -36,6 +37,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -75,7 +77,12 @@ public class SimpleExamRegistry implements IExamRegistry {
 
     @Override
     public @NotNull @UnmodifiableView Collection<String> getExamNames() {
-        return new HashSet<>(this.exams.keySet());
+        return Collections.unmodifiableCollection(this.exams.keySet());
+    }
+
+    @Override
+    public @NotNull @UnmodifiableView Collection<ExamData> getExams() {
+        return Collections.unmodifiableCollection(this.exams.values());
     }
 
     @Override

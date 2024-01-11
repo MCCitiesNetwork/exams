@@ -1,5 +1,6 @@
 package codes.bronze.mc.exams;
 
+import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.util.BlockPosition;
 import codes.bronze.mc.exams.util.State;
@@ -16,6 +17,9 @@ public interface IExamRegistry extends State {
 
     @NotNull
     @UnmodifiableView Collection<String> getExamNames();
+
+    @NotNull
+    @UnmodifiableView Collection<ExamData> getExams();
 
     @NotNull Optional<ExamData> findExamByName(@NotNull String name);
 
