@@ -70,12 +70,12 @@ public final class ExamsCommand extends BaseCommand {
             return;
         }
         messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCELLED);
-        if (!exam.getData().getMetadata().isRefundOnCancel()) {
+        if (!exam.getData().metadata().isRefundOnCancel()) {
             messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCEL_NOT_REFUNDED);
             return;
         }
         messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCEL_REFUNDED);
-        economyService.deposit(player, exam.getData().getMetadata().getCost());
+        economyService.deposit(player, exam.getData().metadata().getCost());
     }
 
     @CommandPermission("exams.command.show")
@@ -139,7 +139,7 @@ public final class ExamsCommand extends BaseCommand {
             return; // invalid state
         }
 
-        if (exam.getQuestionIndex() < exam.getData().getQuestions().size()) {
+        if (exam.getQuestionIndex() < exam.getData().questions().size()) {
             exam.promptQuestion();
         } else {
             // examName over

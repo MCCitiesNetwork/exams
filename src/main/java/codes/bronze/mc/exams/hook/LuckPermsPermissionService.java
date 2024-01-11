@@ -18,9 +18,6 @@ public class LuckPermsPermissionService implements PermissionService {
     private LuckPerms luckPerms;
     private UserManager userManager;
 
-    public LuckPermsPermissionService() {
-    }
-
     public static boolean hasPermission(User user, String permission) {
         final CachedDataManager dataManager = user.getCachedData();
         final CachedPermissionData permissionData = dataManager.getPermissionData();
@@ -35,7 +32,7 @@ public class LuckPermsPermissionService implements PermissionService {
 
     @Override
     public void kill() {
-
+        // nothing to clean up
     }
 
     @Override

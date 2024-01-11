@@ -65,12 +65,6 @@ public final class Examiner implements State, Listener {
     @Inject
     private Replacer replacer;
 
-
-    public Examiner() {
-
-    }
-
-
     @Override
     public void load() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
@@ -97,7 +91,7 @@ public final class Examiner implements State, Listener {
         }
 
         final Exam exam = examFactory.createExam(data, player);
-        final ExamMeta meta = exam.getData().getMetadata();
+        final ExamMeta meta = exam.getData().metadata();
         boolean eligible = true;
         for (ExamPredicate predicate : meta.getExamPredicates()) {
             if (!predicate.test(player)) {
@@ -143,7 +137,7 @@ public final class Examiner implements State, Listener {
 
     public void awardPassCommands(final Exam exam) {
         final ExamData examData = exam.getData();
-        final List<String> passCommands = examData.getPassCmds();
+        final List<String> passCommands = examData.passCmds();
         final Player player = exam.getPlayer();
         for (String command : passCommands) {
             // Fill placeholders
@@ -202,7 +196,7 @@ public final class Examiner implements State, Listener {
         }
         final Player player = event.getPlayer();
         final ExamData examData = data.get();
-        final ExamMeta examMeta = examData.getMetadata();
+        final ExamMeta examMeta = examData.metadata();
         boolean hasPerms = true;
         for (String examName : examMeta.getNeeds()) {
             if (!permissionService.hasPermission(player, "exams.exam." + examName)) {
@@ -213,7 +207,7 @@ public final class Examiner implements State, Listener {
             final StringJoiner joiner = new StringJoiner(", ");
             for (String examName : examMeta.getNeeds()) {
                 final Optional<ExamData> optionalExamData = examRegistry.findExamByName(examName);
-                optionalExamData.map(examData1 -> examData1.getMetadata().getName()).ifPresent(joiner::add);
+                optionalExamData.map(examData1 -> examData1.metadata().getName()).ifPresent(joiner::add);
             }
             messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
             return;

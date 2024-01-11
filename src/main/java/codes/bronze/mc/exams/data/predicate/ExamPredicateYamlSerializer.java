@@ -17,26 +17,20 @@ public class ExamPredicateYamlSerializer {
 
     public @NotNull Optional<@NotNull ExamPredicate> deserialize(@NotNull ConfigurationSection section) {
         final String name = section.getName();
-        final ExamPredicate examPredicate;
-        switch (name) {
-            case "permission":
-                examPredicate = new PermissionPredicate(section);
-                break;
-            case "statistics":
-                examPredicate = new StatisticsPredicate(section);
-                break;
-            default:
-                examPredicate = null;
-        }
-        return Optional.ofNullable(examPredicate);
+        return switch (name) {
+            case "permission" -> Optional.of(new PermissionPredicate(section));
+            case "statistics" -> Optional.of(new StatisticsPredicate(section));
+            default -> Optional.empty();
+        };
     }
 
     public @NotNull Set<ExamPredicate> deserializeAll(@NotNull ConfigurationSection section) {
         final Set<ExamPredicate> set = new HashSet<>();
         for (String key : section.getKeys(false)) {
             final ConfigurationSection sub = section.getConfigurationSection(key);
-            // assert sub != null;
-            deserialize(sub).ifPresent(set::add);
+            if (sub != null) {
+                deserialize(sub).ifPresent(set::add);
+            }
         }
         return set;
     }

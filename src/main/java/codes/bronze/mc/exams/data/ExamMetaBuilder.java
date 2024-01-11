@@ -14,6 +14,8 @@ public final class ExamMetaBuilder {
     private double cost;
     private double minPassScore;
 
+    private boolean refundOnCancel;
+
     ExamMetaBuilder() {
     }
 
@@ -42,8 +44,13 @@ public final class ExamMetaBuilder {
         return this;
     }
 
+    public ExamMetaBuilder refundedOnCancel(boolean refundOnCancel) {
+        this.refundOnCancel = refundOnCancel;
+        return this;
+    }
+
     public ExamMeta build() {
-        return new ExamMeta(name, need, examPredicates, cost, minPassScore);
+        return new ExamMeta(name, need, examPredicates, cost, minPassScore, refundOnCancel);
     }
 
 }

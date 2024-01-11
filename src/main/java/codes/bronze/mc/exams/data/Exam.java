@@ -41,7 +41,7 @@ public final class Exam {
         this.data = data;
         this.player = player;
 
-        this.responses = new int[data.getQuestions().size()];
+        this.responses = new int[data.questions().size()];
         Arrays.fill(this.responses, -1);
     }
 
@@ -98,7 +98,7 @@ public final class Exam {
                 player,
                 question.get(),
                 questionIndex,
-                this.data.getQuestions().size()
+                this.data.questions().size()
         ));
         return true;
     }
@@ -115,7 +115,7 @@ public final class Exam {
 
 
     public boolean passing() {
-        final ExamMeta meta = this.data.getMetadata();
+        final ExamMeta meta = this.data.metadata();
         if (meta.getPassingScorePercentage() == 0) {
             return true;
         } else if (meta.getPassingScorePercentage() > 100.0 || meta.getPassingScorePercentage() == -1) {

@@ -32,6 +32,7 @@ public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
                 .cost(numDouble(yaml, "cost").orElse(0.0))
                 .minPassScore(numPercentage(yaml, "min_pass_score").orElse(100))
                 .examPredicates(predicates)
+                .refundedOnCancel(yaml.getBoolean("refund-on-cancel", false))
                 .build();
         return Optional.of(meta);
 

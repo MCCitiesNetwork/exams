@@ -10,6 +10,10 @@ import java.util.OptionalInt;
 
 public final class Format {
 
+    private Format() {
+        throw new IllegalArgumentException("Cannot instantiate static utility class");
+    }
+
     @NotNull
     public static String encoded(@NotNull final Location location) {
         final World world = Objects.requireNonNull(location.getWorld());

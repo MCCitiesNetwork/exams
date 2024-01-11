@@ -7,7 +7,6 @@ import co.aikar.locales.MessageKeyProvider;
 import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.hook.Replacer;
 import com.google.inject.Inject;
-import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -32,7 +31,7 @@ public class MessageBridge {
         } else {
             finalMessage = ACFUtil.replaceStrings(message, replacements);
         }
-        final OfflinePlayer player = sender instanceof OfflinePlayer ? (OfflinePlayer) sender : null;
+        final OfflinePlayer player = sender instanceof OfflinePlayer offlinePlayer ? offlinePlayer : null;
         final String processedMessage = replacer.set(player, finalMessage);
         final LegacyComponentSerializer legacyComponentSerializer = LegacyComponentSerializer.legacyAmpersand();
         final Component component;
@@ -43,7 +42,7 @@ public class MessageBridge {
             component = MiniMessage.miniMessage().deserialize(processedMessage);
         }
         final Component colorized = component.colorIfAbsent(settings.defaultMessageColor());
-        sender.sendMessage(Identity.nil(), colorized);
+        sender.sendMessage(colorized);
     }
 
 }

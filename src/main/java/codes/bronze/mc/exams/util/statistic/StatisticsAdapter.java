@@ -9,7 +9,11 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Objects;
 
-public class StatisticsAdapter {
+public final class StatisticsAdapter {
+
+    private StatisticsAdapter() {
+        throw new IllegalArgumentException("Cannot instantiate static utility class");
+    }
 
     public static @NotNull IntStatistic adapt(@NotNull Statistic statistic) {
         if (statistic.getType() != Statistic.Type.UNTYPED) {

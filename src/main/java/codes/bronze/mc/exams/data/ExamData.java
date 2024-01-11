@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class ExamData {
+public record ExamData(@Contract(pure = true) @NotNull String name, @Contract(pure = true) @NotNull ExamMeta metadata,
+                       @NotNull List<String> passCmds, @NotNull List<Integer> responses, @NotNull List<Question> questions) {
 
     @NotNull
     public static final ExamData EMPTY = new ExamData(
@@ -19,70 +20,33 @@ public final class ExamData {
             Collections.emptyList(),
             Collections.emptyList()
     );
-    @NotNull
-    private final String name;
-    @NotNull
-    private final ExamMeta metadata;
-    @NotNull
-    private final List<String> passCmds;
-    @NotNull
-    private final List<Integer> responses;
-    @NotNull
-    private final List<Question> questions;
-
-    public ExamData(
-            @NotNull final String name,
-            @NotNull final ExamMeta metadata,
-            @NotNull final List<String> passCmds,
-            @NotNull final List<Integer> responses,
-            @NotNull final List<Question> questions
-    ) {
-        this.name = name;
-
-        this.metadata = metadata;
-        this.passCmds = passCmds;
-
-        this.responses = responses;
-        this.questions = questions;
-
-    }
 
     public static @NotNull ExamDataBuilder builder() {
         return new ExamDataBuilder();
     }
 
-    @NotNull
-    @Contract(pure = true)
-    public String getName() {
-        return name;
-    }
-
-
-    @NotNull
-    @Contract(pure = true)
-    public ExamMeta getMetadata() {
-        return metadata;
-    }
-
+    @Override
     @NotNull
     @Contract(pure = true)
     @Unmodifiable
-    public List<String> getPassCmds() {
+    public List<String> passCmds() {
         return Collections.unmodifiableList(this.passCmds);
     }
 
 
+    @Override
     @NotNull
     @Contract(pure = true)
     @Unmodifiable
-    public List<Integer> getResponses() {
+    public List<Integer> responses() {
         return Collections.unmodifiableList(this.responses);
     }
 
+    @Override
     @NotNull
     @Contract(pure = true)
     @Unmodifiable
-    public List<Question> getQuestions() {
+    public List<Question> questions() {
         return Collections.unmodifiableList(this.questions);
     }
 
@@ -99,7 +63,7 @@ public final class ExamData {
 
 
     public double calculateScore(final int[] responses) {
-        if (this.responses.size() == 0) {
+        if (this.responses.isEmpty()) {
             return 0.0;
         }
         int correct = 0;
@@ -139,11 +103,10 @@ public final class ExamData {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof ExamData)) {
+        if (!(o instanceof ExamData that)) {
             return false;
         }
 
-        final ExamData that = (ExamData) o;
         return this.name.equals(that.name) && this.metadata.equals(that.metadata) && this.responses.equals(that.responses) && this.questions
                 .equals(that.questions);
     }

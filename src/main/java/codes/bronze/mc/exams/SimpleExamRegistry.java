@@ -19,6 +19,8 @@ import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
+import org.bukkit.block.sign.SignSide;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -40,7 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Level;
-import java.util.stream.Collectors;
 
 public class SimpleExamRegistry implements IExamRegistry {
 
@@ -91,17 +92,21 @@ public class SimpleExamRegistry implements IExamRegistry {
         final BlockStateSnapshotResult result = PaperLib.getBlockState(block, true);
         final Sign sign = (Sign) result.getState();
 
-        final Component line0 = sign.line(0);
-        final String line0PlainText = PlainTextComponentSerializer.plainText().serialize(line0).trim();
-        final Component signHeader = globalSettings.signsHeader(MARKER);
-        final String signHeaderPlainText = PlainTextComponentSerializer.plainText().serialize(signHeader);
-        if (!line0PlainText.equals(signHeaderPlainText)) {
-            signs.remove(BlockPosition.from(block));
-            return Optional.empty();
+        for (Side side : Side.values()) {
+            SignSide signSide = sign.getSide(side);
+            final Component line0 = signSide.line(0);
+            final String line0PlainText = PlainTextComponentSerializer.plainText().serialize(line0).trim();
+            final Component signHeader = globalSettings.signsHeader(MARKER);
+            final String signHeaderPlainText = PlainTextComponentSerializer.plainText().serialize(signHeader);
+            if (!line0PlainText.equals(signHeaderPlainText)) {
+                signs.remove(BlockPosition.from(block));
+                continue;
+            }
+            final String examName = signs.get(BlockPosition.from(block));
+            final ExamData examData = exams.get(examName);
+            return Optional.ofNullable(examData);
         }
-        final String examName = signs.get(BlockPosition.from(block));
-        final ExamData examData = exams.get(examName);
-        return Optional.ofNullable(examData);
+        return Optional.empty();
     }
 
     @Override
@@ -115,7 +120,7 @@ public class SimpleExamRegistry implements IExamRegistry {
     @Override
     public @NotNull Optional<String> removeExamSign(@NotNull final BlockPosition blockPosition) {
         Optional<ExamData> optionalExamData = findExamBySign(blockPosition.getBlock());
-        optionalExamData.ifPresent((unused) -> {
+        optionalExamData.ifPresent(unused -> {
             blockPosition.getBlock().setType(Material.AIR);
             signs.remove(blockPosition);
         });
@@ -136,7 +141,7 @@ public class SimpleExamRegistry implements IExamRegistry {
             return Optional.of("not a sign block");
         }
 
-        if (signs.putIfAbsent(BlockPosition.from(block), exam.getName()) != null) {
+        if (signs.putIfAbsent(BlockPosition.from(block), exam.name()) != null) {
             return Optional.of("already an exam sign");
         }
 
@@ -150,13 +155,13 @@ public class SimpleExamRegistry implements IExamRegistry {
 
 
         final Sign sign = (Sign) block.getState();
+        SignSide signSide = sign.getSide(sign.getInteractableSideFor(player));
+        signSide.line(0, globalSettings.signsHeader(MARKER));
 
-        sign.line(0, globalSettings.signsHeader(MARKER));
+        signSide.line(2, Component.text(exam.metadata().getName()));
 
-        sign.line(2, Component.text(exam.getMetadata().getName()));
-
-        if (exam.getMetadata().getCost() > 0.0) {
-            sign.line(3, Component.text("$" + exam.getMetadata().getCost()));
+        if (exam.metadata().getCost() > 0.0) {
+            signSide.line(3, Component.text("$" + exam.metadata().getCost()));
         }
 
         sign.update(true);
@@ -187,7 +192,7 @@ public class SimpleExamRegistry implements IExamRegistry {
                 plugin.getLogger().throwing(getClass().getSimpleName(), "loadExams", ex);
                 continue;
             }
-            parseExams(configuration).forEach(examData -> this.exams.put(examData.getName(), examData));
+            parseExams(configuration).forEach(examData -> this.exams.put(examData.name(), examData));
         }
     }
 
@@ -198,7 +203,8 @@ public class SimpleExamRegistry implements IExamRegistry {
                 final Optional<ExamData> exam = YamlReaderExamData.INSTANCE.read(section.getConfigurationSection(name));
                 exam.ifPresent(examDatas::add);
             } catch (final IllegalStateException ex) {
-                plugin.getLogger().log(Level.WARNING, "failed to read exam: " + name, ex);
+                plugin.getLogger().log(Level.WARNING, () -> "failed to read exam: " + name);
+                plugin.getLogger().throwing(getClass().getName(), "parseExam", ex);
             }
         }
         return examDatas;
@@ -221,7 +227,7 @@ public class SimpleExamRegistry implements IExamRegistry {
                 signs.put(sign, examName);
             }
         } catch (final FileNotFoundException ignored) {
-
+            // No data to load
         } catch (final JsonParseException | IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to load sign data", ex);
         }
@@ -231,7 +237,7 @@ public class SimpleExamRegistry implements IExamRegistry {
         final File file = new File(plugin.getDataFolder(), "signs.json");
 
         try (final FileWriter writer = new FileWriter(file)) {
-            GSON.toJson(signs.entrySet().stream().map(SignData::new).collect(Collectors.toList()), writer);
+            GSON.toJson(signs.entrySet().stream().map(SignData::new).toList(), writer);
         } catch (final IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to save sign data", ex);
         }

@@ -81,7 +81,7 @@ public class BlockPosition implements Serializable {
     }
 
     public long packToLong() {
-        return ((long) (this.x & 0x3FFFFFF) << 38) | ((long) (this.z & 0x3FFFFFF) << 12) | (long) (this.y & 0xFFF);
+        return ((long) (this.x & 0x3FFFFFF) << 38) | ((long) (this.z & 0x3FFFFFF) << 12) | (this.y & 0xFFF);
     }
 
     @Override

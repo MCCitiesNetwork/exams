@@ -73,6 +73,7 @@ tasks {
     withType(JavaCompile::class) {
         options.release.set(targetJavaVersion)
         options.encoding = Charsets.UTF_8.name()
+        options.isDeprecation = true
     }
 
     jar {

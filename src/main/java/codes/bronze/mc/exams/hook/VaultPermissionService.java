@@ -26,7 +26,7 @@ public class VaultPermissionService implements PermissionService {
 
     @Override
     public void kill() {
-
+        // nothing to clean up
     }
 
     @Override
