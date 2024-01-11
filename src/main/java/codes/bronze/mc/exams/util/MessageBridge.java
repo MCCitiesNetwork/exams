@@ -40,7 +40,7 @@ public class MessageBridge {
             component = legacyComponentSerializer.deserialize(processedMessage);
         } else {
             // Try to use mini message
-            component = MiniMessage.get().parse(processedMessage);
+            component = MiniMessage.miniMessage().deserialize(processedMessage);
         }
         final Component colorized = component.colorIfAbsent(settings.defaultMessageColor());
         sender.sendMessage(Identity.nil(), colorized);

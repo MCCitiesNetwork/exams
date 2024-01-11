@@ -29,7 +29,7 @@ public final class GlobalSettings {
         if (TextUtil.isLegacy(rawHeader)) {
             signsHeader = LegacyComponentSerializer.legacyAmpersand().deserialize(rawHeader);
         } else {
-            signsHeader = MiniMessage.get().parse(rawHeader);
+            signsHeader = MiniMessage.miniMessage().deserialize(rawHeader);
         }
 
         this.deleteSignMaxDistance = configuration.getInt("del-signPosition-max-distance", 5);

@@ -40,7 +40,7 @@ public class PermissionPredicate implements ExamPredicate {
         } else if (TextUtil.isLegacy(rawMessage)) {
             this.errorMessage = LegacyComponentSerializer.legacyAmpersand().deserialize(rawMessage);
         } else {
-            this.errorMessage = MiniMessage.get().parse(rawMessage);
+            this.errorMessage = MiniMessage.miniMessage().deserialize(rawMessage);
         }
     }
 
@@ -88,7 +88,7 @@ public class PermissionPredicate implements ExamPredicate {
     public void saveTo(@NotNull ConfigurationSection section) {
         section.set(KEY_INCLUSIVE, this.inclusive);
         section.set(KEY_REQUIRED_NODES, new ArrayList<>(this.requiredNodes));
-        section.set(KEY_ERROR_MESSAGE, MiniMessage.get().serialize(this.errorMessage));
+        section.set(KEY_ERROR_MESSAGE, MiniMessage.miniMessage().serialize(this.errorMessage));
     }
 
     @Override

@@ -42,7 +42,7 @@ public class StatisticsPredicate implements ExamPredicate {
         } else if (TextUtil.isLegacy(rawMessage)) {
             this.errorMessage = LegacyComponentSerializer.legacyAmpersand().deserialize(rawMessage);
         } else {
-            this.errorMessage = MiniMessage.get().parse(rawMessage);
+            this.errorMessage = MiniMessage.miniMessage().deserialize(rawMessage);
         }
     }
 
@@ -140,7 +140,7 @@ public class StatisticsPredicate implements ExamPredicate {
         section.set(KEY_OPERATOR, this.operator.name());
         section.set(KEY_STATISTIC, this.requiredStatistic.key().asString());
         section.set(KEY_VALUE, this.value);
-        section.set(KEY_ERROR_MESSAGE, MiniMessage.get().serialize(this.errorMessage));
+        section.set(KEY_ERROR_MESSAGE, MiniMessage.miniMessage().serialize(this.errorMessage));
     }
 
     public enum Operator {
