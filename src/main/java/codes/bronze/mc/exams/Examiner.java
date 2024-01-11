@@ -1,5 +1,6 @@
 package codes.bronze.mc.exams;
 
+import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.ExamFactory;
@@ -14,6 +15,7 @@ import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.MessageBridge;
 import codes.bronze.mc.exams.util.State;
 import com.google.inject.Inject;
+import io.papermc.paper.util.Tick;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +67,9 @@ public final class Examiner implements State, Listener {
 
     @Inject
     private Replacer replacer;
+
+    @Inject
+    private GlobalSettings settings;
 
     @Override
     public void load() {
@@ -234,7 +240,17 @@ public final class Examiner implements State, Listener {
 
     @EventHandler
     public void onQuit(@NotNull final PlayerQuitEvent event) {
-        concludeExam(event.getPlayer()); // maybe log to console?
+        if (!settings.delayExamCancellationOnDisconnect()) {
+            cancelExam(event.getPlayer());
+            return;
+        }
+        final Optional<Exam> exam = retrieveExam(event.getPlayer());
+        if (exam.isEmpty()) {
+            return;
+        }
+        UUID playerUUid = event.getPlayer().getUniqueId();
+        long fiveMinutesInTicks = Tick.tick().fromDuration(Duration.ofMinutes(5));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> this.takingExams.remove(playerUUid), fiveMinutesInTicks);
     }
 
 

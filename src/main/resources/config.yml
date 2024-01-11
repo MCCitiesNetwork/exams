@@ -10,6 +10,7 @@ plugin :
   signs-header : "&8&l[&f&lExam&8&l]"
   del-sign-max-distance : 5
   default-message-color : "BLUE"
+  delay-exam-cancellation-on-disconnect: false
 
 forms :
   question :

@@ -21,6 +21,8 @@ public final class GlobalSettings {
     private TextColor defaultMessageColor;
     private Component signsHeader;
 
+    private boolean delayExamCancellationOnDisconnect;
+
 
     public void load(@NotNull ConfigurationSection configuration) {
         this.defaultLanguage = configuration.getString("default-lang", "en_US");
@@ -40,7 +42,7 @@ public final class GlobalSettings {
             TextColor textColor = NamedTextColor.NAMES.value(rawMessageColor);
             this.defaultMessageColor = textColor == null ? NamedTextColor.BLUE : textColor;
         }
-
+        this.delayExamCancellationOnDisconnect = configuration.getBoolean("delay-exam-cancellation-on-disconnect", false);
     }
 
     public int deleteSignMaxDistance() {
@@ -64,6 +66,10 @@ public final class GlobalSettings {
             return def;
         }
         return this.signsHeader;
+    }
+
+    public boolean delayExamCancellationOnDisconnect() {
+        return this.delayExamCancellationOnDisconnect;
     }
 
 }
