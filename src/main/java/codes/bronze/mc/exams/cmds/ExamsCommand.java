@@ -33,7 +33,7 @@ import java.util.OptionalInt;
 import java.util.logging.Level;
 
 @SuppressWarnings("unused")
-@CommandAlias("examName|exams")
+@CommandAlias("exams")
 public final class ExamsCommand extends BaseCommand {
 
     private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
@@ -48,7 +48,6 @@ public final class ExamsCommand extends BaseCommand {
 
     public ExamsCommand(
             final ExamsPlugin plugin,
-            final PaperCommandManager manager,
             final IExamRegistry examRegistry,
             final Examiner examiner,
             final GlobalSettings settings,

@@ -255,11 +255,10 @@ public final class ExamsPlugin extends JavaPlugin {
                     .filter(Optional::isPresent)
                     .map(Optional::get)
                     .map(Objects::toString)
-                    .collect(Collectors.toList());
+                    .toList();
         });
 
-        ExamsCommand command = new ExamsCommand(this, commands, examRegistry, examiner, globalSettings, messageBridge,
-                economyService);
+        ExamsCommand command = new ExamsCommand(this, examRegistry, examiner, globalSettings, messageBridge, economyService);
         this.commands.registerCommand(command);
     }
 
