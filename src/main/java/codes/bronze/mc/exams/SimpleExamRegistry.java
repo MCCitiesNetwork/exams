@@ -14,7 +14,7 @@ import com.google.inject.Inject;
 import io.papermc.lib.PaperLib;
 import io.papermc.lib.features.blockstatesnapshot.BlockStateSnapshotResult;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -92,9 +92,9 @@ public class SimpleExamRegistry implements IExamRegistry {
         final Sign sign = (Sign) result.getState();
 
         final Component line0 = sign.line(0);
-        final String line0PlainText = PlainComponentSerializer.plain().serialize(line0).trim();
+        final String line0PlainText = PlainTextComponentSerializer.plainText().serialize(line0).trim();
         final Component signHeader = globalSettings.signsHeader(MARKER);
-        final String signHeaderPlainText = PlainComponentSerializer.plain().serialize(signHeader);
+        final String signHeaderPlainText = PlainTextComponentSerializer.plainText().serialize(signHeader);
         if (!line0PlainText.equals(signHeaderPlainText)) {
             signs.remove(BlockPosition.from(block));
             return Optional.empty();
