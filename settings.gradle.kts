@@ -1,2 +1,2 @@
-rootProject.name = "xExams v2"
+rootProject.name = "DemocracyExams"
 

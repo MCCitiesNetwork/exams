@@ -1,11 +1,11 @@
-name : "xExams"
+name : "DemocracyExams"
 main : "codes.bronze.mc.exams.ExamsPlugin"
 
 version : "@version@"
-authors : [ "Bronze" ]
-website : "https://www.bronze.codes/"
+authors : [ "md5sha256", "bronze" ]
+website : "https://github.com/md5sha256"
 
-api-version : "1.13"
+api-version : "1.20"
 
 depend :
   - "Vault"
