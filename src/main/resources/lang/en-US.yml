@@ -21,6 +21,9 @@ message :
     score : "Exam Result: {result}"
     fail : "You have failed the exam ;("
     pass : "You passed the exam!! Good Job!"
+    cancelled: "You cancelled the exam!"
+    cancel-refunded: "The cost of the exam was refunded."
+    cancel-not-refunded: "The cost of the exam was not refunded."
   create :
     successful : "Successfully created an exam sign here!"
   reload :

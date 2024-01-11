@@ -25,6 +25,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -82,6 +83,10 @@ public final class Examiner implements State, Listener {
 
     public @NotNull Optional<Exam> retrieveExam(@NotNull final Player player) {
         return Optional.ofNullable(takingExams.get(player.getUniqueId()));
+    }
+
+    public @Nullable Exam cancelExam(@NotNull final Player player) {
+        return takingExams.remove(player.getUniqueId());
     }
 
     @NotNull

@@ -48,7 +48,6 @@ public final class ExamsPlugin extends JavaPlugin {
     private PermissionService permissionService;
     private Replacer replacer;
     private MessageBridge messageBridge;
-
     private Examiner examiner;
     private IExamRegistry examRegistry;
     private GlobalSettings globalSettings;
@@ -259,8 +258,9 @@ public final class ExamsPlugin extends JavaPlugin {
                     .collect(Collectors.toList());
         });
 
-
-        this.commands.registerCommand(new ExamsCommand(this, commands, examRegistry, examiner, globalSettings, messageBridge));
+        ExamsCommand command = new ExamsCommand(this, commands, examRegistry, examiner, globalSettings, messageBridge,
+                economyService);
+        this.commands.registerCommand(command);
     }
 
 }

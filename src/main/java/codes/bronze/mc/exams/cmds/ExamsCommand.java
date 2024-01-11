@@ -16,6 +16,7 @@ import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.Question;
+import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
 import codes.bronze.mc.exams.util.MessageBridge;
@@ -37,13 +38,12 @@ public final class ExamsCommand extends BaseCommand {
 
     private static final NumberFormat EXAM_SCORE_FORMAT = new DecimalFormat("###.#%");
 
-
     private final IExamRegistry examRegistry;
     private final Examiner examiner;
     private final ExamsPlugin plugin;
     private final MessageBridge messageBridge;
-    private final PaperCommandManager manager;
     private final GlobalSettings settings;
+    private final EconomyService economyService;
 
 
     public ExamsCommand(
@@ -52,21 +52,39 @@ public final class ExamsCommand extends BaseCommand {
             final IExamRegistry examRegistry,
             final Examiner examiner,
             final GlobalSettings settings,
-            final MessageBridge messageBridge
+            final MessageBridge messageBridge,
+            final EconomyService economyService
     ) {
         this.plugin = plugin;
         this.messageBridge = messageBridge;
-        this.manager = manager;
         this.examRegistry = examRegistry;
         this.examiner = examiner;
         this.settings = settings;
+        this.economyService = economyService;
+    }
+
+    @CommandPermission("exams.command.cancel")
+    @Subcommand("cancel")
+    public void cancelExam(final Player player) {
+        final Exam exam = examiner.cancelExam(player);
+        if (exam == null) {
+            messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
+            return;
+        }
+        messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCELLED);
+        if (!exam.getData().getMetadata().isRefundOnCancel()) {
+            messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCEL_NOT_REFUNDED);
+            return;
+        }
+        messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__CANCEL_REFUNDED);
+        economyService.deposit(player, exam.getData().getMetadata().getCost());
     }
 
     @CommandPermission("exams.command.show")
     @CommandAlias("show")
     public void showQuestion(final Player player) {
         final Optional<Exam> optionalExam = examiner.retrieveExam(player);
-        if (!optionalExam.isPresent()) {
+        if (optionalExam.isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
@@ -83,25 +101,25 @@ public final class ExamsCommand extends BaseCommand {
     @CommandPermission("exams.command.answer")
     public void answer(final Player player, char letter) {
         final Optional<Exam> optionalExam = examiner.retrieveExam(player);
-        if (!optionalExam.isPresent()) {
+        if (optionalExam.isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__NOT_TAKING_EXAM);
             return;
         }
         final Exam exam = optionalExam.get();
 
         final OptionalInt index = Format.asResponseIdx(letter);
-        if (!index.isPresent()) {
+        if (index.isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_CHARACTER);
             return;
         }
 
         final Optional<Question> question = optionalExam.flatMap(Exam::getQuestion);
-        if (!question.isPresent()) {
+        if (question.isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_QUESTION);
             return;
         }
 
-        if (!question.get().getResponseAt(index.getAsInt()).isPresent()) {
+        if (question.get().getResponseAt(index.getAsInt()).isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__ANSWER__INVALID_LETTER,
 
                     "{first_letter}", "A", "{final_letter}",
@@ -145,13 +163,13 @@ public final class ExamsCommand extends BaseCommand {
 
 
         final Optional<ExamData> exam = examRegistry.findExamByName(examName);
-        if (!exam.isPresent()) {
+        if (exam.isEmpty()) {
             messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__EXAM_NOT_FOUND, "{provided}", examName);
             return;
         }
 
         final Optional<String> result = examRegistry.createExamSign(target, exam.get(), player);
-        if (!result.isPresent()) {
+        if (result.isEmpty()) {
 
             messageBridge.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
 

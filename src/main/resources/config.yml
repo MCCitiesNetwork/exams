@@ -24,6 +24,7 @@ exams :
       name : "Basic Intro Exam"
       cost : 400
       min_pass_score : 100.0%
+      refund-on-cancel: true
       predicates :
         permission :
           # The nodes needed

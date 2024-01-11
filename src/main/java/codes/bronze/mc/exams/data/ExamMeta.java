@@ -5,10 +5,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -16,7 +14,7 @@ import java.util.Set;
 public final class ExamMeta {
 
     @NotNull
-    public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), Collections.emptySet(), 0.0);
+    public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), Collections.emptySet(), 0.0, false);
 
     @NotNull
     private final String name;
@@ -30,13 +28,16 @@ public final class ExamMeta {
     private final double cost;
     private final double minPassScore;
 
+    private final boolean refundOnCancel;
+
     public ExamMeta(
             @NotNull final String name,
             @NotNull final List<String> need,
             @NotNull final Collection<ExamPredicate> examPredicates,
-            final double cost
+            final double cost,
+            final boolean refundOnCancel
     ) {
-        this(name, need, examPredicates, cost, 1.0);
+        this(name, need, examPredicates, cost, 1.0, refundOnCancel);
     }
 
     public ExamMeta(
@@ -44,13 +45,15 @@ public final class ExamMeta {
             @NotNull final List<String> need,
             @NotNull final Collection<ExamPredicate> examPredicates,
             final double cost,
-            final double minPassScore
+            final double minPassScore,
+            final boolean refundOnCancel
     ) {
         this.name = name;
-        this.need = Collections.unmodifiableList(new ArrayList<>(need));
+        this.need = List.copyOf(need);
         this.cost = cost;
         this.minPassScore = minPassScore;
-        this.examPredicates = Collections.unmodifiableSet(new HashSet<>(examPredicates));
+        this.examPredicates = Set.copyOf(examPredicates);
+        this.refundOnCancel = refundOnCancel;
     }
 
     public static @NotNull ExamMetaBuilder builder() {
@@ -82,6 +85,11 @@ public final class ExamMeta {
     @Unmodifiable
     public @NotNull Set<ExamPredicate> getExamPredicates() {
         return this.examPredicates;
+    }
+
+    @Contract(pure = true)
+    public boolean isRefundOnCancel() {
+        return this.refundOnCancel;
     }
 
     @Override

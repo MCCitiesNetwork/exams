@@ -47,6 +47,16 @@ public final class VaultEconomyService implements EconomyService {
     }
 
     @Override
+    public boolean deposit(@NotNull final Player player, final double amount) {
+        return this.economy != null && this.economy.depositPlayer(player, amount).transactionSuccess();
+    }
+
+    @Override
+    public boolean deposit(@NotNull final OfflinePlayer player, final double amount) {
+        return this.economy != null && this.economy.depositPlayer(player, amount).transactionSuccess();
+    }
+
+    @Override
     public double balance(@NotNull final Player player) {
         return this.economy.getBalance(player);
     }
@@ -55,16 +65,5 @@ public final class VaultEconomyService implements EconomyService {
     public double balance(@NotNull final OfflinePlayer player) {
         return this.economy.getBalance(player);
     }
-
-    @Override
-    public CompletableFuture<Double> balanceAsync(@NotNull final OfflinePlayer player) {
-        return CompletableFuture.completedFuture(balance(player));
-    }
-
-    @Override
-    public CompletableFuture<Boolean> chargeAsync(@NotNull final OfflinePlayer player, final double amount) {
-        return CompletableFuture.completedFuture(charge(player, amount));
-    }
-
 
 }

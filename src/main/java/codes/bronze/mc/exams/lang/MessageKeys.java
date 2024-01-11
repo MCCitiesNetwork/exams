@@ -29,7 +29,10 @@ public enum MessageKeys implements MessageKeyProvider {
 
     MESSAGE__EXAM__SCORE,
     MESSAGE__EXAM__FAIL,
-    MESSAGE__EXAM__PASS;
+    MESSAGE__EXAM__PASS,
+    MESSAGE__EXAM__CANCELLED,
+    MESSAGE__EXAM__CANCEL_REFUNDED,
+    MESSAGE__EXAM__CANCEL_NOT_REFUNDED;
 
 
     private final MessageKey messageKey = MessageKey.of(name().toLowerCase().replace("__", ".").replace("_", "-"));

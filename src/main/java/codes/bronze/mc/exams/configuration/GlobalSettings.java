@@ -25,7 +25,6 @@ public final class GlobalSettings {
     public void load(@NotNull ConfigurationSection configuration) {
         this.defaultLanguage = configuration.getString("default-lang", "en_US");
         final String rawHeader = configuration.getString("signs-header", "&8&l[&f&lExam&8&l]");
-        assert rawHeader != null;
         if (TextUtil.isLegacy(rawHeader)) {
             signsHeader = LegacyComponentSerializer.legacyAmpersand().deserialize(rawHeader);
         } else {
@@ -34,7 +33,6 @@ public final class GlobalSettings {
 
         this.deleteSignMaxDistance = configuration.getInt("del-signPosition-max-distance", 5);
         final String rawMessageColor = configuration.getString("default-message-color", "BLUE");
-        assert rawMessageColor != null;
         if (HEX_PATTERN.matcher(rawMessageColor).find()) {
             this.defaultMessageColor = TextColor.fromHexString(rawMessageColor);
         }
