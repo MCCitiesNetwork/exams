@@ -42,7 +42,6 @@ import static com.google.common.io.Files.getNameWithoutExtension;
 
 public final class ExamsPlugin extends JavaPlugin {
 
-    private Injector injector;
     private EconomyService economyService;
     private PermissionService permissionService;
     private Replacer replacer;
@@ -96,7 +95,7 @@ public final class ExamsPlugin extends JavaPlugin {
         this.economyService = provideEconomyService();
         this.permissionService = providePermissionService();
         final BukkitModule module = new BukkitModule(this, this.economyService, this.permissionService);
-        this.injector = Guice.createInjector(Stage.PRODUCTION, module);
+        Injector injector = Guice.createInjector(Stage.PRODUCTION, module);
         this.replacer = injector.getInstance(Replacer.class);
         this.commands = injector.getInstance(PaperCommandManager.class);
         this.messageBridge = injector.getInstance(MessageBridge.class);
@@ -197,18 +196,18 @@ public final class ExamsPlugin extends JavaPlugin {
 
                 Files.copy(resource, file.toPath());
             } catch (IOException ex) {
-                getLogger().log(Level.WARNING, "could not save language file for " + lang, ex);
+                getLogger().log(Level.WARNING, () -> "could not save language file for " + lang);
+                getLogger().throwing(getClass().getSimpleName(), "saveDefaultLanguageFiles", ex);
             }
         }
     }
 
     private void loadStorageLanguageFiles() {
-        //noinspection UnstableApiUsage
-        final File[] langs = new File(getDataFolder(), "lang").listFiles(($, name) -> getFileExtension(name).equalsIgnoreCase(
+        final File[] langs =
+                new File(getDataFolder(), "lang").listFiles((unused, name) -> getFileExtension(name).equalsIgnoreCase(
                 "yml"));
-        if (langs != null && langs.length > 0) {
+        if (langs != null) {
             for (final File lang : langs) {
-                //noinspection UnstableApiUsage
                 final Locale locale = Locale.forLanguageTag(getNameWithoutExtension(lang.getName()));
 
                 commands.addSupportedLanguage(locale);
@@ -217,7 +216,8 @@ public final class ExamsPlugin extends JavaPlugin {
 
                     getLogger().info("loaded locale: " + locale.getDisplayName());
                 } catch (final IOException | InvalidConfigurationException ex) {
-                    getLogger().log(Level.WARNING, "could not load language file for " + lang, ex);
+                    getLogger().log(Level.WARNING, () -> "could not load language file for " + lang);
+                    getLogger().throwing(getClass().getSimpleName(), "loadStorageLanguageFiles", ex);
                 }
             }
         }
