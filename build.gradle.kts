@@ -43,11 +43,11 @@ dependencies {
     implementation("co.aikar:acf-paper:0.5.1-SNAPSHOT")
 
     implementation("io.papermc:paperlib:1.0.8")
-    implementation("com.google.inject:guice:5.0.1") {
+    implementation("com.google.inject:guice:7.0.0") {
         exclude("com.google.guava:guava")
     }
 
-    implementation("com.google.inject.extensions:guice-assistedinject:5.0.1") {
+    implementation("com.google.inject.extensions:guice-assistedinject:7.0.0") {
         exclude("com.google.guava:guava")
     }
 
