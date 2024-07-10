@@ -93,7 +93,7 @@ public final class Examiner implements State, Listener {
     public Optional<Exam> commenceExam(@NotNull final Player player, @NotNull final ExamData data) {
         final Exam prev = takingExams.get(player.getUniqueId());
         if (prev != null) {
-            return Optional.empty();
+            return Optional.of(prev);
         }
 
         final Exam exam = examFactory.createExam(data, player);
@@ -109,10 +109,18 @@ public final class Examiner implements State, Listener {
             return Optional.empty();
         }
 
+        if (meta.getCost() > 0.0 && !economyService.charge(player, meta.getCost())) {
+            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
+                    NumberFormat.getCurrencyInstance().format(meta.getCost())
+            );
+            return Optional.empty();
+        }
+
         final ExamCommenceEvent event = new ExamCommenceEvent(exam, player);
         Bukkit.getPluginManager().callEvent(event);
 
         if (event.isCancelled()) {
+            economyService.deposit(player, meta.getCost());
             return Optional.empty();
         }
 
@@ -195,11 +203,10 @@ public final class Examiner implements State, Listener {
         event.setCancelled(true);
 
         if (takingExams.containsKey(event.getPlayer().getUniqueId())) {
-
             messageBridge.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__ALREADY_TAKING_EXAM);
-
             return;
         }
+
         final Player player = event.getPlayer();
         final ExamData examData = data.get();
         final ExamMeta examMeta = examData.metadata();
@@ -207,6 +214,7 @@ public final class Examiner implements State, Listener {
         for (String examName : examMeta.getNeeds()) {
             if (!permissionService.hasPermission(player, "exams.exam." + examName)) {
                 hasPerms = false;
+                break;
             }
         }
         if (!hasPerms) {
@@ -216,15 +224,6 @@ public final class Examiner implements State, Listener {
                 optionalExamData.map(examData1 -> examData1.metadata().getName()).ifPresent(joiner::add);
             }
             messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
-            return;
-        }
-
-        if (examMeta.getCost() > 0.0 && !economyService.charge(player, examMeta.getCost())) {
-
-            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
-                    NumberFormat.getCurrencyInstance().format(examMeta.getCost())
-            );
-
             return;
         }
 
