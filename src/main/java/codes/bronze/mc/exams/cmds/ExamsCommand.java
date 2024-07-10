@@ -71,10 +71,12 @@ public final class ExamsCommand extends BaseCommand {
     }
 
     @Default
+    @Syntax("<answers>")
+    @CommandCompletion("@answers")
+    @CommandPermission("exams.command.answer")
     @CommandAlias("exams")
-    @CommandPermission("exams.command")
-    public void baseCommand(final CommandSender commandSender) {
-        listExams(commandSender);
+    public void baseCommand(final Player sender, char answer) {
+        answer(sender, answer);
     }
 
     @HelpCommand
@@ -82,6 +84,8 @@ public final class ExamsCommand extends BaseCommand {
         commandHelp.showHelp();
     }
 
+    @Subcommand("list")
+    @CommandAlias("exams.command.list")
     private void listExams(CommandSender commandSender) {
         if (examRegistry.getExams().isEmpty()) {
             commandSender.sendMessage(Component.text("No exams are available.", NamedTextColor.BLUE));
@@ -139,6 +143,7 @@ public final class ExamsCommand extends BaseCommand {
     @Syntax("<answers>")
     @CommandCompletion("@answers")
     @CommandPermission("exams.command.answer")
+    @Subcommand("answer")
     public void answer(final Player player, char letter) {
         final Optional<Exam> optionalExam = examiner.retrieveExam(player);
         if (optionalExam.isEmpty()) {

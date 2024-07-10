@@ -119,7 +119,7 @@ public final class FormData {
                         .replace("{choice_letter}", String.valueOf(letter))
                         .replace("{choice_text}", response);
                 final Component component = componentSerializer.deserialize(raw);
-                final ClickEvent clickEvent = ClickEvent.clickEvent(ClickEvent.Action.RUN_COMMAND, "/exam " + letter);
+                final ClickEvent clickEvent = ClickEvent.clickEvent(ClickEvent.Action.RUN_COMMAND, "/exams answer " + letter);
                 builder.append(component.clickEvent(clickEvent));
 
                 if (i < questionResponse.size() - 1) {
