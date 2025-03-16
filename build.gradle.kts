@@ -1,14 +1,14 @@
 plugins {
     java
-    id("com.github.johnrengelman.shadow") version "8.1.1"
-    id("xyz.jpenilla.run-paper") version "2.2.0"
+    id("com.gradleup.shadow") version "9.0.0-beta10"
+    id("xyz.jpenilla.run-paper") version "2.3.1"
 }
 
 
 group = "codes.bronze.mc"
 version = "1.2.1"
 
-val targetJavaVersion = 17
+val targetJavaVersion = 21
 
 java.toolchain.languageVersion.set(JavaLanguageVersion.of(targetJavaVersion))
 
@@ -52,9 +52,9 @@ dependencies {
         exclude("com.google.guava:guava")
     }
 
-    compileOnly("io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 
-    compileOnly("me.clip:placeholderapi:2.10.9")
+    compileOnly("me.clip:placeholderapi:2.11.6")
 
     compileOnly("com.github.MilkBowl:VaultAPI:1.7") {
         exclude("org.bukkit")
@@ -75,7 +75,7 @@ tasks {
         // Configure the Minecraft version for our task.
         // This is the only required configuration besides applying the plugin.
         // Your plugin's jar (or shadowJar if present) will be used automatically.
-        minecraftVersion("1.20.4")
+        minecraftVersion("1.21.4")
         downloadPlugins {
             github("MilkBowl", "Vault", "1.7.3", "Vault.jar")
             url("https://download.luckperms.net/1529/bukkit/loader/LuckPerms-Bukkit-5.4.116.jar")
