@@ -124,6 +124,7 @@ public final class Examiner implements State, Listener {
             return Optional.empty();
         }
 
+        meta.administrator().ifPresent(admin -> economyService.deposit(admin, meta.getCost()));
         takingExams.put(player.getUniqueId(), exam);
 
         return Optional.of(exam);

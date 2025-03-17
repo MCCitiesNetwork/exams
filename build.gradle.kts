@@ -78,7 +78,7 @@ tasks {
         minecraftVersion("1.21.4")
         downloadPlugins {
             github("MilkBowl", "Vault", "1.7.3", "Vault.jar")
-            url("https://download.luckperms.net/1529/bukkit/loader/LuckPerms-Bukkit-5.4.116.jar")
+            url("https://download.luckperms.net/1573/bukkit/loader/LuckPerms-Bukkit-5.4.156.jar")
             github("EssentialsX", "Essentials", "2.20.1", "EssentialsX-2.20.1.jar")
         }
     }
@@ -99,12 +99,16 @@ tasks {
 
 
     processResources {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         filesMatching("plugin.yml") {
             expand("version" to project.version)
         }
     }
 
     shadowJar {
+        mergeServiceFiles {
+            path = "META-INF"
+        }
 
         relocate("org.jetbrains.annotations", "codes.bronze.mc.exams.shaded.annotations")
 

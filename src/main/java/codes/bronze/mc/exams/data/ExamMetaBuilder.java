@@ -1,6 +1,7 @@
 package codes.bronze.mc.exams.data;
 
 import codes.bronze.mc.exams.data.predicate.ExamPredicate;
+import org.bukkit.OfflinePlayer;
 
 import java.util.HashSet;
 import java.util.List;
@@ -15,6 +16,8 @@ public final class ExamMetaBuilder {
     private double minPassScore;
 
     private boolean refundOnCancel;
+
+    private OfflinePlayer administrator;
 
     ExamMetaBuilder() {
     }
@@ -49,8 +52,13 @@ public final class ExamMetaBuilder {
         return this;
     }
 
+    public ExamMetaBuilder administrator(OfflinePlayer administrator) {
+        this.administrator = administrator;
+        return this;
+    }
+
     public ExamMeta build() {
-        return new ExamMeta(name, need, examPredicates, cost, minPassScore, refundOnCancel);
+        return new ExamMeta(name, need, examPredicates, cost, minPassScore, refundOnCancel, administrator);
     }
 
 }

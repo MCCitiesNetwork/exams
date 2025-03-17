@@ -1,6 +1,7 @@
 package codes.bronze.mc.exams.data;
 
 import codes.bronze.mc.exams.data.predicate.ExamPredicate;
+import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -9,12 +10,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 public final class ExamMeta {
 
     @NotNull
-    public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), Collections.emptySet(), 0.0, false);
+    public static final ExamMeta EMPTY = new ExamMeta("", Collections.emptyList(), Collections.emptySet(), 0.0, false, null);
 
     @NotNull
     private final String name;
@@ -29,15 +31,17 @@ public final class ExamMeta {
     private final double minPassScore;
 
     private final boolean refundOnCancel;
+    private final OfflinePlayer administrator;
 
     public ExamMeta(
             @NotNull final String name,
             @NotNull final List<String> need,
             @NotNull final Collection<ExamPredicate> examPredicates,
             final double cost,
-            final boolean refundOnCancel
+            final boolean refundOnCancel,
+            final OfflinePlayer administrator
     ) {
-        this(name, need, examPredicates, cost, 1.0, refundOnCancel);
+        this(name, need, examPredicates, cost, 1.0, refundOnCancel, administrator);
     }
 
     public ExamMeta(
@@ -46,7 +50,8 @@ public final class ExamMeta {
             @NotNull final Collection<ExamPredicate> examPredicates,
             final double cost,
             final double minPassScore,
-            final boolean refundOnCancel
+            final boolean refundOnCancel,
+            final OfflinePlayer administrator
     ) {
         this.name = name;
         this.need = List.copyOf(need);
@@ -54,6 +59,7 @@ public final class ExamMeta {
         this.minPassScore = minPassScore;
         this.examPredicates = Set.copyOf(examPredicates);
         this.refundOnCancel = refundOnCancel;
+        this.administrator = administrator;
     }
 
     public static @NotNull ExamMetaBuilder builder() {
@@ -92,25 +98,26 @@ public final class ExamMeta {
         return this.refundOnCancel;
     }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.name, this.need, this.cost);
+    @Contract(pure = true)
+    public Optional<OfflinePlayer> administrator() {
+        return Optional.ofNullable(this.administrator);
     }
 
     @Override
     public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof ExamMeta)) {
-            return false;
-        }
+        if (!(o instanceof final ExamMeta examMeta)) return false;
+        return Double.compare(cost, examMeta.cost) == 0
+                && Double.compare(minPassScore, examMeta.minPassScore) == 0
+                && refundOnCancel == examMeta.refundOnCancel
+                && Objects.equals(name, examMeta.name)
+                && Objects.equals(need, examMeta.need)
+                && Objects.equals(examPredicates, examMeta.examPredicates)
+                && Objects.equals(administrator, examMeta.administrator);
+    }
 
-        final ExamMeta that = (ExamMeta) o;
-        return this.cost == that.cost
-                && this.name.equals(that.name)
-                && this.need.equals(that.need)
-                && this.examPredicates.equals(that.examPredicates);
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, need, examPredicates, cost, minPassScore, refundOnCancel, administrator);
     }
 
     // FIXME add the exam predicates
