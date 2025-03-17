@@ -1,7 +1,7 @@
 name : "DemocracyExams"
 main : "codes.bronze.mc.exams.ExamsPlugin"
 
-version : "@version@"
+version : "${version}"
 authors : [ "md5sha256", "bronze" ]
 website : "https://github.com/md5sha256"
 
