@@ -3,6 +3,8 @@ package codes.bronze.mc.exams.yaml;
 import codes.bronze.mc.exams.data.ExamMeta;
 import codes.bronze.mc.exams.data.predicate.ExamPredicate;
 import codes.bronze.mc.exams.data.predicate.ExamPredicateYamlSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +28,8 @@ public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
                 .map(ExamPredicateYamlSerializer.INSTANCE::deserializeAll)
                 .orElse(Collections.emptySet());
 
+        String rawAdministrator = yaml.getString("administrator");
+
         final ExamMeta meta = ExamMeta.builder()
                 .name(string(yaml, "name").orElse(""))
                 .need(stringList(yaml, "need").orElse(Collections.emptyList()))
@@ -33,7 +37,7 @@ public final class YamlReaderExamMeta implements YamlReader<ExamMeta> {
                 .minPassScore(numPercentage(yaml, "min_pass_score").orElse(100))
                 .examPredicates(predicates)
                 .refundedOnCancel(yaml.getBoolean("refund-on-cancel", false))
-                .administrator(yaml.getOfflinePlayer("administrator", null))
+                .administrator(rawAdministrator == null ? null : Bukkit.getOfflinePlayer(rawAdministrator))
                 .build();
         return Optional.of(meta);
 
