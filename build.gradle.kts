@@ -51,7 +51,7 @@ dependencies {
         exclude("com.google.guava:guava")
     }
 
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
 
     compileOnly("me.clip:placeholderapi:2.11.6")
 
@@ -74,11 +74,11 @@ tasks {
         // Configure the Minecraft version for our task.
         // This is the only required configuration besides applying the plugin.
         // Your plugin's jar (or shadowJar if present) will be used automatically.
-        minecraftVersion("1.21.4")
+        minecraftVersion("1.21.8")
         downloadPlugins {
             github("MilkBowl", "Vault", "1.7.3", "Vault.jar")
-            url("https://download.luckperms.net/1573/bukkit/loader/LuckPerms-Bukkit-5.4.156.jar")
-            github("EssentialsX", "Essentials", "2.20.1", "EssentialsX-2.20.1.jar")
+            url("https://download.luckperms.net/1596/bukkit/loader/LuckPerms-Bukkit-5.5.11.jar")
+            github("EssentialsX", "Essentials", "2.21.2", "EssentialsX-2.21.2.jar")
         }
     }
 
