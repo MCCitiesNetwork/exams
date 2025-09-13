@@ -94,8 +94,8 @@ public final class ExamsPlugin extends JavaPlugin {
     public void loadInjector() {
         this.economyService = provideEconomyService();
         this.permissionService = providePermissionService();
-        final BukkitModule module = new BukkitModule(this, this.economyService, this.permissionService);
-        Injector injector = Guice.createInjector(Stage.PRODUCTION, module);
+        BukkitModule bukkitModule = new BukkitModule(this, this.economyService, this.permissionService);
+        Injector injector = Guice.createInjector(Stage.PRODUCTION, bukkitModule);
         this.replacer = injector.getInstance(Replacer.class);
         this.commands = injector.getInstance(PaperCommandManager.class);
         this.messageBridge = injector.getInstance(MessageBridge.class);
