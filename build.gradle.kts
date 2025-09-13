@@ -43,7 +43,6 @@ dependencies {
     implementation("org.jetbrains:annotations:24.0.0")
     implementation("co.aikar:acf-paper:0.5.1-SNAPSHOT")
 
-    implementation("io.papermc:paperlib:1.0.8")
     implementation("com.google.inject:guice:7.0.0") {
         exclude("com.google.guava:guava")
     }
@@ -111,8 +110,6 @@ tasks {
         }
 
         relocate("org.jetbrains.annotations", "codes.bronze.mc.exams.shaded.annotations")
-
-        relocate("io.papermc.lib", "codes.bronze.mc.exams.shaded.paperlib")
 
         relocate("co.aikar.commands", "codes.bronze.mc.exams.shaded.commands")
         relocate("co.aikar.table", "codes.bronze.mc.exams.shaded.table")

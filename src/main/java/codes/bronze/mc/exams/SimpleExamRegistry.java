@@ -1,7 +1,6 @@
 package codes.bronze.mc.exams;
 
 import codes.bronze.mc.exams.configuration.GlobalSettings;
-import codes.bronze.mc.exams.data.Exam;
 import codes.bronze.mc.exams.data.ExamData;
 import codes.bronze.mc.exams.data.SignData;
 import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
@@ -12,8 +11,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
-import io.papermc.lib.PaperLib;
-import io.papermc.lib.features.blockstatesnapshot.BlockStateSnapshotResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
@@ -39,7 +36,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -96,8 +92,7 @@ public class SimpleExamRegistry implements IExamRegistry {
             return Optional.empty();
         }
 
-        final BlockStateSnapshotResult result = PaperLib.getBlockState(block, true);
-        final Sign sign = (Sign) result.getState();
+        final Sign sign = (Sign) block.getState(false);
 
         for (Side side : Side.values()) {
             SignSide signSide = sign.getSide(side);
