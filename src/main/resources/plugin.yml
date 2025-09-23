@@ -1,4 +1,4 @@
-name : "DemocracyExams"
+name : "Exams"
 main : "codes.bronze.mc.exams.ExamsPlugin"
 
 version : "${version}"
