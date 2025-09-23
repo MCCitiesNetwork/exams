@@ -237,9 +237,10 @@ public class SimpleExamRegistry implements IExamRegistry {
 
     private void saveSigns() {
         final File file = new File(plugin.getDataFolder(), "signs.json");
+        final Map<BlockPosition, String> savesigns = new HashMap<>(signs);
 
         try (final FileWriter writer = new FileWriter(file)) {
-            GSON.toJson(signs.entrySet().stream().map(SignData::new).toList(), writer);
+            GSON.toJson(savesigns.entrySet().stream().map(SignData::new).toList(), writer);
         } catch (final IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to save sign data", ex);
         }

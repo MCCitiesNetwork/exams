@@ -126,6 +126,7 @@ public final class Examiner implements State, Listener {
 
         meta.administrator().ifPresent(admin -> economyService.deposit(admin, meta.getCost()));
         takingExams.put(player.getUniqueId(), exam);
+        examiner.awardTakeCommands(exam);
 
         return Optional.of(exam);
     }
@@ -156,6 +157,16 @@ public final class Examiner implements State, Listener {
         final Player player = exam.getPlayer();
         for (String command : passCommands) {
             // Fill placeholders
+            final String newCommand = replacer.set(player, command);
+            Bukkit.getServer().dispatchCommand(Bukkit.getConsoleSender(), newCommand);
+        }
+    }
+
+    public void awardTakeCommands(final Exam exam) {
+        final ExamData examData = exam.getData();
+        final List<String> takeCommands = examData.takeCmds();
+        final Player player = exam.getPlayer();
+        for (String command : takeCommands) {
             final String newCommand = replacer.set(player, command);
             Bukkit.getServer().dispatchCommand(Bukkit.getConsoleSender(), newCommand);
         }

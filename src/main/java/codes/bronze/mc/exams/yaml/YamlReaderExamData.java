@@ -30,6 +30,7 @@ public final class YamlReaderExamData implements YamlReader<ExamData> {
                 .name(yaml.getName())
                 .metadata(section(yaml, "meta").flatMap(YamlReaderExamMeta.INSTANCE::read).orElse(ExamMeta.EMPTY))
                 .passCmds(stringList(yaml, "pass_cmds").orElse(Collections.emptyList()))
+                .takeCmds(stringList(yaml, "take_cmds").orElse(Collections.emptyList()))
                 .responses(section(yaml, "responses").flatMap(this::readResponses).orElse(Collections.emptyList()))
                 .questions(section(yaml, "questions").flatMap(this::readQuestions).orElse(Collections.emptyList()))
                 .build();

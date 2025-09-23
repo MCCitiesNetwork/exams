@@ -10,12 +10,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 public record ExamData(@Contract(pure = true) @NotNull String name, @Contract(pure = true) @NotNull ExamMeta metadata,
-                       @NotNull List<String> passCmds, @NotNull List<Integer> responses, @NotNull List<Question> questions) {
+                       @NotNull List<String> passCmds, @NotNull List<String> takeCmds, @NotNull List<Integer> responses,
+                       @NotNull List<Question> questions) {
 
     @NotNull
     public static final ExamData EMPTY = new ExamData(
             "None",
             ExamMeta.EMPTY,
+            Collections.emptyList(),
             Collections.emptyList(),
             Collections.emptyList(),
             Collections.emptyList()
@@ -33,6 +35,13 @@ public record ExamData(@Contract(pure = true) @NotNull String name, @Contract(pu
         return Collections.unmodifiableList(this.passCmds);
     }
 
+    @Override
+    @NotNull
+    @Contract(pure = true)
+    @Unmodifiable
+    public List<String> takeCmds() {
+        return Collections.unmodifiableList(this.takeCmds);
+    }
 
     @Override
     @NotNull

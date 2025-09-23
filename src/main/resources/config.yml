@@ -45,6 +45,8 @@ exams :
           value : 20
           # The operation
           operator : GREATER_THAN
+    take_cmds:
+        - "broadcast hi"
     pass_cmds :
       - "lp user %player_name% permission set exams.exam.basic true"
     responses :
