@@ -5,6 +5,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 public interface ExamFactory {
 
     @NotNull FormData createFormData(
@@ -17,6 +19,6 @@ public interface ExamFactory {
 
     @NotNull FormDataBuilder formDataBuilder();
 
-    @NotNull Exam createExam(@NotNull ExamData data, @NotNull Player player);
+    @NotNull Exam createExam(@NotNull ExamData data, @NotNull UUID player);
 
 }

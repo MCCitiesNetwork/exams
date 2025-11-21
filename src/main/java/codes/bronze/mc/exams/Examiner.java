@@ -96,7 +96,7 @@ public final class Examiner implements State, Listener {
             return Optional.of(prev);
         }
 
-        final Exam exam = examFactory.createExam(data, player);
+        final Exam exam = examFactory.createExam(data, player.getUniqueId());
         final ExamMeta meta = exam.getData().metadata();
         boolean eligible = true;
         for (ExamPredicate predicate : meta.getExamPredicates()) {
