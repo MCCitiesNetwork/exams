@@ -5,6 +5,7 @@ import codes.bronze.mc.exams.yaml.YamlReaderFormData;
 import com.google.common.primitives.Ints;
 import com.google.inject.Inject;
 import com.google.inject.assistedinject.Assisted;
+import org.bukkit.Server;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class Exam {
 
@@ -23,7 +25,10 @@ public final class Exam {
     private final ExamData data;
 
     @NotNull
-    private final Player player;
+    private final UUID playerId;
+
+    @NotNull
+    private final Server server;
 
     private final int[] responses;
 
@@ -37,9 +42,10 @@ public final class Exam {
 
     @Inject
     @Contract(pure = true)
-    Exam(@Assisted @NotNull final ExamData data, @Assisted @NotNull final Player player) {
+    Exam(@NotNull Server server, @Assisted @NotNull final ExamData data, @Assisted @NotNull final UUID player) {
+        this.server = server;
         this.data = data;
-        this.player = player;
+        this.playerId = player;
 
         this.responses = new int[data.questions().size()];
         Arrays.fill(this.responses, -1);
@@ -54,8 +60,8 @@ public final class Exam {
 
     @NotNull
     @Contract(pure = true)
-    public Player getPlayer() {
-        return this.player;
+    public Optional<Player> getPlayer() {
+        return Optional.ofNullable(this.server.getPlayer(this.playerId));
     }
 
 
@@ -89,13 +95,14 @@ public final class Exam {
 
 
     public boolean promptQuestion() {
+        final Optional<Player> player = getPlayer();
         final Optional<Question> question = getQuestion();
-        if (!question.isPresent()) {
+        if (question.isEmpty() || player.isEmpty()) {
             return false;
         }
         final ConfigurationSection section = plugin.getConfig().getConfigurationSection("forms");
         formDataReader.read(section).ifPresent(it -> it.send(
-                player,
+                player.get(),
                 question.get(),
                 questionIndex,
                 this.data.questions().size()
@@ -134,7 +141,7 @@ public final class Exam {
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.data, this.player);
+        return Objects.hash(this.data, this.playerId);
     }
 
     @Override
@@ -147,7 +154,7 @@ public final class Exam {
         }
 
         final Exam that = (Exam) o;
-        return this.data.equals(that.data) && this.player.equals(that.player);
+        return this.data.equals(that.data) && this.playerId.equals(that.playerId);
     }
 
 }

@@ -17,6 +17,7 @@ import com.google.inject.AbstractModule;
 import com.google.inject.Provides;
 import com.google.inject.Singleton;
 import com.google.inject.assistedinject.FactoryModuleBuilder;
+import org.bukkit.Server;
 import org.jetbrains.annotations.NotNull;
 
 public class BukkitModule extends AbstractModule {
@@ -37,6 +38,8 @@ public class BukkitModule extends AbstractModule {
 
     @Override
     protected void configure() {
+        bind(Server.class).toInstance(this.plugin.getServer());
+
         bind(BukkitCommandManager.class).to(PaperCommandManager.class);
         bind(ExamsPlugin.class).toInstance(plugin);
 

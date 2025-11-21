@@ -154,7 +154,11 @@ public final class Examiner implements State, Listener {
     public void awardPassCommands(final Exam exam) {
         final ExamData examData = exam.getData();
         final List<String> passCommands = examData.passCmds();
-        final Player player = exam.getPlayer();
+        final Optional<Player> optionalPlayer = exam.getPlayer();
+        if (optionalPlayer.isEmpty()) {
+            return;
+        }
+        Player player = optionalPlayer.get();
         for (String command : passCommands) {
             // Fill placeholders
             final String newCommand = replacer.set(player, command);
@@ -165,7 +169,11 @@ public final class Examiner implements State, Listener {
     public void awardTakeCommands(final Exam exam) {
         final ExamData examData = exam.getData();
         final List<String> takeCommands = examData.takeCmds();
-        final Player player = exam.getPlayer();
+        final Optional<Player> optionalPlayer = exam.getPlayer();
+        if (optionalPlayer.isEmpty()) {
+            return;
+        }
+        Player player = optionalPlayer.get();
         for (String command : takeCommands) {
             final String newCommand = replacer.set(player, command);
             Bukkit.getServer().dispatchCommand(Bukkit.getConsoleSender(), newCommand);
