@@ -20,6 +20,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -119,9 +120,9 @@ public final class ExamDialogHandler implements State, Listener {
         Component title = messageBridge.getComponent(
                 player,
                 MessageKeys.MESSAGE__EXAM__DIALOG_TITLE,
-                net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.component("name", examNameComponent),
-                net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("index", String.valueOf(index + 1)),
-                net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("count", String.valueOf(count))
+                Placeholder.component("name", examNameComponent),
+                Placeholder.unparsed("index", String.valueOf(index + 1)),
+                Placeholder.unparsed("count", String.valueOf(count))
         );
 
         final DialogBase base =

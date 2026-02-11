@@ -4,6 +4,7 @@ import codes.bronze.mc.exams.hook.Replacer;
 import com.google.inject.Inject;
 import com.google.inject.assistedinject.Assisted;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -67,7 +68,7 @@ public final class FormData {
             @NotNull final OfflinePlayer player,
             @NotNull final Question question
     ) {
-        final net.kyori.adventure.text.TextComponent.Builder builder = Component.text();
+        final TextComponent.Builder builder = Component.text();
         final MiniMessage miniMessage = MiniMessage.miniMessage();
 
         if (this.prompt != null) {
