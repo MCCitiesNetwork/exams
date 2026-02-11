@@ -8,16 +8,15 @@ plugin :
   # Other locale files can be added, and the plugin will use those based on the client's locale.
   default-lang : "en-US"
   del-sign-max-distance : 5
-  default-message-color : "BLUE"
+  default-message-color : "GOLD"
   delay-exam-cancellation-on-disconnect: false
 
 forms :
   # MiniMessage format. Placeholders: {question_index}, {question_count}, {question_prompt}, {choice_letter}, {choice_text}
   question :
-    prompt : "<gray><underline>{question_prompt}</underline></gray>\n"
-    choice : "<yellow>{choice_letter}</yellow> - <aqua>{choice_text}</aqua>"
-    footer : "<dark_gray><italic>Click your answer!</italic></dark_gray>\n<blue>----------------------------------------------------</blue>"
-
+    prompt: "<yellow><bold>{question_prompt}\n\n\n<underlined><gold>Answers\n"
+    choice: "<gold><bold>{choice_letter}</bold> <dark_grey>» <white>{choice_text}\n"
+    footer: "\n\n<yellow>Repeat this question at any time via <gold>/exams show\n<yellow>Cancel your exam at any time via <gold>/exams cancel\n\n\n<gold><bold>Select your answer below!"
 exams :
   basic :
     meta :
