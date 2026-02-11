@@ -1,6 +1,7 @@
 package codes.bronze.mc.exams;
 
 import co.aikar.commands.PaperCommandManager;
+import codes.bronze.mc.exams.ExamDialogHandler;
 import codes.bronze.mc.exams.cmds.ExamsCommand;
 import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.Exam;
@@ -47,6 +48,7 @@ public final class ExamsPlugin extends JavaPlugin {
     private Replacer replacer;
     private MessageBridge messageBridge;
     private Examiner examiner;
+    private ExamDialogHandler examDialogHandler;
     private IExamRegistry examRegistry;
     private GlobalSettings globalSettings;
 
@@ -65,6 +67,9 @@ public final class ExamsPlugin extends JavaPlugin {
     public void onDisable() {
         replacer.kill();
         examiner.kill();
+        if (examDialogHandler != null) {
+            examDialogHandler.kill();
+        }
         examRegistry.kill();
 
         // Shutdown services
@@ -84,6 +89,7 @@ public final class ExamsPlugin extends JavaPlugin {
         replacer.load();
         examRegistry.load();
         examiner.load();
+        examDialogHandler.load();
 
         saveDefaultLanguageFiles();
         initializeCommandManager();
@@ -102,7 +108,7 @@ public final class ExamsPlugin extends JavaPlugin {
         this.globalSettings = injector.getInstance(GlobalSettings.class);
         this.examRegistry = injector.getInstance(IExamRegistry.class);
         this.examiner = injector.getInstance(Examiner.class);
-
+        this.examDialogHandler = injector.getInstance(ExamDialogHandler.class);
     }
 
     private void reloadSettingsObject() {
@@ -166,11 +172,13 @@ public final class ExamsPlugin extends JavaPlugin {
         replacer.kill();
         economyService.kill();
         examiner.kill();
+        examDialogHandler.kill();
         examRegistry.kill();
 
         economyService.load();
         replacer.load();
         examiner.load();
+        examDialogHandler.load();
         examRegistry.load();
     }
 

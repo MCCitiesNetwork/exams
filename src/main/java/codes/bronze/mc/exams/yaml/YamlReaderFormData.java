@@ -18,7 +18,6 @@ public final class YamlReaderFormData implements YamlReader<FormData> {
     @Override
     public Optional<FormData> read(@Nullable final ConfigurationSection yaml) {
         final FormData formData = examFactory.formDataBuilder()
-                .header(string(yaml, "question.header").orElse(null))
                 .prompt(string(yaml, "question.prompt").orElse(null))
                 .choice(string(yaml, "question.choice").orElse(null))
                 .footer(string(yaml, "question.footer").orElse(null))

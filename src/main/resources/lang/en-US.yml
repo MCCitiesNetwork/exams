@@ -10,11 +10,11 @@ error :
     not-looking-at-a-sign : "You must be looking at a sign to do this!"
   reload :
     fail : "Failed to reload plugin: {reason}"
-  sign :
+  trigger :
     not-enough-money : "You need {required} to take this exam"
     missing-needed-exams : "You need to pass the following exams first: {required}"
     already-taking-exam : "You are already taking an exam, complete it first!"
-    no-sign-found : "No sign was found"
+    no-trigger-found : "No exam block was found"
 
 message :
   exam :
@@ -24,6 +24,10 @@ message :
     cancelled: "You cancelled the exam!"
     cancel-refunded: "The cost of the exam was refunded."
     cancel-not-refunded: "The cost of the exam was not refunded."
+    dialog-title: "<aqua><name> - Question <index> / <count></aqua>"
+    dialog-save-exit: "<gold>Save & Exit</gold>"
+    dialog-save-exit-tooltip: "<gray>Use /exams show to reopen this exam.</gray>"
+    dialog-answer-tooltip: "<gray>Select this answer</gray>"
   create :
     successful : "Successfully created an exam sign here!"
   reload :

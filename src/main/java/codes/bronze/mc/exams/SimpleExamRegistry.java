@@ -1,9 +1,8 @@
 package codes.bronze.mc.exams;
 
-import codes.bronze.mc.exams.configuration.GlobalSettings;
 import codes.bronze.mc.exams.data.ExamData;
-import codes.bronze.mc.exams.data.SignData;
-import codes.bronze.mc.exams.hook.event.ExamSignCreateEvent;
+import codes.bronze.mc.exams.data.TriggerData;
+import codes.bronze.mc.exams.hook.event.ExamTriggerCreateEvent;
 import codes.bronze.mc.exams.util.BlockPosition;
 import codes.bronze.mc.exams.yaml.YamlReaderExamData;
 import com.google.gson.Gson;
@@ -11,14 +10,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
-import org.bukkit.Tag;
 import org.bukkit.block.Block;
-import org.bukkit.block.Sign;
-import org.bukkit.block.sign.Side;
-import org.bukkit.block.sign.SignSide;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -49,12 +42,8 @@ public class SimpleExamRegistry implements IExamRegistry {
             .disableHtmlEscaping()
             .create();
 
-    private static final Component MARKER = Component.text("[Exam]");
     private final Map<String, ExamData> exams = new HashMap<>();
-    private final Map<BlockPosition, String> signs = new HashMap<>();
-
-    @Inject
-    private GlobalSettings globalSettings;
+    private final Map<BlockPosition, String> triggers = new HashMap<>();
 
     @Inject
     private ExamsPlugin plugin;
@@ -62,12 +51,12 @@ public class SimpleExamRegistry implements IExamRegistry {
     @Override
     public void load() {
         loadExams();
-        loadSigns();
+        loadTriggers();
     }
 
     @Override
     public void kill() {
-        saveSigns();
+        saveTriggers();
         clear();
     }
 
@@ -87,68 +76,51 @@ public class SimpleExamRegistry implements IExamRegistry {
     }
 
     @Override
-    public @NotNull Optional<ExamData> findExamBySign(@Nullable final Block block) {
-        if (block == null || !Tag.SIGNS.isTagged(block.getType())) {
+    public @NotNull Optional<ExamData> findExamByBlock(@Nullable final Block block) {
+        if (block == null) {
             return Optional.empty();
         }
-
-        final Sign sign = (Sign) block.getState(false);
-
-        for (Side side : Side.values()) {
-            SignSide signSide = sign.getSide(side);
-            final Component line0 = signSide.line(0);
-            final String line0PlainText = PlainTextComponentSerializer.plainText().serialize(line0).trim();
-            final Component signHeader = globalSettings.signsHeader(MARKER);
-            final String signHeaderPlainText = PlainTextComponentSerializer.plainText().serialize(signHeader);
-            if (!line0PlainText.equals(signHeaderPlainText)) {
-                signs.remove(BlockPosition.from(block));
-                continue;
-            }
-            final String examName = signs.get(BlockPosition.from(block));
-            final ExamData examData = exams.get(examName);
-            return Optional.ofNullable(examData);
+        final String examName = triggers.get(BlockPosition.from(block));
+        if (examName == null) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        return Optional.ofNullable(exams.get(examName));
     }
 
     @Override
-    public @NotNull Optional<String> removeExamSign(@Nullable final Block block) {
+    public @NotNull Optional<String> removeExamTrigger(@Nullable final Block block) {
         if (block == null) {
-            return Optional.of("Not a sign!");
+            return Optional.of("No exam block found!");
         }
-        return removeExamSign(BlockPosition.from(block));
+        return removeExamTrigger(BlockPosition.from(block));
     }
 
     @Override
-    public @NotNull Optional<String> removeExamSign(@NotNull final BlockPosition blockPosition) {
-        Optional<ExamData> optionalExamData = findExamBySign(blockPosition.getBlock());
+    public @NotNull Optional<String> removeExamTrigger(@NotNull final BlockPosition blockPosition) {
+        Optional<ExamData> optionalExamData = findExamByBlock(blockPosition.getBlock());
         optionalExamData.ifPresent(unused -> {
             blockPosition.getBlock().setType(Material.AIR);
-            signs.remove(blockPosition);
+            triggers.remove(blockPosition);
         });
         if (optionalExamData.isPresent()) {
             return Optional.empty();
         } else {
-            return Optional.of("No exam sign found!");
+            return Optional.of("No exam trigger found!");
         }
     }
 
     @Override
-    public @NotNull Optional<String> createExamSign(
+    public @NotNull Optional<String> createExamTrigger(
             @NotNull final Block block,
             @NotNull final ExamData exam,
             @NotNull final Player player
     ) {
-        if (!Tag.SIGNS.isTagged(block.getType())) {
-            return Optional.of("not a sign block");
-        }
-
-        if (signs.putIfAbsent(BlockPosition.from(block), exam.name()) != null) {
-            return Optional.of("already an exam sign");
+        if (triggers.putIfAbsent(BlockPosition.from(block), exam.name()) != null) {
+            return Optional.of("already an exam trigger");
         }
 
 
-        final ExamSignCreateEvent createEvent = new ExamSignCreateEvent(block, player);
+        final ExamTriggerCreateEvent createEvent = new ExamTriggerCreateEvent(block, player);
         plugin.getServer().getPluginManager().callEvent(createEvent);
 
         if (createEvent.isCancelled()) {
@@ -156,25 +128,14 @@ public class SimpleExamRegistry implements IExamRegistry {
         }
 
 
-        final Sign sign = (Sign) block.getState();
-        SignSide signSide = sign.getSide(sign.getInteractableSideFor(player));
-        signSide.line(0, globalSettings.signsHeader(MARKER));
-
-        signSide.line(2, Component.text(exam.metadata().getName()));
-
-        if (exam.metadata().getCost() > 0.0) {
-            signSide.line(3, Component.text("$" + exam.metadata().getCost()));
-        }
-
-        sign.update(true);
-        saveSigns();
+        saveTriggers();
         return Optional.empty();
     }
 
     @Override
     public void clear() {
         exams.clear();
-        signs.clear();
+        triggers.clear();
     }
 
     private void loadExams() {
@@ -212,37 +173,41 @@ public class SimpleExamRegistry implements IExamRegistry {
         return examDatas;
     }
 
-    private void loadSigns() {
-        try (final FileReader reader = new FileReader(new File(plugin.getDataFolder(), "signs.json"))) {
-            final List<SignData> saved = GSON.fromJson(
+    private void loadTriggers() {
+        final File triggersFile = new File(plugin.getDataFolder(), "triggers.json");
+        final File legacyFile = new File(plugin.getDataFolder(), "signs.json");
+        final File fileToRead = triggersFile.exists() ? triggersFile : legacyFile;
+
+        try (final FileReader reader = new FileReader(fileToRead)) {
+            final List<TriggerData> saved = GSON.fromJson(
                     reader,
-                    TypeToken.getParameterized(ArrayList.class, SignData.class).getType()
+                    TypeToken.getParameterized(ArrayList.class, TriggerData.class).getType()
             );
             if (saved == null || saved.isEmpty()) {
                 return;
             }
 
-            for (final SignData data : saved) {
-                final BlockPosition sign = data.signPosition;
+            for (final TriggerData data : saved) {
+                final BlockPosition sign = data.position;
                 final String examName = data.examName;
 
-                signs.put(sign, examName);
+                triggers.put(sign, examName);
             }
         } catch (final FileNotFoundException ignored) {
             // No data to load
         } catch (final JsonParseException | IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to load sign data", ex);
+            plugin.getLogger().log(Level.SEVERE, "failed to load trigger data", ex);
         }
     }
 
-    private void saveSigns() {
-        final File file = new File(plugin.getDataFolder(), "signs.json");
-        final Map<BlockPosition, String> savesigns = new HashMap<>(signs);
+    private void saveTriggers() {
+        final File file = new File(plugin.getDataFolder(), "triggers.json");
+        final Map<BlockPosition, String> savesigns = new HashMap<>(triggers);
 
         try (final FileWriter writer = new FileWriter(file)) {
-            GSON.toJson(savesigns.entrySet().stream().map(SignData::new).toList(), writer);
+            GSON.toJson(savesigns.entrySet().stream().map(TriggerData::new).toList(), writer);
         } catch (final IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "failed to save sign data", ex);
+            plugin.getLogger().log(Level.SEVERE, "failed to save trigger data", ex);
         }
     }
 

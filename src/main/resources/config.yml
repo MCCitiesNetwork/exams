@@ -7,17 +7,16 @@ plugin :
   # Determines what the default locale for the plugin messages are.
   # Other locale files can be added, and the plugin will use those based on the client's locale.
   default-lang : "en-US"
-  signs-header : "&8&l[&f&lExam&8&l]"
   del-sign-max-distance : 5
   default-message-color : "BLUE"
   delay-exam-cancellation-on-disconnect: false
 
 forms :
+  # MiniMessage format. Placeholders: {question_index}, {question_count}, {question_prompt}, {choice_letter}, {choice_text}
   question :
-    header : "&9-------------------- &fQuestion &a{question_index}&7/&a{question_count} &9--------------------"
-    prompt : "&7&n{question_prompt}\n"
-    choice : "&e{choice_letter} - &b{choice_text}"
-    footer : "&8&oClick your answer!\n&9----------------------------------------------------"
+    prompt : "<gray><underline>{question_prompt}</underline></gray>\n"
+    choice : "<yellow>{choice_letter}</yellow> - <aqua>{choice_text}</aqua>"
+    footer : "<dark_gray><italic>Click your answer!</italic></dark_gray>\n<blue>----------------------------------------------------</blue>"
 
 exams :
   basic :

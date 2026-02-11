@@ -10,7 +10,7 @@ import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.hook.PermissionService;
 import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
-import codes.bronze.mc.exams.hook.event.ExamSignRemoveEvent;
+import codes.bronze.mc.exams.hook.event.ExamTriggerRemoveEvent;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.MessageBridge;
 import codes.bronze.mc.exams.util.State;
@@ -110,7 +110,7 @@ public final class Examiner implements State, Listener {
         }
 
         if (meta.getCost() > 0.0 && !economyService.charge(player, meta.getCost())) {
-            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NOT_ENOUGH_MONEY, "{required}",
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__NOT_ENOUGH_MONEY, "{required}",
                     NumberFormat.getCurrencyInstance().format(meta.getCost())
             );
             return Optional.empty();
@@ -182,19 +182,19 @@ public final class Examiner implements State, Listener {
 
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onExamSignBreak(@NotNull final BlockBreakEvent event) {
-        if (!examRegistry.findExamBySign(event.getBlock()).isPresent()) {
+    public void onExamTriggerBreak(@NotNull final BlockBreakEvent event) {
+        if (!examRegistry.findExamByBlock(event.getBlock()).isPresent()) {
             return;
         }
 
         if (!event.getPlayer().hasPermission("exams.command.create")) {
 
-            event.setCancelled(true); // no permission to break examName signs
+            event.setCancelled(true); // no permission to break exam trigger blocks
 
             return;
         }
 
-        final ExamSignRemoveEvent removeEvent = new ExamSignRemoveEvent(event.getBlock(), event.getPlayer());
+        final ExamTriggerRemoveEvent removeEvent = new ExamTriggerRemoveEvent(event.getBlock(), event.getPlayer());
         Bukkit.getPluginManager().callEvent(removeEvent);
 
         if (removeEvent.isCancelled()) {
@@ -205,17 +205,17 @@ public final class Examiner implements State, Listener {
         }
 
         event.setCancelled(!examRegistry
-                .removeExamSign(event.getBlock())
-                .isPresent()); // cancel if the signPosition could not be deleted
+                .removeExamTrigger(event.getBlock())
+                .isPresent()); // cancel if the trigger position could not be deleted
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onExamSignClick(@NotNull final PlayerInteractEvent event) {
+    public void onExamTriggerClick(@NotNull final PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
 
-        final Optional<ExamData> data = examRegistry.findExamBySign(event.getClickedBlock());
+        final Optional<ExamData> data = examRegistry.findExamByBlock(event.getClickedBlock());
         if (!data.isPresent()) {
             return;
         }
@@ -223,7 +223,7 @@ public final class Examiner implements State, Listener {
         event.setCancelled(true);
 
         if (takingExams.containsKey(event.getPlayer().getUniqueId())) {
-            messageBridge.sendMessage(event.getPlayer(), MessageKeys.ERROR__SIGN__ALREADY_TAKING_EXAM);
+            messageBridge.sendMessage(event.getPlayer(), MessageKeys.ERROR__TRIGGER__ALREADY_TAKING_EXAM);
             return;
         }
 
@@ -243,7 +243,7 @@ public final class Examiner implements State, Listener {
                 final Optional<ExamData> optionalExamData = examRegistry.findExamByName(examName);
                 optionalExamData.map(examData1 -> examData1.metadata().getName()).ifPresent(joiner::add);
             }
-            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__MISSING_NEEDED_EXAMS, "{required}", joiner.toString());
             return;
         }
 

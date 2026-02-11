@@ -23,13 +23,13 @@ public interface IExamRegistry extends State {
 
     @NotNull Optional<ExamData> findExamByName(@NotNull String name);
 
-    @NotNull Optional<ExamData> findExamBySign(@Nullable Block block);
+    @NotNull Optional<ExamData> findExamByBlock(@Nullable Block block);
 
-    @NotNull Optional<String> removeExamSign(@Nullable Block block);
+    @NotNull Optional<String> removeExamTrigger(@Nullable Block block);
 
-    @NotNull Optional<String> removeExamSign(@NotNull BlockPosition blockPosition);
+    @NotNull Optional<String> removeExamTrigger(@NotNull BlockPosition blockPosition);
 
-    @NotNull Optional<String> createExamSign(@NotNull Block block, @NotNull ExamData exam, @NotNull Player player);
+    @NotNull Optional<String> createExamTrigger(@NotNull Block block, @NotNull ExamData exam, @NotNull Player player);
 
     void clear();
 
