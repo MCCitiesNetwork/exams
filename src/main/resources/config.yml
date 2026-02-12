@@ -17,6 +17,7 @@ forms :
     prompt: "<yellow><bold>{question_prompt}\n\n\n<underlined><gold>Answers\n"
     choice: "<gold><bold>{choice_letter}</bold> <dark_grey>» <white>{choice_text}\n"
     footer: "\n\n<yellow>Repeat this question at any time via <gold>/exams show\n<yellow>Cancel your exam at any time via <gold>/exams cancel\n\n\n<gold><bold>Select your answer below!"
+    
 exams :
   basic :
     meta :

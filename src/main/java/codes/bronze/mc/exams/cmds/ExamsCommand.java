@@ -217,7 +217,7 @@ public final class ExamsCommand extends BaseCommand {
         messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
     }
 
-    @Subcommand("deltrigger|delsign")
+    @Subcommand("deltrigger")
     @CommandPermission("exams.command.deletetrigger")
     public void delTrigger(final Player player) {
         final Block block = player.getTargetBlockExact(settings.deleteSignMaxDistance());
