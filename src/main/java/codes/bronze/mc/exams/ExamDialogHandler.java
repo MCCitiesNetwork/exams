@@ -8,41 +8,35 @@ import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.util.MessageBridge;
 import codes.bronze.mc.exams.util.State;
 import com.google.inject.Inject;
-import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 
 /**
  * Handles showing exam questions as Paper dialogs (1.21.7+) and processes
- * answer/exit button clicks. Body shows the question and possible answers;
- * buttons select an answer or Save & Exit (close dialog; use /exams show to reopen).
- * Use /exams cancel to cancel the exam.
+ * answer/exit button clicks via the Dialog API callbacks. Body shows the question
+ * and possible answers; buttons select an answer or Save & Exit (close dialog;
+ * use /exams show to reopen). Use /exams cancel to cancel the exam.
  */
-public final class ExamDialogHandler implements State, Listener {
+public final class ExamDialogHandler implements State {
 
-    private static final Key KEY_SAVE_EXIT = Key.key("exams", "save_exit");
-    private static final String ANSWER_PREFIX = "answer/";
+    private static final ClickCallback.Options ONE_USE = ClickCallback.Options.builder()
+            .uses(1)
+            .build();
 
     @Inject
     private Examiner examiner;
@@ -50,17 +44,13 @@ public final class ExamDialogHandler implements State, Listener {
     private MessageBridge messageBridge;
     @Inject
     private Replacer replacer;
-    @Inject
-    private ExamsPlugin plugin;
 
     @Override
     public void load() {
-        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     @Override
     public void kill() {
-        HandlerList.unregisterAll(this);
     }
 
     /**
@@ -83,12 +73,18 @@ public final class ExamDialogHandler implements State, Listener {
             final int answerIndex = i;
             final char letter = (char) ('A' + i);
             final Component label = Component.text(String.valueOf(letter), NamedTextColor.YELLOW);
-            final Key key = Key.key("exams", ANSWER_PREFIX + answerIndex);
             actions.add(ActionButton.create(
                     label,
                     answerTooltip,
                     120,
-                    DialogAction.customClick(key, null)
+                    DialogAction.customClick(
+                            (view, audience) -> {
+                                if (audience instanceof Player p) {
+                                    handleAnswer(p, answerIndex);
+                                }
+                            },
+                            ONE_USE
+                    )
             ));
         }
 
@@ -99,7 +95,14 @@ public final class ExamDialogHandler implements State, Listener {
                         saveExitLabel,
                         saveExitTooltip,
                         120,
-                        DialogAction.customClick(KEY_SAVE_EXIT, null)
+                        DialogAction.customClick(
+                                (view, audience) -> {
+                                    if (audience instanceof Player p) {
+                                        handleSaveExit(p);
+                                    }
+                                },
+                                ONE_USE
+                        )
                 );
 
         // Build title from lang with {index}, {count}, and {name} placeholders
@@ -142,30 +145,6 @@ public final class ExamDialogHandler implements State, Listener {
         player.showDialog(dialog);
     }
 
-    @EventHandler
-    public void onCustomClick(@NotNull final PlayerCustomClickEvent event) {
-        final Key id = event.getIdentifier();
-        if (!"exams".equals(id.namespace())) {
-            return;
-        }
-        if (!(event.getCommonConnection() instanceof PlayerGameConnection conn)) {
-            return;
-        }
-        final Player player = conn.getPlayer();
-        final String value = id.value();
-
-        if (id.equals(KEY_SAVE_EXIT)) {
-            handleSaveExit(player);
-            return;
-        }
-        if (value.startsWith(ANSWER_PREFIX)) {
-            final OptionalInt parsed = parseAnswerIndex(value.substring(ANSWER_PREFIX.length()));
-            if (parsed.isPresent()) {
-                handleAnswer(player, parsed.getAsInt());
-            }
-        }
-    }
-
     private void handleSaveExit(@NotNull final Player player) {
         player.closeDialog();
     }
@@ -188,15 +167,6 @@ public final class ExamDialogHandler implements State, Listener {
             exam.promptQuestion();
         } else {
             examiner.concludeExam(player);
-        }
-    }
-
-    private static OptionalInt parseAnswerIndex(@NotNull final String s) {
-        try {
-            final int n = Integer.parseInt(s);
-            return n >= 0 ? OptionalInt.of(n) : OptionalInt.empty();
-        } catch (NumberFormatException e) {
-            return OptionalInt.empty();
         }
     }
 }
