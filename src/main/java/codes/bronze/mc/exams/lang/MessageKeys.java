@@ -12,7 +12,6 @@ public enum MessageKeys implements MessageKeyProvider {
 
 
     ERROR__CREATE__EXAM_NOT_FOUND,
-    ERROR__CREATE__NOT_LOOKING_AT_A_SIGN,
     ERROR__CREATE__FAIL,
 
 
