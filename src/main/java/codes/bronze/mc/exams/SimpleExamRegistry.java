@@ -205,7 +205,7 @@ public class SimpleExamRegistry implements IExamRegistry {
         final Map<BlockPosition, String> savesigns = new HashMap<>(triggers);
 
         try (final FileWriter writer = new FileWriter(file)) {
-            GSON.toJson(savesigns.entrySet().stream().map(TriggerData::new).toList(), writer);
+            GSON.toJson(savesigns.entrySet().stream().map(e -> new TriggerData(e.getKey(), e.getValue())).toList(), writer);
         } catch (final IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "failed to save trigger data", ex);
         }

@@ -3,7 +3,6 @@ package codes.bronze.mc.exams.data;
 import codes.bronze.mc.exams.util.BlockPosition;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -18,10 +17,6 @@ public final class TriggerData {
     public TriggerData(@NotNull final BlockPosition position, @NotNull final String examName) {
         this.position = position;
         this.examName = examName;
-    }
-
-    public TriggerData(@NotNull final Map.Entry<BlockPosition, String> entry) {
-        this(entry.getKey(), entry.getValue());
     }
 
     @Override
