@@ -10,7 +10,6 @@ import java.util.UUID;
 public interface ExamFactory {
 
     @NotNull FormData createFormData(
-            @Nullable @Assisted("header") String header,
             @Nullable @Assisted("prompt") String prompt,
             @Nullable @Assisted("choice") String choice,
             @Nullable @Assisted("footer") String footer

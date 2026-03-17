@@ -2,6 +2,7 @@ package codes.bronze.mc.exams.module;
 
 import co.aikar.commands.BukkitCommandManager;
 import co.aikar.commands.PaperCommandManager;
+import codes.bronze.mc.exams.ExamDialogHandler;
 import codes.bronze.mc.exams.Examiner;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.IExamRegistry;
@@ -55,7 +56,7 @@ public class BukkitModule extends AbstractModule {
 
         bind(IExamRegistry.class).to(SimpleExamRegistry.class).in(Singleton.class);
         bind(Examiner.class).asEagerSingleton();
-
+        bind(ExamDialogHandler.class).asEagerSingleton();
     }
 
     @Provides

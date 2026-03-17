@@ -1,12 +1,10 @@
 package codes.bronze.mc.exams.data.predicate;
 
-import codes.bronze.mc.exams.util.TextUtil;
 import codes.bronze.mc.exams.util.statistic.IntStatistic;
 import codes.bronze.mc.exams.util.statistic.StatisticsAdapter;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Statistic;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -39,8 +37,6 @@ public class StatisticsPredicate implements ExamPredicate {
         final String rawMessage = section.getString(KEY_ERROR_MESSAGE);
         if (rawMessage == null) {
             this.errorMessage = Component.empty();
-        } else if (TextUtil.isLegacy(rawMessage)) {
-            this.errorMessage = LegacyComponentSerializer.legacyAmpersand().deserialize(rawMessage);
         } else {
             this.errorMessage = MiniMessage.miniMessage().deserialize(rawMessage);
         }

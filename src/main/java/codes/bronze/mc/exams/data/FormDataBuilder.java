@@ -7,16 +7,9 @@ public final class FormDataBuilder {
     @Inject
     private ExamFactory examFactory;
 
-    private String header;
     private String prompt;
     private String choice;
     private String footer;
-
-
-    public FormDataBuilder header(String header) {
-        this.header = header;
-        return this;
-    }
 
     public FormDataBuilder prompt(String prompt) {
         this.prompt = prompt;
@@ -34,7 +27,7 @@ public final class FormDataBuilder {
     }
 
     public FormData build() {
-        return examFactory.createFormData(header, prompt, choice, footer);
+        return examFactory.createFormData(prompt, choice, footer);
     }
 
 }

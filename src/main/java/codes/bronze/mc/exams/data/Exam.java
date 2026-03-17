@@ -1,5 +1,6 @@
 package codes.bronze.mc.exams.data;
 
+import codes.bronze.mc.exams.ExamDialogHandler;
 import codes.bronze.mc.exams.ExamsPlugin;
 import codes.bronze.mc.exams.yaml.YamlReaderFormData;
 import com.google.common.primitives.Ints;
@@ -36,6 +37,8 @@ public final class Exam {
     private ExamsPlugin plugin;
     @Inject
     private YamlReaderFormData formDataReader;
+    @Inject
+    private ExamDialogHandler examDialogHandler;
 
     private int questionIndex = 0;
 
@@ -101,12 +104,15 @@ public final class Exam {
             return false;
         }
         final ConfigurationSection section = plugin.getConfig().getConfigurationSection("forms");
-        formDataReader.read(section).ifPresent(it -> it.send(
-                player.get(),
-                question.get(),
-                questionIndex,
-                this.data.questions().size()
-        ));
+        formDataReader.read(section).ifPresent(it -> {
+            examDialogHandler.showQuestion(
+                    player.get(),
+                    it,
+                    question.get(),
+                    questionIndex,
+                    this.data.questions().size()
+            );
+        });
         return true;
     }
 

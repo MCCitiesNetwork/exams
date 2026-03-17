@@ -21,11 +21,9 @@ import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.Format;
 import codes.bronze.mc.exams.util.MessageBridge;
-import codes.bronze.mc.exams.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -96,12 +94,7 @@ public final class ExamsCommand extends BaseCommand {
         messages.add(Component.text("Available Exams: ", NamedTextColor.BLUE));
         for (ExamData exam : examRegistry.getExams()) {
             String name = exam.name();
-            Component nameAsComponent;
-            if (TextUtil.isLegacy(name)) {
-                nameAsComponent = LegacyComponentSerializer.legacyAmpersand().deserialize(name);
-            } else {
-                nameAsComponent = MiniMessage.miniMessage().deserialize(name);
-            }
+            Component nameAsComponent = MiniMessage.miniMessage().deserialize(name);
             Component msg = Component.text(index + ") ", NamedTextColor.BLUE).append(nameAsComponent);
             messages.add(msg);
         }
@@ -201,8 +194,8 @@ public final class ExamsCommand extends BaseCommand {
     @CommandPermission("exams.command.create")
     public void create(final Player player, @Values("@exams") String examName) {
         final Block target = player.getTargetBlockExact(5);
-        if (target == null || !Tag.SIGNS.isTagged(target.getType())) {
-            messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__NOT_LOOKING_AT_A_SIGN);
+        if (target == null) {
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__NO_TRIGGER_FOUND);
             return;
         }
 
@@ -213,7 +206,7 @@ public final class ExamsCommand extends BaseCommand {
             return;
         }
 
-        final Optional<String> result = examRegistry.createExamSign(target, exam.get(), player);
+        final Optional<String> result = examRegistry.createExamTrigger(target, exam.get(), player);
         if (result.isEmpty()) {
 
             messageBridge.sendMessage(player, MessageKeys.MESSAGE__CREATE__SUCCESSFUL);
@@ -224,17 +217,17 @@ public final class ExamsCommand extends BaseCommand {
         messageBridge.sendMessage(player, MessageKeys.ERROR__CREATE__FAIL, "{reason}", result.get());
     }
 
-    @Subcommand("delsign")
-    @CommandPermission("exams.command.deletesign")
-    public void delSign(final Player player) {
+    @Subcommand("deltrigger")
+    @CommandPermission("exams.command.deletetrigger")
+    public void delTrigger(final Player player) {
         final Block block = player.getTargetBlockExact(settings.deleteSignMaxDistance());
         if (block == null) {
-            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__NO_TRIGGER_FOUND);
             return;
         }
-        final Optional<String> deletionFailureMessage = examRegistry.removeExamSign(block);
+        final Optional<String> deletionFailureMessage = examRegistry.removeExamTrigger(block);
         if (deletionFailureMessage.isPresent()) {
-            messageBridge.sendMessage(player, MessageKeys.ERROR__SIGN__NO_SIGN_FOUND);
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__NO_TRIGGER_FOUND);
         }
     }
 

@@ -5,8 +5,7 @@ import com.google.inject.Inject;
 import com.google.inject.assistedinject.Assisted;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
@@ -18,8 +17,6 @@ import java.util.Objects;
 
 public final class FormData {
 
-    @Nullable
-    private final String header;
     @Nullable
     private final String prompt;
     @Nullable
@@ -34,23 +31,15 @@ public final class FormData {
     @Inject
     @Contract(pure = true)
     FormData(
-            @Nullable @Assisted("header") final String header,
             @Nullable @Assisted("prompt") final String prompt,
             @Nullable @Assisted("choice") final String choice,
             @Nullable @Assisted("footer") final String footer
     ) {
-        this.header = header;
         this.prompt = prompt;
         this.choice = choice;
         this.footer = footer;
     }
 
-
-    @Nullable
-    @Contract(pure = true)
-    public String getHeader() {
-        return header;
-    }
 
     @Nullable
     @Contract(pure = true)
@@ -70,40 +59,22 @@ public final class FormData {
         return footer;
     }
 
-
-    public void send(@NotNull final Player player, @NotNull final Question question, final int index, final int count) {
-        final Component message = format(player, question, index, count);
-        player.sendMessage(message);
-    }
-
-    public Component format(
+    /**
+     * Builds dialog body with only the question prompt and choice lines (no header/footer).
+     * Use when the dialog title already shows "Question X / Y".
+     */
+    @NotNull
+    public Component formatBodyForDialogMinimal(
             @NotNull final OfflinePlayer player,
-            @NotNull final Question question,
-            final int index,
-            final int count
+            @NotNull final Question question
     ) {
-
         final TextComponent.Builder builder = Component.text();
-        final LegacyComponentSerializer componentSerializer = LegacyComponentSerializer.legacyAmpersand();
-
-        if (this.header != null) {
-            final String raw = this.header
-                    .replace("{question_index}", String.valueOf(index + 1))
-                    .replace("{question_count}", String.valueOf(count));
-            final String processed = replacer.set(player, raw);
-
-            final Component headerComponent = componentSerializer.deserialize(processed);
-            builder.append(headerComponent);
-            if (this.prompt != null || this.choice != null || this.footer != null) {
-                builder.append(Component.newline());
-            }
-        }
+        final MiniMessage miniMessage = MiniMessage.miniMessage();
 
         if (this.prompt != null) {
             final String raw = this.prompt.replace("{question_prompt}", question.getQuestion());
             final String processed = replacer.set(player, raw);
-            final Component promptComponent = componentSerializer.deserialize(processed);
-            builder.append(promptComponent);
+            builder.append(miniMessage.deserialize(processed));
             if (this.choice != null || this.footer != null) {
                 builder.append(Component.newline());
             }
@@ -111,41 +82,34 @@ public final class FormData {
 
         if (this.choice != null) {
             char letter = 'A';
-
-            final List<String> questionResponse = question.getResponse();
-            for (int i = 0; i < questionResponse.size(); i++) {
-                final String response = questionResponse.get(i);
+            for (int i = 0; i < question.getResponse().size(); i++) {
+                final String response = question.getResponse().get(i);
                 final String raw = this.choice
                         .replace("{choice_letter}", String.valueOf(letter))
                         .replace("{choice_text}", response);
-                final Component component = componentSerializer.deserialize(raw);
-                final ClickEvent clickEvent = ClickEvent.runCommand("/exams answer " + letter);
-                builder.append(component.clickEvent(clickEvent));
-
-                if (i < questionResponse.size() - 1) {
+                final String processed = replacer.set(player, raw);
+                builder.append(miniMessage.deserialize(processed));
+                if (i < question.getResponse().size() - 1) {
                     builder.append(Component.newline());
                 }
-
                 if (++letter > 'Z') {
                     break;
                 }
             }
-
             if (this.footer != null) {
                 builder.append(Component.newline());
             }
         }
 
         if (this.footer != null) {
-            final Component footerComponent = componentSerializer.deserialize(this.footer);
-            builder.append(footerComponent);
+            builder.append(miniMessage.deserialize(replacer.set(player, this.footer)));
         }
         return builder.build();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.header, this.prompt, this.choice, this.footer);
+        return Objects.hash(this.prompt, this.choice, this.footer);
     }
 
     @Override
@@ -158,7 +122,7 @@ public final class FormData {
         }
 
         final FormData that = (FormData) o;
-        return Objects.equals(this.header, that.header) && Objects.equals(this.prompt, that.prompt) && Objects.equals(
+        return Objects.equals(this.prompt, that.prompt) && Objects.equals(
                 this.choice,
                 that.choice
         )

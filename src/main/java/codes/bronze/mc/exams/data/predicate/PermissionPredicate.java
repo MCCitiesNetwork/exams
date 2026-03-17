@@ -1,10 +1,8 @@
 package codes.bronze.mc.exams.data.predicate;
 
-import codes.bronze.mc.exams.util.TextUtil;
 import com.google.inject.assistedinject.Assisted;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -37,8 +35,6 @@ public class PermissionPredicate implements ExamPredicate {
         final String rawMessage = configurationSection.getString(KEY_ERROR_MESSAGE);
         if (rawMessage == null) {
             this.errorMessage = Component.empty();
-        } else if (TextUtil.isLegacy(rawMessage)) {
-            this.errorMessage = LegacyComponentSerializer.legacyAmpersand().deserialize(rawMessage);
         } else {
             this.errorMessage = MiniMessage.miniMessage().deserialize(rawMessage);
         }

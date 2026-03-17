@@ -1,11 +1,8 @@
 package codes.bronze.mc.exams.configuration;
 
-import codes.bronze.mc.exams.util.TextUtil;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
@@ -20,20 +17,12 @@ public final class GlobalSettings {
     private int deleteSignMaxDistance;
     private String defaultLanguage;
     private TextColor defaultMessageColor;
-    private Component signsHeader;
 
     private boolean delayExamCancellationOnDisconnect;
 
 
     public void load(@NotNull ConfigurationSection configuration) {
         this.defaultLanguage = configuration.getString("default-lang", "en_US");
-        final String rawHeader = configuration.getString("signs-header", "&8&l[&f&lExam&8&l]");
-        if (TextUtil.isLegacy(rawHeader)) {
-            signsHeader = LegacyComponentSerializer.legacyAmpersand().deserialize(rawHeader);
-        } else {
-            signsHeader = MiniMessage.miniMessage().deserialize(rawHeader);
-        }
-
         this.deleteSignMaxDistance = configuration.getInt("del-signPosition-max-distance", 5);
         final String rawMessageColor = configuration.getString("default-message-color", "BLUE");
         if (HEX_PATTERN.matcher(rawMessageColor).find()) {
@@ -56,17 +45,6 @@ public final class GlobalSettings {
 
     public @NotNull TextColor defaultMessageColor() {
         return this.defaultMessageColor;
-    }
-
-    public @Nullable Component signsHeader() {
-        return this.signsHeader;
-    }
-
-    public @NotNull Component signsHeader(@NotNull Component def) {
-        if (this.signsHeader == null) {
-            return def;
-        }
-        return this.signsHeader;
     }
 
     public boolean delayExamCancellationOnDisconnect() {

@@ -194,3 +194,6 @@ gradle-app.setting
 
 *.zip
 run
+
+# Local documentation
+docs/
