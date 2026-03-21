@@ -222,13 +222,20 @@ public final class Examiner implements State, Listener {
 
         event.setCancelled(true);
 
-        if (takingExams.containsKey(event.getPlayer().getUniqueId())) {
-            messageBridge.sendMessage(event.getPlayer(), MessageKeys.ERROR__TRIGGER__ALREADY_TAKING_EXAM);
-            return;
-        }
-
         final Player player = event.getPlayer();
         final ExamData examData = data.get();
+
+        final Exam ongoing = takingExams.get(player.getUniqueId());
+        if (ongoing != null) {
+            if (ongoing.getData().name().equals(examData.name())) {
+                if (!ongoing.promptQuestion()) {
+                    concludeExam(player);
+                }
+                return;
+            }
+            messageBridge.sendMessage(player, MessageKeys.ERROR__TRIGGER__ALREADY_TAKING_EXAM);
+            return;
+        }
         final ExamMeta examMeta = examData.metadata();
         boolean hasPerms = true;
         for (String examName : examMeta.getNeeds()) {
