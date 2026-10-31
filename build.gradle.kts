@@ -1,5 +1,6 @@
 plugins {
     java
+    `maven-publish`
     id("com.gradleup.shadow") version "9.0.0-beta10"
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
@@ -122,5 +123,28 @@ tasks {
 
         relocate("org.checkerframework", "codes.bronze.mc.exams.shaded.checkerframework")
         relocate("org.intellij.lang", "codes.bronze.mc.exams.shaded.intellij")
+    }
+}
+
+// Lets other plugins compile against Exams' events. Credentials come from Gradle properties, as in
+// plugin-infrastructure, and snapshots and releases route by version.
+publishing {
+    repositories {
+        maven {
+            name = "deploy"
+            val snapshot = version.toString().endsWith("-SNAPSHOT")
+            val defaultUrl = "https://maven.minecraftcitiesnetwork.com/" + if (snapshot) "snapshots" else "releases"
+            url = uri(providers.gradleProperty("deployUrl").getOrElse(defaultUrl))
+            credentials {
+                username = providers.gradleProperty("deployUsername").orNull
+                password = providers.gradleProperty("deployPassword").orNull
+            }
+        }
+    }
+    publications {
+        create<MavenPublication>("maven") {
+            artifactId = "exams"
+            from(components["java"])
+        }
     }
 }
