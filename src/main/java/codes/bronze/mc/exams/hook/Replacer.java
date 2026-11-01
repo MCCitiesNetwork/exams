@@ -21,10 +21,6 @@ public final class Replacer implements State {
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             replacers.add(me.clip.placeholderapi.PlaceholderAPI::setPlaceholders);
         }
-
-        if (Bukkit.getPluginManager().isPluginEnabled("MVdWPlaceholderAPI")) {
-            replacers.add(be.maximvdw.placeholderapi.PlaceholderAPI::replacePlaceholders);
-        }
     }
 
     @Override

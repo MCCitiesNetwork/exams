@@ -34,9 +34,6 @@ repositories {
     maven {
         url = uri("https://repo.extendedclip.com/content/repositories/placeholderapi/")
     }
-    maven {
-        url = uri("https://repo.mvdw-software.com/content/groups/public/")
-    }
 }
 
 dependencies {
@@ -61,10 +58,6 @@ dependencies {
     }
 
     compileOnly("net.luckperms:api:5.4")
-
-    compileOnly("be.maximvdw:MVdWPlaceholderAPI:3.1.1-SNAPSHOT") {
-        exclude("org.spigotmc")
-    }
 
     testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.1")
 }
