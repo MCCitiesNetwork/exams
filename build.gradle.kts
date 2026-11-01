@@ -6,7 +6,7 @@ plugins {
 }
 
 
-group = "codes.bronze.mc"
+group = "com.minecraftcitiesnetwork"
 version = "1.2.1"
 
 val targetJavaVersion = 21
@@ -103,19 +103,19 @@ tasks {
             path = "META-INF"
         }
 
-        relocate("org.jetbrains.annotations", "codes.bronze.mc.exams.shaded.annotations")
+        relocate("org.jetbrains.annotations", "com.minecraftcitiesnetwork.exams.shaded.annotations")
 
-        relocate("co.aikar.commands", "codes.bronze.mc.exams.shaded.commands")
-        relocate("co.aikar.table", "codes.bronze.mc.exams.shaded.table")
-        relocate("co.aikar.locales", "codes.bronze.mc.exams.shaded.locales")
+        relocate("co.aikar.commands", "com.minecraftcitiesnetwork.exams.shaded.commands")
+        relocate("co.aikar.table", "com.minecraftcitiesnetwork.exams.shaded.table")
+        relocate("co.aikar.locales", "com.minecraftcitiesnetwork.exams.shaded.locales")
 
-        relocate("com.google.inject", "codes.bronze.mc.exams.shaded.inject")
-        relocate("javax.inject", "codes.bronze.mc.exams.shaded.javax.inject")
-        relocate("org.aopalliance", "codes.bronze.mc.exams.shaded.aopalliance")
+        relocate("com.google.inject", "com.minecraftcitiesnetwork.exams.shaded.inject")
+        relocate("javax.inject", "com.minecraftcitiesnetwork.exams.shaded.javax.inject")
+        relocate("org.aopalliance", "com.minecraftcitiesnetwork.exams.shaded.aopalliance")
 
 
-        relocate("org.checkerframework", "codes.bronze.mc.exams.shaded.checkerframework")
-        relocate("org.intellij.lang", "codes.bronze.mc.exams.shaded.intellij")
+        relocate("org.checkerframework", "com.minecraftcitiesnetwork.exams.shaded.checkerframework")
+        relocate("org.intellij.lang", "com.minecraftcitiesnetwork.exams.shaded.intellij")
     }
 }
 

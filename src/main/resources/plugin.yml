@@ -1,5 +1,5 @@
 name : "Exams"
-main : "codes.bronze.mc.exams.ExamsPlugin"
+main : "com.minecraftcitiesnetwork.exams.ExamsPlugin"
 
 version : "${version}"
 authors : [ "md5sha256", "bronze" ]
