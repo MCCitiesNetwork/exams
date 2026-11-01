@@ -1,5 +1,6 @@
 plugins {
     java
+    `maven-publish`
     id("com.gradleup.shadow") version "9.0.0-beta10"
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
@@ -33,9 +34,6 @@ repositories {
     maven {
         url = uri("https://repo.extendedclip.com/content/repositories/placeholderapi/")
     }
-    maven {
-        url = uri("https://repo.mvdw-software.com/content/groups/public/")
-    }
 }
 
 dependencies {
@@ -60,10 +58,6 @@ dependencies {
     }
 
     compileOnly("net.luckperms:api:5.4")
-
-    compileOnly("be.maximvdw:MVdWPlaceholderAPI:3.1.1-SNAPSHOT") {
-        exclude("org.spigotmc")
-    }
 
     testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.1")
 }
@@ -122,5 +116,26 @@ tasks {
 
         relocate("org.checkerframework", "codes.bronze.mc.exams.shaded.checkerframework")
         relocate("org.intellij.lang", "codes.bronze.mc.exams.shaded.intellij")
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "deploy"
+            val snapshot = version.toString().endsWith("-SNAPSHOT")
+            val defaultUrl = "https://maven.minecraftcitiesnetwork.com/" + if (snapshot) "snapshots" else "releases"
+            url = uri(providers.gradleProperty("deployUrl").getOrElse(defaultUrl))
+            credentials {
+                username = providers.gradleProperty("deployUsername").orNull
+                password = providers.gradleProperty("deployPassword").orNull
+            }
+        }
+    }
+    publications {
+        create<MavenPublication>("maven") {
+            artifactId = "exams"
+            from(components["java"])
+        }
     }
 }

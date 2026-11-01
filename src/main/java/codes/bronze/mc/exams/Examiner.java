@@ -10,6 +10,7 @@ import codes.bronze.mc.exams.hook.EconomyService;
 import codes.bronze.mc.exams.hook.PermissionService;
 import codes.bronze.mc.exams.hook.Replacer;
 import codes.bronze.mc.exams.hook.event.ExamCommenceEvent;
+import codes.bronze.mc.exams.hook.event.ExamConcludeEvent;
 import codes.bronze.mc.exams.hook.event.ExamTriggerRemoveEvent;
 import codes.bronze.mc.exams.lang.MessageKeys;
 import codes.bronze.mc.exams.util.MessageBridge;
@@ -139,6 +140,7 @@ public final class Examiner implements State, Listener {
         }
         final double score = exam.calculateScore();
         messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__SCORE, "{result}", EXAM_SCORE_FORMAT.format(score));
+        Bukkit.getPluginManager().callEvent(new ExamConcludeEvent(exam, player));
         if (!exam.passing()) {
 
             messageBridge.sendMessage(player, MessageKeys.MESSAGE__EXAM__FAIL);
