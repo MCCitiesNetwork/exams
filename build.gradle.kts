@@ -34,6 +34,10 @@ repositories {
     maven {
         url = uri("https://repo.extendedclip.com/content/repositories/placeholderapi/")
     }
+    maven {
+        name = "opencollab"
+        url = uri("https://repo.opencollab.dev/main/")
+    }
 }
 
 dependencies {
@@ -59,7 +63,13 @@ dependencies {
 
     compileOnly("net.luckperms:api:5.4")
 
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.1")
+    // Optional: native Bedrock forms for players who join through Geyser/Floodgate.
+    compileOnly("org.geysermc.floodgate:api:2.2.4-SNAPSHOT")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Tests that touch Adventure or Bukkit types need the API on the test classpath.
+    testImplementation("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
 }
 
 

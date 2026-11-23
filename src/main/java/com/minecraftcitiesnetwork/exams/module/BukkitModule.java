@@ -9,6 +9,7 @@ import com.minecraftcitiesnetwork.exams.IExamRegistry;
 import com.minecraftcitiesnetwork.exams.SimpleExamRegistry;
 import com.minecraftcitiesnetwork.exams.configuration.GlobalSettings;
 import com.minecraftcitiesnetwork.exams.data.ExamFactory;
+import com.minecraftcitiesnetwork.exams.hook.BedrockFormService;
 import com.minecraftcitiesnetwork.exams.hook.EconomyService;
 import com.minecraftcitiesnetwork.exams.hook.PermissionService;
 import com.minecraftcitiesnetwork.exams.hook.Replacer;
@@ -26,15 +27,18 @@ public class BukkitModule extends AbstractModule {
     private final ExamsPlugin plugin;
     private final EconomyService economyService;
     private final PermissionService permissionService;
+    private final BedrockFormService bedrockFormService;
 
     public BukkitModule(
             @NotNull ExamsPlugin plugin,
             @NotNull EconomyService economyService,
-            @NotNull PermissionService permissionService
+            @NotNull PermissionService permissionService,
+            @NotNull BedrockFormService bedrockFormService
     ) {
         this.plugin = plugin;
         this.economyService = economyService;
         this.permissionService = permissionService;
+        this.bedrockFormService = bedrockFormService;
     }
 
     @Override
@@ -46,6 +50,7 @@ public class BukkitModule extends AbstractModule {
 
         bind(EconomyService.class).toInstance(economyService);
         bind(PermissionService.class).toInstance(permissionService);
+        bind(BedrockFormService.class).toInstance(bedrockFormService);
 
         bind(Replacer.class).asEagerSingleton();
         bind(MessageBridge.class).asEagerSingleton();

@@ -13,6 +13,7 @@ depend :
 softdepend :
   - "PlaceholderAPI"
   - "LuckPerms"
+  - "floodgate"
 commands:
     exams:
         description: "exams command"

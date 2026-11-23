@@ -1,13 +1,10 @@
 package com.minecraftcitiesnetwork.exams.data;
 
 import com.minecraftcitiesnetwork.exams.ExamDialogHandler;
-import com.minecraftcitiesnetwork.exams.ExamsPlugin;
-import com.minecraftcitiesnetwork.exams.yaml.YamlReaderFormData;
 import com.google.common.primitives.Ints;
 import com.google.inject.Inject;
 import com.google.inject.assistedinject.Assisted;
 import org.bukkit.Server;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -33,10 +30,6 @@ public final class Exam {
 
     private final int[] responses;
 
-    @Inject
-    private ExamsPlugin plugin;
-    @Inject
-    private YamlReaderFormData formDataReader;
     @Inject
     private ExamDialogHandler examDialogHandler;
 
@@ -103,16 +96,7 @@ public final class Exam {
         if (question.isEmpty() || player.isEmpty()) {
             return false;
         }
-        final ConfigurationSection section = plugin.getConfig().getConfigurationSection("forms");
-        formDataReader.read(section).ifPresent(it -> {
-            examDialogHandler.showQuestion(
-                    player.get(),
-                    it,
-                    question.get(),
-                    questionIndex,
-                    this.data.questions().size()
-            );
-        });
+        examDialogHandler.showQuestion(player.get(), this, question.get());
         return true;
     }
 

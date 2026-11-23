@@ -1,12 +1,16 @@
 package com.minecraftcitiesnetwork.exams;
 
+import com.minecraftcitiesnetwork.exams.data.BedrockFormTemplates;
+import com.minecraftcitiesnetwork.exams.data.BedrockQuestionForm;
 import com.minecraftcitiesnetwork.exams.data.Exam;
 import com.minecraftcitiesnetwork.exams.data.FormData;
 import com.minecraftcitiesnetwork.exams.data.Question;
+import com.minecraftcitiesnetwork.exams.hook.BedrockFormService;
 import com.minecraftcitiesnetwork.exams.lang.MessageKeys;
 import com.minecraftcitiesnetwork.exams.hook.Replacer;
 import com.minecraftcitiesnetwork.exams.util.MessageBridge;
 import com.minecraftcitiesnetwork.exams.util.State;
+import com.minecraftcitiesnetwork.exams.yaml.YamlReaderFormData;
 import com.google.inject.Inject;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -19,18 +23,24 @@ import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Handles showing exam questions as Paper dialogs (1.21.7+) and processes
  * answer/exit button clicks via the Dialog API callbacks. Body shows the question
  * and possible answers; buttons select an answer or Save & Exit (close dialog;
  * use /exams show to reopen). Use /exams cancel to cancel the exam.
+ *
+ * <p>Bedrock players get a native form instead when Floodgate is installed, because the
+ * Java dialog layout (bold text, tooltips, button grid) does not carry over to Bedrock.</p>
  */
 public final class ExamDialogHandler implements State {
 
@@ -44,6 +54,12 @@ public final class ExamDialogHandler implements State {
     private MessageBridge messageBridge;
     @Inject
     private Replacer replacer;
+    @Inject
+    private BedrockFormService bedrockFormService;
+    @Inject
+    private ExamsPlugin plugin;
+    @Inject
+    private YamlReaderFormData formDataReader;
 
     @Override
     public void load() {
@@ -54,16 +70,30 @@ public final class ExamDialogHandler implements State {
     }
 
     /**
+     * Shows the exam's current question: a native form for Bedrock players, a dialog for everyone else.
+     */
+    public void showQuestion(@NotNull final Player player, @NotNull final Exam exam, @NotNull final Question question) {
+        final ConfigurationSection forms = plugin.getConfig().getConfigurationSection("forms");
+        if (bedrockFormService.isBedrockPlayer(player)) {
+            showBedrockQuestion(player, exam, question, BedrockFormTemplates.fromConfig(
+                    forms == null ? null : forms.getConfigurationSection("bedrock-question")));
+        } else {
+            formDataReader.read(forms).ifPresent(formData -> showDialogQuestion(player, exam, question, formData));
+        }
+    }
+
+    /**
      * Builds and shows a dialog for the current question: body text (prompt + answers only, no header/footer)
      * and buttons for each answer plus Save & Exit as the exit action below.
      */
-    public void showQuestion(
+    private void showDialogQuestion(
             @NotNull final Player player,
-            @NotNull final FormData formData,
+            @NotNull final Exam exam,
             @NotNull final Question question,
-            final int index,
-            final int count
+            @NotNull final FormData formData
     ) {
+        final int index = exam.getQuestionIndex();
+        final int count = exam.getData().questions().size();
         final Component bodyContent = formData.formatBodyForDialogMinimal(player, question);
         final List<ActionButton> actions = new ArrayList<>();
 
@@ -106,19 +136,10 @@ public final class ExamDialogHandler implements State {
                 );
 
         // Build title from lang with {index}, {count}, and {name} placeholders
-        final Optional<Exam> optionalExam = examiner.retrieveExam(player);
-        final Component examNameComponent;
-        if (optionalExam.isPresent()) {
-            final String rawName = optionalExam.get().getData().metadata().getName();
-            if (!rawName.isEmpty()) {
-                final String processedName = replacer.set(player, rawName);
-                examNameComponent = MiniMessage.miniMessage().deserialize(processedName);
-            } else {
-                examNameComponent = Component.empty();
-            }
-        } else {
-            examNameComponent = Component.empty();
-        }
+        final String rawName = exam.getData().metadata().getName();
+        final Component examNameComponent = rawName.isEmpty()
+                ? Component.empty()
+                : MiniMessage.miniMessage().deserialize(replacer.set(player, rawName));
 
         Component title = messageBridge.getComponent(
                 player,
@@ -143,6 +164,39 @@ public final class ExamDialogHandler implements State {
                 .type(type));
 
         player.showDialog(dialog);
+    }
+
+    private void showBedrockQuestion(
+            @NotNull final Player player,
+            @NotNull final Exam exam,
+            @NotNull final Question question,
+            @NotNull final BedrockFormTemplates templates
+    ) {
+        final int index = exam.getQuestionIndex();
+        final BedrockQuestionForm form = BedrockQuestionForm.build(
+                templates,
+                exam.getData().metadata().getName(),
+                question,
+                index,
+                exam.getData().questions().size(),
+                text -> replacer.set(player, text)
+        );
+        // The handler waits until the player responds, so it keeps the id, not the Player.
+        final UUID playerId = player.getUniqueId();
+        bedrockFormService.sendQuestion(player, form, answer -> {
+            final Player respondent = Bukkit.getPlayer(playerId);
+            if (respondent == null) {
+                return;
+            }
+            // A form can outlive its question, for example after /exams show opens a second one.
+            // An answer from such a form must not count for a later question.
+            final boolean stillOnThisQuestion = examiner.retrieveExam(respondent)
+                    .filter(current -> current.getQuestionIndex() == index)
+                    .isPresent();
+            if (stillOnThisQuestion) {
+                handleAnswer(respondent, answer);
+            }
+        });
     }
 
     private void handleSaveExit(@NotNull final Player player) {

@@ -6,7 +6,9 @@ import com.minecraftcitiesnetwork.exams.cmds.ExamsCommand;
 import com.minecraftcitiesnetwork.exams.configuration.GlobalSettings;
 import com.minecraftcitiesnetwork.exams.data.Exam;
 import com.minecraftcitiesnetwork.exams.data.Question;
+import com.minecraftcitiesnetwork.exams.hook.BedrockFormService;
 import com.minecraftcitiesnetwork.exams.hook.EconomyService;
+import com.minecraftcitiesnetwork.exams.hook.FloodgateFormService;
 import com.minecraftcitiesnetwork.exams.hook.LuckPermsPermissionService;
 import com.minecraftcitiesnetwork.exams.hook.PermissionService;
 import com.minecraftcitiesnetwork.exams.hook.Replacer;
@@ -100,7 +102,12 @@ public final class ExamsPlugin extends JavaPlugin {
     public void loadInjector() {
         this.economyService = provideEconomyService();
         this.permissionService = providePermissionService();
-        BukkitModule bukkitModule = new BukkitModule(this, this.economyService, this.permissionService);
+        BukkitModule bukkitModule = new BukkitModule(
+                this,
+                this.economyService,
+                this.permissionService,
+                provideBedrockFormService()
+        );
         Injector injector = Guice.createInjector(Stage.PRODUCTION, bukkitModule);
         this.replacer = injector.getInstance(Replacer.class);
         this.commands = injector.getInstance(PaperCommandManager.class);
@@ -137,6 +144,24 @@ public final class ExamsPlugin extends JavaPlugin {
         return permissionService;
     }
 
+
+    private @NotNull BedrockFormService provideBedrockFormService() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
+            return BedrockFormService.NONE;
+        }
+        try {
+            final BedrockFormService service = new FloodgateFormService(this);
+            getLogger().info("Detected Floodgate! Bedrock players will get native exam forms.");
+            return service;
+        } catch (Exception | LinkageError ex) {
+            getLogger().log(
+                    Level.WARNING,
+                    "Could not initialize Floodgate forms! Bedrock players will get the Java dialog.",
+                    ex
+            );
+            return BedrockFormService.NONE;
+        }
+    }
 
     @NotNull
     @Contract(pure = true)
