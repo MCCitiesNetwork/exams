@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.exams;
 
 import com.minecraftcitiesnetwork.exams.data.BedrockFormTemplates;
 import com.minecraftcitiesnetwork.exams.data.BedrockQuestionForm;
+import com.minecraftcitiesnetwork.exams.data.DialogClickKeys;
 import com.minecraftcitiesnetwork.exams.data.Exam;
 import com.minecraftcitiesnetwork.exams.data.FormData;
 import com.minecraftcitiesnetwork.exams.data.Question;
@@ -12,20 +13,24 @@ import com.minecraftcitiesnetwork.exams.util.MessageBridge;
 import com.minecraftcitiesnetwork.exams.util.State;
 import com.minecraftcitiesnetwork.exams.yaml.YamlReaderFormData;
 import com.google.inject.Inject;
+import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -35,18 +40,17 @@ import java.util.UUID;
 
 /**
  * Handles showing exam questions as Paper dialogs (1.21.7+) and processes
- * answer/exit button clicks via the Dialog API callbacks. Body shows the question
+ * answer/exit button clicks via {@link PlayerCustomClickEvent}. Body shows the question
  * and possible answers; buttons select an answer or Save & Exit (close dialog;
  * use /exams show to reopen). Use /exams cancel to cancel the exam.
  *
  * <p>Bedrock players get a native form instead when Floodgate is installed, because the
  * Java dialog layout (bold text, tooltips, button grid) does not carry over to Bedrock.</p>
+ *
+ * <p>Answer buttons carry a key from {@link DialogClickKeys} instead of a callback. Paper keeps a
+ * callback registered for hours after its dialog closes and offers no way to remove it.</p>
  */
-public final class ExamDialogHandler implements State {
-
-    private static final ClickCallback.Options ONE_USE = ClickCallback.Options.builder()
-            .uses(1)
-            .build();
+public final class ExamDialogHandler implements State, Listener {
 
     @Inject
     private Examiner examiner;
@@ -63,10 +67,22 @@ public final class ExamDialogHandler implements State {
 
     @Override
     public void load() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     @Override
     public void kill() {
+        HandlerList.unregisterAll(this);
+    }
+
+    @EventHandler
+    public void onDialogClick(@NotNull final PlayerCustomClickEvent event) {
+        if (!(event.getCommonConnection() instanceof PlayerGameConnection connection)) {
+            return;
+        }
+        final Player player = connection.getPlayer();
+        DialogClickKeys.parseAnswer(event.getIdentifier())
+                .ifPresent(click -> handleAnswer(player, click.questionIndex(), click.answerIndex()));
     }
 
     /**
@@ -100,40 +116,20 @@ public final class ExamDialogHandler implements State {
         final List<String> responses = question.getResponse();
         final Component answerTooltip = messageBridge.getComponent(player, MessageKeys.MESSAGE__EXAM__DIALOG_ANSWER_TOOLTIP);
         for (int i = 0; i < responses.size(); i++) {
-            final int answerIndex = i;
             final char letter = (char) ('A' + i);
             final Component label = Component.text(String.valueOf(letter), NamedTextColor.YELLOW);
             actions.add(ActionButton.create(
                     label,
                     answerTooltip,
                     120,
-                    DialogAction.customClick(
-                            (view, audience) -> {
-                                if (audience instanceof Player p) {
-                                    handleAnswer(p, answerIndex);
-                                }
-                            },
-                            ONE_USE
-                    )
+                    DialogAction.customClick(DialogClickKeys.answer(index, i), null)
             ));
         }
 
         final Component saveExitLabel = messageBridge.getComponent(player, MessageKeys.MESSAGE__EXAM__DIALOG_SAVE_EXIT);
         final Component saveExitTooltip = messageBridge.getComponent(player, MessageKeys.MESSAGE__EXAM__DIALOG_SAVE_EXIT_TOOLTIP);
-        final ActionButton saveExitButton =
-                ActionButton.create(
-                        saveExitLabel,
-                        saveExitTooltip,
-                        120,
-                        DialogAction.customClick(
-                                (view, audience) -> {
-                                    if (audience instanceof Player p) {
-                                        handleSaveExit(p);
-                                    }
-                                },
-                                ONE_USE
-                        )
-                );
+        // A button with no action only closes the dialog, which is all Save & Exit does.
+        final ActionButton saveExitButton = ActionButton.create(saveExitLabel, saveExitTooltip, 120, null);
 
         // Build title from lang with {index}, {count}, and {name} placeholders
         final String rawName = exam.getData().metadata().getName();
@@ -185,30 +181,29 @@ public final class ExamDialogHandler implements State {
         final UUID playerId = player.getUniqueId();
         bedrockFormService.sendQuestion(player, form, answer -> {
             final Player respondent = Bukkit.getPlayer(playerId);
-            if (respondent == null) {
-                return;
-            }
-            // A form can outlive its question, for example after /exams show opens a second one.
-            // An answer from such a form must not count for a later question.
-            final boolean stillOnThisQuestion = examiner.retrieveExam(respondent)
-                    .filter(current -> current.getQuestionIndex() == index)
-                    .isPresent();
-            if (stillOnThisQuestion) {
-                handleAnswer(respondent, answer);
+            if (respondent != null) {
+                handleAnswer(respondent, index, answer);
             }
         });
     }
 
-    private void handleSaveExit(@NotNull final Player player) {
-        player.closeDialog();
-    }
-
-    private void handleAnswer(@NotNull final Player player, final int responseIndex) {
+    /**
+     * Records an answer, unless the player has already left the question it was given for.
+     *
+     * @param questionIndex the question the dialog or form showed when the player answered
+     */
+    private void handleAnswer(@NotNull final Player player, final int questionIndex, final int responseIndex) {
         final Optional<Exam> optionalExam = examiner.retrieveExam(player);
         if (optionalExam.isEmpty()) {
             return;
         }
         final Exam exam = optionalExam.get();
+        // A dialog or form can outlive its question, for example after /exams show opens a second
+        // one, and the client chooses what it sends back. Such an answer must not count for a
+        // later question.
+        if (exam.getQuestionIndex() != questionIndex) {
+            return;
+        }
         if (exam.getQuestion().flatMap(q -> q.getResponseAt(responseIndex)).isEmpty()) {
             return;
         }
