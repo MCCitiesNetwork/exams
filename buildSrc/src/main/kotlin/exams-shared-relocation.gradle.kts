@@ -13,7 +13,6 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
         "net.kyori.option",
         "org.yaml",
         "org.apache.ibatis",
-        "org.sqlite",
         "com.minecraftcitiesnetwork.pluginInfrastructure",
     ).forEach {
         relocate(it, "$prefix.$it")

@@ -21,7 +21,7 @@ public final class ExamsDatabase implements AutoCloseable {
     private final Logger logger;
 
     public ExamsDatabase(@NotNull Path file, @NotNull Logger logger) {
-        // The driver is loaded by name; on a server it must come from the plugin's class loader.
+        // The driver is loaded by name, through the plugin's class loader, from the sqlite-jdbc Paper ships.
         this.dataSource = new PooledDataSource(ExamsDatabase.class.getClassLoader(), "org.sqlite.JDBC",
                 "jdbc:sqlite:" + file.toAbsolutePath(), null, null);
         // SQLite allows one writer at a time. One pooled connection queues writers in the pool

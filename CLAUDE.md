@@ -42,6 +42,9 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **Permissions** are constants on `ExamsPermissions`, declared in `paper-plugin.yml`; `PermissionsTest` compares them.
 - **Threads:** one IO thread (`ExamsPlugin.io`). SQLite takes one writer, and `HistoryService` relies on its tasks
   running in order. `onDisable` abandons open attempts before it shuts that thread down.
+- **sqlite-jdbc is not bundled.** Paper ships it on the server classpath, and its native library binds to the
+  `org.sqlite` class names, so a relocated copy cannot connect. Keep it `testRuntimeOnly` and keep the catalog version
+  at the one Paper ships (`run/libraries/org/xerial/sqlite-jdbc`).
 - **A schema change** is a new `core/src/main/resources/sql/migrations/V<n>__*.sql` and its step in
   `ExamsSchemaMigrator`, and a mapper is registered by hand in `ExamsDatabase`.
 - **The operator's files are never written once they exist.** New settings are found through `defaults/`.

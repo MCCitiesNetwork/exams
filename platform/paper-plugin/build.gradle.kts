@@ -48,6 +48,8 @@ dependencies {
     compileOnly(libs.floodgate.api)
     // Tests compile against Paper too: they build Adventure components and read Bukkit types.
     testImplementation(libs.paper.api)
+    // Provided by the server at runtime; see core/build.gradle.kts.
+    testRuntimeOnly(libs.sqlite.jdbc)
 }
 
 tasks {
@@ -64,10 +66,6 @@ tasks {
         archiveClassifier = ""
         // Relocations live in exams-shared-relocation.
         mergeServiceFiles()
-        // sqlite-jdbc logs through slf4j-api, which Paper already provides: a second copy would clash with it.
-        dependencies {
-            exclude(dependency("org.slf4j:.*"))
-        }
     }
 
     processResources {

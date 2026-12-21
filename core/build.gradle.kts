@@ -10,5 +10,7 @@ dependencies {
     api(libs.configurate.yaml)
     implementation(libs.plugin.infrastructure)
     implementation(libs.mybatis)
-    implementation(libs.sqlite.jdbc)
+    // Paper ships sqlite-jdbc on the server's classpath, and its native library binds to the
+    // org.sqlite class names, so it can be neither bundled twice nor relocated. Tests bring their own.
+    testRuntimeOnly(libs.sqlite.jdbc)
 }

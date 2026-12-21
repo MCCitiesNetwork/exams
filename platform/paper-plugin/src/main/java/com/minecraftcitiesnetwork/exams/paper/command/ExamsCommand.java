@@ -238,13 +238,13 @@ public final class ExamsCommand {
             player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_BLOCKED));
             return;
         }
-        deps.triggers().remove(position).thenAccept(result -> {
+        // As in 1.x, the block that started the exam goes too; the row is deleted after.
+        CompletableFuture<TriggerService.RemoveResult> removing = deps.triggers().remove(position);
+        block.setType(Material.AIR);
+        removing.thenAccept(result -> {
             switch (result) {
-                case TriggerService.RemoveResult.Removed ignored -> {
-                    // As in 1.x: the block that started the exam goes too.
-                    block.setType(Material.AIR);
-                    player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_REMOVED));
-                }
+                case TriggerService.RemoveResult.Removed ignored ->
+                        player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_REMOVED));
                 case TriggerService.RemoveResult.NotATrigger ignored ->
                         player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_NOT_A_TRIGGER));
                 case TriggerService.RemoveResult.Failed failed -> {
