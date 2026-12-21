@@ -1,0 +1,15 @@
+package com.minecraftcitiesnetwork.exams.paper.exam;
+
+import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
+import org.jetbrains.annotations.NotNull;
+
+/** Fires the API's attempt events. Called on the main thread. */
+public interface ExamEvents {
+
+    /** @return false when a listener cancelled the attempt, or the player is offline */
+    boolean commence(@NotNull Attempt attempt);
+
+    /** Fired only while the player is online. */
+    void conclude(@NotNull Attempt attempt, @NotNull AttemptOutcome outcome);
+}
