@@ -64,11 +64,12 @@ class ExamBlockServiceTest {
 
     @Test
     void aCreatedBlockWorksAtOnceAndIsStored() {
-        var result = this.service.create(HERE, PLAYER, "driver");
+        var created = Assertions.assertInstanceOf(ExamBlockService.CreateResult.Created.class,
+                this.service.create(HERE, PLAYER, "driver"));
         Assertions.assertEquals(Optional.of("driver"), this.service.examAt(HERE));
-        Assertions.assertFalse(result.isDone());
+        Assertions.assertFalse(created.stored().isDone());
         runIo();
-        Assertions.assertEquals(new ExamBlockService.CreateResult.Created(), result.join());
+        created.stored().join();
         Assertions.assertEquals("driver", this.store.find(HERE).orElseThrow().examId());
     }
 
@@ -76,7 +77,7 @@ class ExamBlockServiceTest {
     void creatingTwiceRefusesTheSecondEvenBeforeTheFirstIsStored() {
         this.service.create(HERE, PLAYER, "driver");
         var second = this.service.create(HERE, PLAYER, "chef");
-        Assertions.assertEquals(new ExamBlockService.CreateResult.AlreadyExists(), second.join());
+        Assertions.assertEquals(new ExamBlockService.CreateResult.AlreadyExists(), second);
         runIo();
         Assertions.assertEquals("driver", this.store.find(HERE).orElseThrow().examId());
     }
@@ -84,9 +85,10 @@ class ExamBlockServiceTest {
     @Test
     void aFailedInsertTakesTheBlockBackOut() {
         this.store.failWrites = true;
-        var result = this.service.create(HERE, PLAYER, "driver");
+        var created = Assertions.assertInstanceOf(ExamBlockService.CreateResult.Created.class,
+                this.service.create(HERE, PLAYER, "driver"));
         runIo();
-        Assertions.assertInstanceOf(ExamBlockService.CreateResult.Failed.class, result.join());
+        Assertions.assertTrue(created.stored().isCompletedExceptionally());
         Assertions.assertEquals(Optional.empty(), this.service.examAt(HERE));
     }
 
@@ -94,16 +96,16 @@ class ExamBlockServiceTest {
     void removeStopsTheBlockAtOnceAndDeletesIt() {
         this.store.insert(new ExamBlockEntity(WORLD, 1, 64, 1, "driver", NOW));
         this.service.load();
-        var result = this.service.remove(HERE, PLAYER);
+        var removed = Assertions.assertInstanceOf(ExamBlockService.RemoveResult.Removed.class, this.service.remove(HERE, PLAYER));
         Assertions.assertEquals(Optional.empty(), this.service.examAt(HERE));
         runIo();
-        Assertions.assertEquals(new ExamBlockService.RemoveResult.Removed(), result.join());
+        removed.deleted().join();
         Assertions.assertTrue(this.store.find(HERE).isEmpty());
     }
 
     @Test
     void removingABlockThatStartsNothingSaysSo() {
-        Assertions.assertEquals(new ExamBlockService.RemoveResult.NotAnExamBlock(), this.service.remove(HERE, PLAYER).join());
+        Assertions.assertEquals(new ExamBlockService.RemoveResult.NotAnExamBlock(), this.service.remove(HERE, PLAYER));
         Assertions.assertTrue(this.pendingIo.isEmpty());
     }
 
@@ -112,16 +114,16 @@ class ExamBlockServiceTest {
         this.store.insert(new ExamBlockEntity(WORLD, 1, 64, 1, "driver", NOW));
         this.service.load();
         this.store.failWrites = true;
-        var result = this.service.remove(HERE, PLAYER);
+        var removed = Assertions.assertInstanceOf(ExamBlockService.RemoveResult.Removed.class, this.service.remove(HERE, PLAYER));
         runIo();
-        Assertions.assertInstanceOf(ExamBlockService.RemoveResult.Failed.class, result.join());
+        Assertions.assertTrue(removed.deleted().isCompletedExceptionally());
         Assertions.assertEquals(Optional.of("driver"), this.service.examAt(HERE));
     }
 
     @Test
     void aCancelledCreateChangesNothing() {
         this.events.cancel = true;
-        Assertions.assertEquals(new ExamBlockService.CreateResult.Cancelled(), this.service.create(HERE, PLAYER, "driver").join());
+        Assertions.assertEquals(new ExamBlockService.CreateResult.Cancelled(), this.service.create(HERE, PLAYER, "driver"));
         Assertions.assertEquals(Optional.empty(), this.service.examAt(HERE));
         Assertions.assertTrue(this.pendingIo.isEmpty());
     }
@@ -131,7 +133,7 @@ class ExamBlockServiceTest {
         this.store.insert(new ExamBlockEntity(WORLD, 1, 64, 1, "driver", NOW));
         this.service.load();
         this.events.cancel = true;
-        Assertions.assertEquals(new ExamBlockService.RemoveResult.Cancelled(), this.service.remove(HERE, PLAYER).join());
+        Assertions.assertEquals(new ExamBlockService.RemoveResult.Cancelled(), this.service.remove(HERE, PLAYER));
         Assertions.assertEquals(Optional.of("driver"), this.service.examAt(HERE));
         Assertions.assertTrue(this.pendingIo.isEmpty());
     }

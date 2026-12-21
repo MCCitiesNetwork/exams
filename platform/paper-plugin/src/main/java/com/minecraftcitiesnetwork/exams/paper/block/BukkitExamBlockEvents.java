@@ -8,8 +8,6 @@ import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Cancellable;
-import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,19 +24,14 @@ public final class BukkitExamBlockEvents implements ExamBlockEvents {
     public boolean allowCreate(@NotNull ExamBlockPosition position, @NotNull UUID player, @NotNull String examId) {
         Block block = block(position);
         Player online = this.server.getPlayer(player);
-        return block != null && online != null && allowed(new ExamBlockCreateEvent(block, online, examId));
+        return block != null && online != null && new ExamBlockCreateEvent(block, online, examId).callEvent();
     }
 
     @Override
     public boolean allowRemove(@NotNull ExamBlockPosition position, @NotNull UUID player, @NotNull String examId) {
         Block block = block(position);
         Player online = this.server.getPlayer(player);
-        return block != null && online != null && allowed(new ExamBlockRemoveEvent(block, online, examId));
-    }
-
-    private <E extends Event & Cancellable> boolean allowed(@NotNull E event) {
-        this.server.getPluginManager().callEvent(event);
-        return !event.isCancelled();
+        return block != null && online != null && new ExamBlockRemoveEvent(block, online, examId).callEvent();
     }
 
     private @Nullable Block block(@NotNull ExamBlockPosition position) {

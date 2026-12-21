@@ -39,14 +39,17 @@ public interface SqliteExamAttemptMapper extends ExamAttemptMapper {
     @NotNull List<ExamAttemptEntity> selectByPlayer(@Param("playerUuid") @NotNull UUID playerUuid,
                                                     @Param("limit") int limit);
 
-    // Scored outcomes are those AttemptOutcome.scored() names. The latest outcome is read by a
-    // subquery on the (playerUuid, examId, finishedTime) index.
+    // The latest outcome is read by a subquery on the (playerUuid, examId, finishedTime) index; among
+    // equal times the later row wins, as in ExamRecord.with.
     @Override
     @Select("""
+            <script>
             SELECT a.examId AS examId,
                    COUNT(*) AS attempts,
-                   MAX(CASE WHEN a.outcome IN ('PASSED', 'FAILED', 'TIMED_OUT') THEN a.percent END) AS best,
-                   MAX(a.outcome = 'PASSED') AS passed,
+                   MAX(CASE WHEN a.outcome IN
+                       <foreach item="outcome" collection="scored" open="(" separator="," close=")">#{outcome}</foreach>
+                       THEN a.percent END) AS best,
+                   MAX(a.outcome = #{passed}) AS passed,
                    MAX(a.finishedTime) AS lastFinished,
                    (SELECT b.outcome FROM ExamAttempt b
                     WHERE b.playerUuid = a.playerUuid AND b.examId = a.examId
@@ -54,6 +57,7 @@ public interface SqliteExamAttemptMapper extends ExamAttemptMapper {
             FROM ExamAttempt a
             WHERE a.playerUuid = #{playerUuid}
             GROUP BY a.examId
+            </script>
             """)
     @ConstructorArgs({
             @Arg(column = "examId", javaType = String.class),
@@ -63,5 +67,7 @@ public interface SqliteExamAttemptMapper extends ExamAttemptMapper {
             @Arg(column = "lastFinished", javaType = Instant.class),
             @Arg(column = "lastOutcome", javaType = String.class)
     })
-    @NotNull List<ExamSummaryEntity> selectSummaries(@Param("playerUuid") @NotNull UUID playerUuid);
+    @NotNull List<ExamSummaryEntity> selectSummaries(@Param("playerUuid") @NotNull UUID playerUuid,
+                                                     @Param("scored") @NotNull List<String> scored,
+                                                     @Param("passed") @NotNull String passed);
 }

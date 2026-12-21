@@ -23,7 +23,7 @@ public final class PlayerRecord {
     }
 
     /** From one summary per exam, as the database adds them up. */
-    public static @NotNull PlayerRecord ofSummaries(@NotNull Map<String, ExamRecord> exams) {
+    public static @NotNull PlayerRecord of(@NotNull Map<String, ExamRecord> exams) {
         return new PlayerRecord(exams);
     }
 

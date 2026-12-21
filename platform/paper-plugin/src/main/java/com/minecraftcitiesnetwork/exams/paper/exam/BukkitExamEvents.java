@@ -23,9 +23,7 @@ public final class BukkitExamEvents implements ExamEvents {
         if (player == null) {
             return false;
         }
-        ExamCommenceEvent event = new ExamCommenceEvent(attempt, player);
-        this.server.getPluginManager().callEvent(event);
-        return !event.isCancelled();
+        return new ExamCommenceEvent(attempt, player).callEvent();
     }
 
     @Override

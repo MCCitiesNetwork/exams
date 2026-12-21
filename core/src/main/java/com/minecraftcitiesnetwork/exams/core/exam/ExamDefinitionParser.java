@@ -133,7 +133,8 @@ public final class ExamDefinitionParser {
      */
     private static @NotNull List<Question> questions(@NotNull ConfigurationNode node) {
         List<ConfigurationNode> responses = new ArrayList<>(node.node("responses").childrenMap().values());
-        int count = node.node("questions").childrenMap().size();
+        Map<Object, ? extends ConfigurationNode> entries = node.node("questions").childrenMap();
+        int count = entries.size();
         if (count == 0) {
             throw new InvalidExamException("the exam has no questions");
         }
@@ -141,7 +142,7 @@ public final class ExamDefinitionParser {
             throw new InvalidExamException("questions has " + count + " entries but responses has " + responses.size());
         }
         List<Question> questions = new ArrayList<>();
-        for (Map.Entry<Object, ? extends ConfigurationNode> entry : node.node("questions").childrenMap().entrySet()) {
+        for (Map.Entry<Object, ? extends ConfigurationNode> entry : entries.entrySet()) {
             Object key = entry.getKey();
             ConfigurationNode question = entry.getValue();
             String prompt = question.node("question").getString();
@@ -244,7 +245,6 @@ public final class ExamDefinitionParser {
         }
         return result;
     }
-
 
     /** Ends reading one exam; the message becomes {@link ParsedExam.Invalid#reason()}. */
     private static final class InvalidExamException extends RuntimeException {

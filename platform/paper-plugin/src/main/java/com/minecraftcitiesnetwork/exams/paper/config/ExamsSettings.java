@@ -2,7 +2,6 @@ package com.minecraftcitiesnetwork.exams.paper.config;
 
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
-import org.spongepowered.configurate.objectmapping.meta.Required;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 /**
@@ -18,7 +17,7 @@ public record ExamsSettings(
         @Setting("block-max-distance") int blockMaxDistance,
         @Setting("disconnect-grace-seconds") long disconnectGraceSeconds,
         @Setting("bedrock-button-max-length") int bedrockButtonMaxLength,
-        @Setting("treasury-account") @Required @NotNull String treasuryAccount
+        @Setting("treasury-account") @NotNull String treasuryAccount
 ) {
 
     public ExamsSettings {

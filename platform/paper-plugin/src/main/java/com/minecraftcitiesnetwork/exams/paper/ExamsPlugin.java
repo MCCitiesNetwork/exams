@@ -125,7 +125,7 @@ public final class ExamsPlugin extends JavaPlugin {
         RewardGranter luckPerms = optional("LuckPerms", "", () -> LuckPermsRewardGranter.find(getServer(), getLogger()));
         this.rewardsWithoutLuckPerms = luckPerms == null;
         if (this.rewardsWithoutLuckPerms) {
-            getLogger().warning("LuckPerms is not installed, so passing an exam grants no groups or permissions, "
+            getLogger().warning("Without LuckPerms, passing an exam grants no groups or permissions, "
                     + "and passes count only from the attempt history");
         }
         RewardGranter rewards = luckPerms == null ? new NoRewardGranter() : luckPerms;

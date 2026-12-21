@@ -8,7 +8,6 @@ import com.minecraftcitiesnetwork.exams.core.storage.ExamsDatabase;
 import com.minecraftcitiesnetwork.exams.core.storage.SqlSessionWrapper;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 
 /** Attempts in the ExamAttempt table. */
@@ -33,8 +32,7 @@ public final class SqlAttemptStore implements AttemptStore {
     @Override
     public @NotNull PlayerRecord recordOf(@NotNull UUID player) {
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            return PlayerRecord.ofSummaries(session.attemptMapper().selectSummaries(player).stream()
-                    .collect(Collectors.toMap(ExamSummaryEntity::examId, ExamSummaryEntity::toRecord)));
+            return ExamSummaryEntity.toPlayerRecord(session.attemptMapper().selectSummaries(player));
         }
     }
 

@@ -54,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ExamService implements AnswerHandler {
 
-    /** Why a click did or did not start an exam. The player has already been told. */
+    /** Why a click did or did not start an exam. The player has already been told, so callers may ignore it. */
     public enum StartResult {
         STARTED,
         SHOWN_AGAIN,
@@ -389,13 +389,16 @@ public final class ExamService implements AnswerHandler {
         this.history.record(new AttemptRecord(player, attempt.examId(), outcome, percent, attempt.started(), this.clock.get()));
         this.events.conclude(attempt, outcome);
         ExamDefinition exam = attempt.exam();
-        if (outcome.scored()) {
+        // Exhaustive, so a new outcome does not compile until it has its wording.
+        String resultKey = switch (outcome) {
+            case PASSED -> MessageKeys.RESULT_PASSED;
+            case FAILED -> MessageKeys.RESULT_FAILED;
+            case TIMED_OUT -> MessageKeys.RESULT_TIMED_OUT;
+            case CANCELLED, ABANDONED -> null;
+        };
+        if (resultKey != null) {
             send(player, MessageKeys.RESULT_SCORE, MessageContainer.value("score", String.valueOf(Math.round(percent))));
-            send(player, switch (outcome) {
-                case PASSED -> MessageKeys.RESULT_PASSED;
-                case FAILED -> MessageKeys.RESULT_FAILED;
-                default -> MessageKeys.RESULT_TIMED_OUT;
-            }, ExamText.name(exam));
+            send(player, resultKey, ExamText.name(exam));
         }
         if (outcome == AttemptOutcome.PASSED) {
             grantThenRunPassCommands(player, exam);

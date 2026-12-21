@@ -194,15 +194,19 @@ public final class ExamsCommand {
             return;
         }
         ExamBlockPosition position = Positions.of(block);
-        deps.examBlocks().create(position, player.getUniqueId(), examId).thenAccept(result -> player.sendMessage(switch (result) {
-            case ExamBlockService.CreateResult.Created ignored -> messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam));
-            case ExamBlockService.CreateResult.AlreadyExists ignored -> messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS);
-            case ExamBlockService.CreateResult.Cancelled ignored -> messages.messageFor(MessageKeys.BLOCK_BLOCKED);
-            case ExamBlockService.CreateResult.Failed failed -> {
-                deps.logger().log(Level.SEVERE, "Could not store the exam block at " + position, failed.cause());
-                yield messages.messageFor(MessageKeys.COMMON_ERROR);
-            }
-        }));
+        switch (deps.examBlocks().create(position, player.getUniqueId(), examId)) {
+            case ExamBlockService.CreateResult.AlreadyExists ignored ->
+                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
+            case ExamBlockService.CreateResult.Cancelled ignored -> player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
+            case ExamBlockService.CreateResult.Created created -> created.stored().whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    deps.logger().log(Level.SEVERE, "Could not store the exam block at " + position, failure);
+                    player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
+                } else {
+                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam)));
+                }
+            });
+        }
     }
 
     private static void delete(@NotNull Player player, @NotNull Dependencies deps) {
@@ -212,26 +216,23 @@ public final class ExamsCommand {
             return;
         }
         ExamBlockPosition position = Positions.of(block);
-        CompletableFuture<ExamBlockService.RemoveResult> removing = deps.examBlocks().remove(position, player.getUniqueId());
-        // Not yet complete means it is gone from memory and being deleted. As in 1.x, the block
-        // that started the exam goes too, before the row.
-        if (!removing.isDone()) {
-            block.setType(Material.AIR);
-        }
-        removing.thenAccept(result -> {
-            switch (result) {
-                case ExamBlockService.RemoveResult.Removed ignored ->
+        switch (deps.examBlocks().remove(position, player.getUniqueId())) {
+            case ExamBlockService.RemoveResult.NotAnExamBlock ignored ->
+                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
+            case ExamBlockService.RemoveResult.Cancelled ignored -> player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
+            case ExamBlockService.RemoveResult.Removed removed -> {
+                // As in 1.x, the block that started the exam goes too, before the row.
+                block.setType(Material.AIR);
+                removed.deleted().whenComplete((ignored, failure) -> {
+                    if (failure != null) {
+                        deps.logger().log(Level.SEVERE, "Could not delete the exam block at " + position, failure);
+                        player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
+                    } else {
                         player.sendMessage(messages.messageFor(MessageKeys.BLOCK_REMOVED));
-                case ExamBlockService.RemoveResult.NotAnExamBlock ignored ->
-                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
-                case ExamBlockService.RemoveResult.Cancelled ignored ->
-                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
-                case ExamBlockService.RemoveResult.Failed failed -> {
-                    deps.logger().log(Level.SEVERE, "Could not delete the exam block at " + position, failed.cause());
-                    player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
-                }
+                    }
+                });
             }
-        });
+        }
     }
 
     /** The block the player looks at, or null after telling them there is none in reach. */

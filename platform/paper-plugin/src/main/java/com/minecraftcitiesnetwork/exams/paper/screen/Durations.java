@@ -17,7 +17,7 @@ public final class Durations {
         return duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
     }
 
-    /** In {@link #wholeSeconds}. */
+    /** Rounds part seconds up, as {@link #wholeSeconds} does. */
     public static @NotNull Component format(@NotNull MessageContainer messages, @NotNull Duration duration) {
         long total = wholeSeconds(duration);
         long days = total / 86_400;

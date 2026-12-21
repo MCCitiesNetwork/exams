@@ -15,13 +15,15 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Which blocks start which exam. Lookups are from memory, since every block click asks. Changes
  * take effect in memory at once and are written on the IO executor; a failed write is undone, so
- * memory never claims what the database lacks. Results complete on the main thread; a refusal
- * completes at once, before anything changes. Call on the main thread.
+ * memory never claims what the database lacks; the write's future completes on the main thread.
+ * Call on the main thread.
  */
 public final class ExamBlockService {
 
+    /** What {@link #create} decided, at once. */
     public sealed interface CreateResult {
-        record Created() implements CreateResult {
+        /** In memory now; {@code stored} completes when written, or fails after taking the block back out. */
+        record Created(@NotNull CompletableFuture<Void> stored) implements CreateResult {
         }
 
         record AlreadyExists() implements CreateResult {
@@ -30,13 +32,12 @@ public final class ExamBlockService {
         /** A listener cancelled {@code ExamBlockCreateEvent}. */
         record Cancelled() implements CreateResult {
         }
-
-        record Failed(@NotNull Throwable cause) implements CreateResult {
-        }
     }
 
+    /** What {@link #remove} decided, at once. */
     public sealed interface RemoveResult {
-        record Removed() implements RemoveResult {
+        /** Gone from memory now; {@code deleted} completes when deleted, or fails after putting the block back. */
+        record Removed(@NotNull CompletableFuture<Void> deleted) implements RemoveResult {
         }
 
         record NotAnExamBlock() implements RemoveResult {
@@ -44,9 +45,6 @@ public final class ExamBlockService {
 
         /** A listener cancelled {@code ExamBlockRemoveEvent}. */
         record Cancelled() implements RemoveResult {
-        }
-
-        record Failed(@NotNull Throwable cause) implements RemoveResult {
         }
     }
 
@@ -80,43 +78,38 @@ public final class ExamBlockService {
         return Optional.ofNullable(this.index.get(position));
     }
 
-    public @NotNull CompletableFuture<CreateResult> create(@NotNull ExamBlockPosition position, @NotNull UUID player,
-                                                           @NotNull String examId) {
+    public @NotNull CreateResult create(@NotNull ExamBlockPosition position, @NotNull UUID player, @NotNull String examId) {
         if (this.index.containsKey(position)) {
-            return CompletableFuture.completedFuture(new CreateResult.AlreadyExists());
+            return new CreateResult.AlreadyExists();
         }
         if (!this.events.allowCreate(position, player, examId)) {
-            return CompletableFuture.completedFuture(new CreateResult.Cancelled());
+            return new CreateResult.Cancelled();
         }
         this.index.put(position, examId);
         ExamBlockEntity row = new ExamBlockEntity(position.worldUuid(), position.x(), position.y(), position.z(),
                 examId, this.clock.get());
-        return CompletableFuture.runAsync(() -> this.store.insert(row), this.io)
-                .handleAsync((ignored, failure) -> {
-                    if (failure == null) {
-                        return (CreateResult) new CreateResult.Created();
-                    }
-                    this.index.remove(position, examId);
-                    return new CreateResult.Failed(failure);
-                }, this.mainThread);
+        return new CreateResult.Created(write(() -> this.store.insert(row), () -> this.index.remove(position, examId)));
     }
 
-    public @NotNull CompletableFuture<RemoveResult> remove(@NotNull ExamBlockPosition position, @NotNull UUID player) {
+    public @NotNull RemoveResult remove(@NotNull ExamBlockPosition position, @NotNull UUID player) {
         String examId = this.index.get(position);
         if (examId == null) {
-            return CompletableFuture.completedFuture(new RemoveResult.NotAnExamBlock());
+            return new RemoveResult.NotAnExamBlock();
         }
         if (!this.events.allowRemove(position, player, examId)) {
-            return CompletableFuture.completedFuture(new RemoveResult.Cancelled());
+            return new RemoveResult.Cancelled();
         }
         this.index.remove(position);
-        return CompletableFuture.runAsync(() -> this.store.delete(position), this.io)
-                .handleAsync((ignored, failure) -> {
-                    if (failure == null) {
-                        return (RemoveResult) new RemoveResult.Removed();
+        return new RemoveResult.Removed(write(() -> this.store.delete(position), () -> this.index.putIfAbsent(position, examId)));
+    }
+
+    /** Runs {@code write} on the IO executor; on failure, {@code undo} runs on the main thread and the result fails. */
+    private @NotNull CompletableFuture<Void> write(@NotNull Runnable write, @NotNull Runnable undo) {
+        return CompletableFuture.runAsync(write, this.io)
+                .whenCompleteAsync((ignored, failure) -> {
+                    if (failure != null) {
+                        undo.run();
                     }
-                    this.index.putIfAbsent(position, examId);
-                    return new RemoveResult.Failed(failure);
                 }, this.mainThread);
     }
 }

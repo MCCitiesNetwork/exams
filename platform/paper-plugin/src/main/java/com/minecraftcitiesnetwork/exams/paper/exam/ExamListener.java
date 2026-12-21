@@ -9,7 +9,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.block.Block;
@@ -82,18 +81,16 @@ public final class ExamListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        CompletableFuture<ExamBlockService.RemoveResult> removing = this.examBlocks.remove(position, player.getUniqueId());
-        // A refusal completes at once, while the block can still be kept.
-        if (removing.getNow(null) instanceof ExamBlockService.RemoveResult.Cancelled) {
-            event.setCancelled(true);
-            return;
-        }
-        removing.thenAccept(result -> {
-            if (result instanceof ExamBlockService.RemoveResult.Failed failed) {
-                this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
-                        + "back in memory and starts " + examId.get() + " again", failed.cause());
+        switch (this.examBlocks.remove(position, player.getUniqueId())) {
+            case ExamBlockService.RemoveResult.Cancelled ignored -> event.setCancelled(true);
+            case ExamBlockService.RemoveResult.NotAnExamBlock ignored -> {
             }
-        });
+            case ExamBlockService.RemoveResult.Removed removed -> removed.deleted().exceptionally(failure -> {
+                this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
+                        + "back in memory and starts " + examId.get() + " again", failure);
+                return null;
+            });
+        }
     }
 
     @EventHandler

@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,8 +86,7 @@ class ExamsDatabaseTest {
                 new AttemptRecord(player, "pilot", AttemptOutcome.ABANDONED, 0, T0, T0.plusSeconds(60)));
         try (SqlSessionWrapper session = this.database.openSession(true)) {
             attempts.forEach(attempt -> session.attemptMapper().insert(ExamAttemptEntity.of(attempt)));
-            PlayerRecord summed = PlayerRecord.ofSummaries(session.attemptMapper().selectSummaries(player).stream()
-                    .collect(Collectors.toMap(ExamSummaryEntity::examId, ExamSummaryEntity::toRecord)));
+            PlayerRecord summed = ExamSummaryEntity.toPlayerRecord(session.attemptMapper().selectSummaries(player));
             PlayerRecord folded = PlayerRecord.of(attempts);
             for (String exam : List.of("driver", "pilot", "never")) {
                 Assertions.assertEquals(folded.exam(exam), summed.exam(exam), exam);

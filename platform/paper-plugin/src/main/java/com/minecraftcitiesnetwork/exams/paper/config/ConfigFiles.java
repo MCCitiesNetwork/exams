@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.exams.paper.config;
 
+import com.google.common.base.Throwables;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -58,7 +59,8 @@ public final class ConfigFiles {
         try {
             settings = config.get(ExamsSettings.class);
         } catch (ConfigurateException | IllegalArgumentException ex) {
-            throw new IOException(CONFIG + " cannot be used: " + rootMessage(ex), ex);
+            // The innermost message is the record's own check, under Configurate's wrapping.
+            throw new IOException(CONFIG + " cannot be used: " + Throwables.getRootCause(ex).getMessage(), ex);
         }
         if (settings == null) {
             throw new IOException(CONFIG + " is empty");
@@ -95,15 +97,6 @@ public final class ConfigFiles {
             }
             return in.readAllBytes();
         }
-    }
-
-    /** The innermost message: the record's own check, under Configurate's wrapping. */
-    private static @NotNull String rootMessage(@NotNull Throwable failure) {
-        Throwable root = failure;
-        while (root.getCause() != null) {
-            root = root.getCause();
-        }
-        return String.valueOf(root.getMessage());
     }
 
     static @NotNull ConfigurationNode parse(@NotNull Path file) throws IOException {

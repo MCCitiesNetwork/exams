@@ -7,6 +7,7 @@ import io.paradaux.treasury.model.economy.TransferRequest;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -29,8 +30,10 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     private final TreasuryApi api;
     private final int systemAccountId;
     private final Logger logger;
-    /** Each named account's id, looked up once; dropped when a transfer to or from it fails. */
+    /** Each named account found, by its id; dropped when a transfer to or from it fails. */
     private final Map<String, Integer> destinations = new ConcurrentHashMap<>();
+    /** Names not found, warned about once. They are looked up again each time, in case the account is made. */
+    private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
 
     TreasuryEconomyProvider(@NotNull TreasuryApi api, int systemAccountId, @NotNull Logger logger) {
         this.api = api;
@@ -89,7 +92,7 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
         });
     }
 
-    /** Fees are already in cents, as the exam file is read. A failure forgets the account's id, in case it moved. */
+    /** A failure forgets the account's id, in case it moved. */
     private @NotNull PaymentResult transfer(@Nullable String account, @NotNull Supplier<PaymentResult> payment) {
         try {
             return payment.get();
@@ -106,10 +109,22 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
      * account, else Exams' own.
      */
     private int destination(@Nullable String account) {
-        return account == null ? this.systemAccountId : this.destinations.computeIfAbsent(account, this::lookUp);
+        if (account == null) {
+            return this.systemAccountId;
+        }
+        Integer found = this.destinations.computeIfAbsent(account, this::lookUp);
+        if (found != null) {
+            return found;
+        }
+        if (this.unresolved.add(account)) {
+            this.logger.warning("Treasury has no government account or player called '" + account
+                    + "', so its exam fees go to Exams' own account.");
+        }
+        return this.systemAccountId;
     }
 
-    private int lookUp(@NotNull String account) {
+    /** @return null when there is no such account; computeIfAbsent then keeps nothing */
+    private @Nullable Integer lookUp(@NotNull String account) {
         Account government = this.api.getGovernmentAccountByName(account);
         if (government != null && !government.isArchived()) {
             return government.getAccountId();
@@ -118,9 +133,6 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
         if (owner != null) {
             return this.api.resolveOrCreatePersonal(owner).getAccountId();
         }
-        // Logged once, as the answer is kept.
-        this.logger.warning("Treasury has no government account or player called '" + account
-                + "', so its exam fees go to Exams' own account.");
-        return this.systemAccountId;
+        return null;
     }
 }

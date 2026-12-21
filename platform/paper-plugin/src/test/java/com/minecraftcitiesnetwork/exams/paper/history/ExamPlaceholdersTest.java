@@ -24,8 +24,8 @@ class ExamPlaceholdersTest {
                 Rewards.EMPTY, List.of(), List.of(), List.of(new Question("Q", List.of("A"), 0, true)));
     }
 
-    private static AttemptRecord attempt(String exam, AttemptOutcome outcome, double score, Instant finished) {
-        return new AttemptRecord(PLAYER, exam, outcome, score, finished.minusSeconds(30), finished);
+    private static AttemptRecord attempt(String exam, AttemptOutcome outcome, double percent, Instant finished) {
+        return new AttemptRecord(PLAYER, exam, outcome, percent, finished.minusSeconds(30), finished);
     }
 
     /** driver: failed at 40%, then 66.6%; retake cooldown 1 hour. pilot: no cooldown. */

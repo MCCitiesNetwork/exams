@@ -13,8 +13,8 @@ class PlayerRecordTest {
     private static final UUID PLAYER = UUID.randomUUID();
     private static final Instant T0 = Instant.parse("2026-12-21T12:00:00Z");
 
-    private static AttemptRecord attempt(String exam, AttemptOutcome outcome, double score, Instant finished) {
-        return new AttemptRecord(PLAYER, exam, outcome, score, finished.minusSeconds(60), finished);
+    private static AttemptRecord attempt(String exam, AttemptOutcome outcome, double percent, Instant finished) {
+        return new AttemptRecord(PLAYER, exam, outcome, percent, finished.minusSeconds(60), finished);
     }
 
     @Test
@@ -29,12 +29,12 @@ class PlayerRecordTest {
     @Test
     void attemptsSummariseToCountBestAndTheLatestFinish() {
         PlayerRecord record = PlayerRecord.of(List.of(
-                attempt("driver", AttemptOutcome.FAILED, 0.5, T0),
-                attempt("driver", AttemptOutcome.FAILED, 0.75, T0.plusSeconds(10)),
-                attempt("pilot", AttemptOutcome.PASSED, 1.0, T0)));
+                attempt("driver", AttemptOutcome.FAILED, 50.0, T0),
+                attempt("driver", AttemptOutcome.FAILED, 75.0, T0.plusSeconds(10)),
+                attempt("pilot", AttemptOutcome.PASSED, 100.0, T0)));
         ExamRecord driver = record.exam("driver");
         Assertions.assertEquals(2, driver.attempts());
-        Assertions.assertEquals(0.75, driver.best().orElseThrow());
+        Assertions.assertEquals(75.0, driver.best().orElseThrow());
         Assertions.assertFalse(driver.passed());
         Assertions.assertEquals(T0.plusSeconds(10), driver.lastFinished().orElseThrow());
         Assertions.assertEquals(AttemptOutcome.FAILED, driver.lastOutcome().orElseThrow());
@@ -43,8 +43,8 @@ class PlayerRecordTest {
 
     @Test
     void aPassStaysPassedAfterALaterFailure() {
-        PlayerRecord record = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.PASSED, 1.0, T0)))
-                .with(attempt("driver", AttemptOutcome.FAILED, 0.1, T0.plusSeconds(5)));
+        PlayerRecord record = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.PASSED, 100.0, T0)))
+                .with(attempt("driver", AttemptOutcome.FAILED, 10.0, T0.plusSeconds(5)));
         Assertions.assertTrue(record.exam("driver").passed());
         Assertions.assertEquals(2, record.exam("driver").attempts());
     }
@@ -58,7 +58,7 @@ class PlayerRecordTest {
 
     @Test
     void theCooldownRunsFromTheLastAttemptThatDidNotPass() {
-        ExamRecord failed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.FAILED, 0.5, T0))).exam("driver");
+        ExamRecord failed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.FAILED, 50.0, T0))).exam("driver");
         Assertions.assertEquals(T0.plusSeconds(3600), RetakeRule.cooldownEnds(failed, 3600).orElseThrow());
         Assertions.assertEquals(Duration.ofSeconds(1), RetakeRule.remaining(failed, 3600, T0.plusSeconds(3599)));
         Assertions.assertEquals(Duration.ZERO, RetakeRule.remaining(failed, 3600, T0.plusSeconds(3600)));
@@ -66,10 +66,10 @@ class PlayerRecordTest {
 
     @Test
     void noCooldownAfterAPassWithoutAttemptsOrWhenTheExamHasNone() {
-        ExamRecord passed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.PASSED, 1.0, T0))).exam("driver");
+        ExamRecord passed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.PASSED, 100.0, T0))).exam("driver");
         Assertions.assertTrue(RetakeRule.cooldownEnds(passed, 3600).isEmpty());
         Assertions.assertTrue(RetakeRule.cooldownEnds(ExamRecord.NONE, 3600).isEmpty());
-        ExamRecord failed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.TIMED_OUT, 0.5, T0))).exam("driver");
+        ExamRecord failed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.TIMED_OUT, 50.0, T0))).exam("driver");
         Assertions.assertTrue(RetakeRule.cooldownEnds(failed, 0).isEmpty());
     }
 }
