@@ -1,0 +1,66 @@
+missing-response:
+  meta:
+    name: "Missing"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "One"
+      response:
+        0: "A"
+    1:
+      question: "Two"
+      response:
+        0: "A"
+answer-out-of-range:
+  meta:
+    name: "Range"
+  responses:
+    0: 3
+  questions:
+    0:
+      question: "One"
+      response:
+        0: "A"
+negative-cooldown:
+  meta:
+    name: "Cooldown"
+    retake-cooldown-seconds: -5
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "One"
+      response:
+        0: "A"
+pool-too-large:
+  meta:
+    name: "Pool"
+    questions-per-attempt: 2
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "One"
+      response:
+        0: "A"
+no-questions:
+  meta:
+    name: "Empty"
+bad-predicates:
+  meta:
+    name: "Predicates"
+    predicates:
+      karma:
+        value: 3
+      statistics:
+        statistic: "minecraft:PLAY_ONE_MINUTE"
+        value: 3
+        operator: BIGGER
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "One"
+      response:
+        0: "A"

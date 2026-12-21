@@ -1,0 +1,42 @@
+pooled:
+  meta:
+    name: "<gold>Pooled"
+    min_pass_score: 80
+    cost: 25.5
+    fee-account: "DCGovernment"
+    administrator: "Ignored"
+    refund-on-cancel: true
+    questions-per-attempt: 1
+    shuffle-answers: true
+    retake-cooldown-seconds: 86400
+    time-limit-seconds: 600
+    predicates:
+      placeholder:
+        placeholder: "%vault_eco_balance%"
+        value: "1,000"
+        operator: greater_than
+      placeholder-2:
+        placeholder: "%player_world%"
+        value: "world"
+        operator: EQUAL
+        error-message: "<red>Be in <required>, not %actual%."
+  rewards:
+    add-groups: [driver]
+    remove-groups: [immigrant]
+    clear-tracks: [professions]
+    permissions: [some.node]
+  responses:
+    0: 0
+    1: 1
+  questions:
+    0:
+      question: "Shuffled?"
+      response:
+        0: "Yes"
+        1: "No"
+    1:
+      question: "Pinned?"
+      shuffle: false
+      response:
+        0: "A"
+        1: "B"
