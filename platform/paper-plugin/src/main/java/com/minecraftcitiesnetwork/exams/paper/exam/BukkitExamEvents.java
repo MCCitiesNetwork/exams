@@ -28,9 +28,7 @@ public final class BukkitExamEvents implements ExamEvents {
 
     @Override
     public void conclude(@NotNull Attempt attempt, @NotNull AttemptOutcome outcome) {
-        Player player = this.server.getPlayer(attempt.playerId());
-        if (player != null) {
-            new ExamConcludeEvent(attempt, player, outcome).callEvent();
-        }
+        // Offline too: an attempt kept through the grace time ends while the player is away.
+        new ExamConcludeEvent(attempt, this.server.getOfflinePlayer(attempt.playerId()), outcome).callEvent();
     }
 }

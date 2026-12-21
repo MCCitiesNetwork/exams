@@ -2,24 +2,25 @@ package com.minecraftcitiesnetwork.exams.api.event;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
 import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
-import org.bukkit.entity.Player;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fired when a player finishes the last question or the time limit runs out, before rewards are
- * granted. It is not fired for cancelled or abandoned attempts.
+ * Fired once whenever an attempt ends, whatever its {@link #outcome()}: the last question answered,
+ * the time limit run out, cancelled, or abandoned. A pass fires it before rewards are granted.
+ * Always on the main thread.
  */
 public final class ExamConcludeEvent extends Event {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
     private final ExamAttempt attempt;
-    private final Player player;
+    private final OfflinePlayer player;
     private final AttemptOutcome outcome;
 
-    public ExamConcludeEvent(@NotNull ExamAttempt attempt, @NotNull Player player, @NotNull AttemptOutcome outcome) {
+    public ExamConcludeEvent(@NotNull ExamAttempt attempt, @NotNull OfflinePlayer player, @NotNull AttemptOutcome outcome) {
         this.attempt = attempt;
         this.player = player;
         this.outcome = outcome;
@@ -33,7 +34,12 @@ public final class ExamConcludeEvent extends Event {
         return this.attempt;
     }
 
-    public @NotNull Player player() {
+    /**
+     * The player who took the exam. They may be offline: an attempt kept through the disconnect
+     * grace time can time out or be abandoned while they are away. {@link OfflinePlayer#getPlayer()}
+     * gives them when online.
+     */
+    public @NotNull OfflinePlayer player() {
         return this.player;
     }
 

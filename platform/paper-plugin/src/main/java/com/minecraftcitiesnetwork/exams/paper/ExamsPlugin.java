@@ -228,7 +228,13 @@ public final class ExamsPlugin extends JavaPlugin {
     private @Nullable EconomyProvider economy(@NotNull ExamsSettings settings) {
         EconomyProvider treasury = optional("Treasury", "; trying Vault",
                 () -> TreasuryProviderFactory.create(getServer(), settings.treasuryAccount(), getLogger()));
-        return treasury != null ? treasury : optional("Vault", "", () -> VaultEconomyProvider.find(getServer()));
+        // Vault with no economy plugin behind it is not Vault failing; the caller says what is missing.
+        return treasury != null ? treasury : optional("Vault", "", false, () -> VaultEconomyProvider.find(getServer()));
+    }
+
+    /** {@link #optional(String, String, boolean, Supplier)}, where a null means the plugin did not register its API. */
+    private <T> @Nullable T optional(@NotNull String plugin, @NotNull String consequence, @NotNull Supplier<@Nullable T> factory) {
+        return optional(plugin, consequence, true, factory);
     }
 
     /**
@@ -236,14 +242,16 @@ public final class ExamsPlugin extends JavaPlugin {
      * cannot be used. Its classes load only inside {@code factory}, so a missing plugin costs nothing.
      *
      * @param consequence what happens without it, appended to the warning
+     * @param warnOnNull whether a null from {@code factory} means the plugin failed to register its API
      */
-    private <T> @Nullable T optional(@NotNull String plugin, @NotNull String consequence, @NotNull Supplier<@Nullable T> factory) {
+    private <T> @Nullable T optional(@NotNull String plugin, @NotNull String consequence, boolean warnOnNull,
+                                     @NotNull Supplier<@Nullable T> factory) {
         if (!getServer().getPluginManager().isPluginEnabled(plugin)) {
             return null;
         }
         try {
             T made = factory.get();
-            if (made == null) {
+            if (made == null && warnOnNull) {
                 getLogger().warning(plugin + " is installed but has not registered its API" + consequence);
             }
             return made;
