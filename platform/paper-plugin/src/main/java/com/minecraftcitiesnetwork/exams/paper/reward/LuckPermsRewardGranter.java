@@ -1,0 +1,60 @@
+package com.minecraftcitiesnetwork.exams.paper.reward;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
+import net.luckperms.api.LuckPerms;
+import net.luckperms.api.model.user.User;
+import net.luckperms.api.node.NodeType;
+import net.luckperms.api.node.types.InheritanceNode;
+import net.luckperms.api.node.types.PermissionNode;
+import net.luckperms.api.track.Track;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Rewards through LuckPerms, in one {@code modifyUser} so the player is saved once. Group removals
+ * take temporary memberships too, as {@code lp user ... removetemp} did. Only this class names
+ * LuckPerms types, so servers without it never load them.
+ */
+public final class LuckPermsRewardGranter implements RewardGranter {
+
+    private final LuckPerms luckPerms;
+    private final Logger logger;
+
+    public LuckPermsRewardGranter(@NotNull LuckPerms luckPerms, @NotNull Logger logger) {
+        this.luckPerms = luckPerms;
+        this.logger = logger;
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Void> grant(@NotNull UUID player, @NotNull RewardPlan plan) {
+        Set<String> leaving = new HashSet<>(plan.removeGroups());
+        for (String trackName : plan.clearTracks()) {
+            Track track = this.luckPerms.getTrackManager().getTrack(trackName);
+            if (track == null) {
+                this.logger.warning("LuckPerms has no track called '" + trackName + "' to clear");
+            } else {
+                leaving.addAll(track.getGroups());
+            }
+        }
+        // A group being added is kept even if a cleared track holds it.
+        leaving.removeAll(plan.addGroups());
+        return this.luckPerms.getUserManager().modifyUser(player, user -> apply(user, plan, leaving));
+    }
+
+    private void apply(@NotNull User user, @NotNull RewardPlan plan, @NotNull Set<String> leaving) {
+        user.data().clear(NodeType.INHERITANCE.predicate(node -> leaving.contains(node.getGroupName())));
+        for (String group : plan.addGroups()) {
+            if (this.luckPerms.getGroupManager().getGroup(group) == null) {
+                this.logger.warning("LuckPerms has no group called '" + group + "'; adding it to "
+                        + user.getUniqueId() + " anyway");
+            }
+            user.data().add(InheritanceNode.builder(group).build());
+        }
+        for (String permission : plan.permissions()) {
+            user.data().add(PermissionNode.builder(permission).build());
+        }
+    }
+}
