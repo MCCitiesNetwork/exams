@@ -581,4 +581,25 @@ class ExamServiceTest {
         Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
         Assertions.assertTrue(this.service.attemptOf(PLAYER).isEmpty());
     }
+
+    // ---- answering by letter ----
+
+    @Test
+    void aLetterAnswersTheCurrentQuestionInEitherCase() {
+        start();
+        this.service.answerLetter(PLAYER, "a");
+        this.service.answerLetter(PLAYER, "A");
+        Assertions.assertEquals(List.of(AttemptOutcome.PASSED), recorded());
+    }
+
+    @Test
+    void aLetterPastTheAnswersOrNotALetterIsRefused() {
+        start();
+        this.service.answerLetter(PLAYER, "c");
+        this.service.answerLetter(PLAYER, "ab");
+        this.service.answerLetter(PLAYER, "1");
+        Assertions.assertEquals(0, this.service.attemptOf(PLAYER).orElseThrow().questionIndex());
+        Assertions.assertEquals(3, this.players.sent.stream().filter(line -> line.contains("A to B")).count(),
+                this.players.sent.toString());
+    }
 }

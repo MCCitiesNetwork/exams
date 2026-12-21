@@ -309,6 +309,20 @@ public final class ExamService implements AnswerHandler {
         }
     }
 
+    /** {@code /exams <letter>}: answers the current question. A letter is one character, either case. */
+    public void answerLetter(@NotNull UUID player, @NotNull String letter) {
+        Active open = this.active.get(player);
+        if (open == null) {
+            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
+            return;
+        }
+        // An index no question has, so a bad letter gets the same reply as one past the answers.
+        int index = letter.length() == 1
+                ? AnswerLetters.index(letter.charAt(0)).orElse(-1)
+                : -1;
+        answer(player, open.attempt.questionIndex(), index);
+    }
+
     /** {@code /exams show}. */
     public void show(@NotNull UUID player) {
         Active open = this.active.get(player);

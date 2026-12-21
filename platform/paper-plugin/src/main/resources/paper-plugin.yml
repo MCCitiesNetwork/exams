@@ -6,4 +6,31 @@ description: Exams players take at blocks, with fees and rewards
 authors: [md5sha256, bronze]
 
 # Every permission is declared here with a description and a default.
-permissions: {}
+permissions:
+  exams.command.answer:
+    description: Answer the current question with /exams <letter>.
+    default: true
+  exams.command.list:
+    description: List the exams with /exams list.
+    default: true
+  exams.command.show:
+    description: Reopen the current question with /exams show.
+    default: true
+  exams.command.cancel:
+    description: Cancel the current exam with /exams cancel.
+    default: true
+  exams.command.history:
+    description: See your own recent attempts with /exams history.
+    default: true
+  exams.command.history.others:
+    description: See another player's recent attempts with /exams history <player>.
+    default: op
+  exams.command.create:
+    description: Make the block you look at start an exam with /exams create <exam>.
+    default: op
+  exams.command.deltrigger:
+    description: Remove an exam block with /exams deltrigger, or by breaking it.
+    default: op
+  exams.command.reload:
+    description: Reload the settings, messages and exams with /exams reload.
+    default: op
