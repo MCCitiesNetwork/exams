@@ -1,0 +1,74 @@
+package com.minecraftcitiesnetwork.exams.paper.config;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ConfigFilesTest {
+
+    @TempDir
+    Path folder;
+
+    private final List<String> warnings = new ArrayList<>();
+
+    private ConfigFiles files() {
+        return new ConfigFiles(this.folder, name -> ConfigFilesTest.class.getResourceAsStream("/" + name),
+                this.warnings::add);
+    }
+
+    @Test
+    void theBundledConfigGivesTheDefaultSettings() throws IOException {
+        ExamsSettings settings = files().load().settings();
+        Assertions.assertEquals(new ExamsSettings(5, 0, 60, "Exams"), settings);
+        Assertions.assertEquals(List.of(), this.warnings);
+    }
+
+    @Test
+    void theOperatorsFileIsWrittenOnceAndTheReferenceCopyEveryTime() throws IOException {
+        files().load();
+        Path live = this.folder.resolve("config.yml");
+        Path reference = this.folder.resolve("defaults").resolve("config.yml");
+        Files.writeString(live, "trigger-max-distance: 9\ndisconnect-grace-seconds: 30\n"
+                + "bedrock-button-max-length: 40\ntreasury-account: Fees\n");
+        Files.writeString(reference, "stale");
+        ExamsSettings settings = files().load().settings();
+        Assertions.assertEquals(new ExamsSettings(9, 30, 40, "Fees"), settings);
+        Assertions.assertTrue(Files.readString(live).contains("trigger-max-distance: 9"));
+        try (InputStream bundled = ConfigFilesTest.class.getResourceAsStream("/config.yml")) {
+            Assertions.assertNotNull(bundled);
+            Assertions.assertEquals(new String(bundled.readAllBytes(), StandardCharsets.UTF_8), Files.readString(reference));
+        }
+    }
+
+    @Test
+    void aMissingSettingWarnsAndFallsBackToItsDefault() throws IOException {
+        Files.writeString(this.folder.resolve("config.yml"), "treasury-account: Fees\n");
+        ExamsSettings settings = files().load().settings();
+        Assertions.assertEquals(5, settings.triggerMaxDistance());
+        Assertions.assertEquals(60, settings.bedrockButtonMaxLength());
+        Assertions.assertEquals(1, this.warnings.size());
+        Assertions.assertTrue(this.warnings.getFirst().contains("trigger-max-distance"), this.warnings.getFirst());
+    }
+
+    @Test
+    void aBrokenFileFailsTheLoadNamingTheFile() throws IOException {
+        Files.writeString(this.folder.resolve("config.yml"), "trigger-max-distance: [unclosed\n");
+        IOException failure = Assertions.assertThrows(IOException.class, () -> files().load());
+        Assertions.assertTrue(failure.getMessage().contains("config.yml"), failure.getMessage());
+    }
+
+    @Test
+    void theOperatorsWordingWinsAndMessagesTheyLackComeFromTheJar() throws IOException {
+        Files.writeString(this.folder.resolve("messages.yml"), "answer:\n  not-taking-exam: 'Nope'\n");
+        var messages = files().load().messages();
+        Assertions.assertEquals("Nope", messages.node("answer", "not-taking-exam").getString());
+        Assertions.assertFalse(messages.node("cancel", "cancelled").virtual());
+    }
+}

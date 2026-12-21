@@ -1,0 +1,16 @@
+# Exams settings. Player-facing text is in messages.yml; exams are in the exams folder.
+# A new version's settings are listed in defaults/config.yml, which is rewritten on every start.
+
+# How far away, in blocks, the block you look at may be for /exams create and /exams deltrigger.
+trigger-max-distance: 5
+
+# Seconds a player may be offline before their exam ends as abandoned. 0 ends it when they leave.
+disconnect-grace-seconds: 0
+
+# Bedrock buttons only fit a short label. If any answer is longer than this many visible characters,
+# the answers are listed in the form and the buttons show only their letters.
+bedrock-button-max-length: 60
+
+# With Treasury: fees for exams with no fee-account, or one Treasury does not know, go to this
+# SYSTEM account. It is created if missing.
+treasury-account: "Exams"
