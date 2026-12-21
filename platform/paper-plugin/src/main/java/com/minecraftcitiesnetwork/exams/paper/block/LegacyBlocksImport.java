@@ -1,12 +1,12 @@
-package com.minecraftcitiesnetwork.exams.paper.trigger;
+package com.minecraftcitiesnetwork.exams.paper.block;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import com.minecraftcitiesnetwork.exams.core.storage.ExamTriggerEntity;
-import com.minecraftcitiesnetwork.exams.core.storage.TriggerPosition;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockEntity;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,16 +26,16 @@ import org.jetbrains.annotations.Nullable;
  * The file is renamed to {@code <name>.imported} only after the rows are committed, so a failed
  * import runs again on the next start. Blocks: call it off the main thread.
  */
-public final class TriggersJsonImport {
+public final class LegacyBlocksImport {
 
     private static final String[] FILES = {"triggers.json", "signs.json"};
 
     private final Path folder;
-    private final TriggerStore store;
+    private final ExamBlockStore store;
     private final Supplier<Instant> clock;
     private final Consumer<String> warn;
 
-    public TriggersJsonImport(@NotNull Path folder, @NotNull TriggerStore store, @NotNull Supplier<Instant> clock,
+    public LegacyBlocksImport(@NotNull Path folder, @NotNull ExamBlockStore store, @NotNull Supplier<Instant> clock,
                               @NotNull Consumer<String> warn) {
         this.folder = folder;
         this.store = store;
@@ -61,19 +61,19 @@ public final class TriggersJsonImport {
         }
         Instant now = this.clock.get();
         // 1.x kept these in a map, so a later entry for the same position replaced an earlier one.
-        Map<TriggerPosition, ExamTriggerEntity> triggers = new LinkedHashMap<>();
+        Map<ExamBlockPosition, ExamBlockEntity> examBlocks = new LinkedHashMap<>();
         JsonArray entries = root.getAsJsonArray();
         for (int i = 0; i < entries.size(); i++) {
-            ExamTriggerEntity trigger = entry(entries.get(i), now);
-            if (trigger == null) {
+            ExamBlockEntity examBlock = entry(entries.get(i), now);
+            if (examBlock == null) {
                 this.warn.accept("Skipped entry " + (i + 1) + " of " + name + ": it is not a block position and exam name");
             } else {
-                triggers.put(trigger.position(), trigger);
+                examBlocks.put(examBlock.position(), examBlock);
             }
         }
         int inserted;
         try {
-            inserted = this.store.insertMissing(new ArrayList<>(triggers.values()));
+            inserted = this.store.insertMissing(new ArrayList<>(examBlocks.values()));
         } catch (RuntimeException ex) {
             throw new IOException("The exam blocks in " + name + " could not be stored; the import runs again on the next start", ex);
         }
@@ -91,12 +91,12 @@ public final class TriggersJsonImport {
         return null;
     }
 
-    private static @Nullable ExamTriggerEntity entry(@NotNull JsonElement element, @NotNull Instant now) {
+    private static @Nullable ExamBlockEntity entry(@NotNull JsonElement element, @NotNull Instant now) {
         try {
             JsonObject entry = element.getAsJsonObject();
             JsonObject position = entry.getAsJsonObject("position");
             String examId = entry.get("examName").getAsString();
-            return new ExamTriggerEntity(UUID.fromString(position.get("world").getAsString()), position.get("x").getAsInt(),
+            return new ExamBlockEntity(UUID.fromString(position.get("world").getAsString()), position.get("x").getAsInt(),
                     position.get("y").getAsInt(), position.get("z").getAsInt(), examId, now);
         } catch (RuntimeException ex) {
             // Gson throws IllegalStateException, ClassCastException or NullPointerException for a wrong

@@ -165,7 +165,7 @@ public final class ExamService implements AnswerHandler {
     public @NotNull CompletableFuture<StartResult> start(@NotNull UUID player, @NotNull String examId) {
         ExamDefinition exam = this.exams.get().get(examId);
         if (exam == null) {
-            send(player, MessageKeys.TRIGGER_UNKNOWN_EXAM, MessageContainer.value("exam", examId));
+            send(player, MessageKeys.BLOCK_UNKNOWN_EXAM, MessageContainer.value("exam", examId));
             return done(new StartResult.UnknownExam());
         }
         Active open = this.active.get(player);

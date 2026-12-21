@@ -34,7 +34,7 @@ public final class ExamsDatabase implements AutoCloseable {
         // Registered before the mappers: MyBatis has no UUID handler, and addMapper fails without one.
         configuration.getTypeHandlerRegistry().register(UUID.class, JdbcType.OTHER, UUIDAsBin16Handler.class);
         // Every mapper is registered here, by hand.
-        configuration.addMapper(SqliteExamTriggerMapper.class);
+        configuration.addMapper(SqliteExamBlockMapper.class);
         configuration.addMapper(SqliteExamAttemptMapper.class);
         this.sessionFactory = new SqlSessionFactoryBuilder().build(configuration);
     }

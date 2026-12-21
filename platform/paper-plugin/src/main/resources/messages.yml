@@ -90,13 +90,13 @@ history:
     cancelled: '<gray>cancelled'
     abandoned: '<gray>abandoned'
 
-trigger:
+block:
   # <exam>
   created: '<prefix> <green>This block now starts <gold><exam></gold>.'
   already-exists: '<prefix> <red>That block already starts an exam.'
   # <distance>
   no-block: '<prefix> <red>Look at a block within <white><distance></white> blocks.'
-  not-a-trigger: '<prefix> <red>That block does not start an exam.'
+  not-an-exam-block: '<prefix> <red>That block does not start an exam.'
   removed: '<prefix> <green>The exam block was removed.'
   # <exam>
   unknown-exam: '<prefix> <red>There is no exam called <white><exam></white>.'

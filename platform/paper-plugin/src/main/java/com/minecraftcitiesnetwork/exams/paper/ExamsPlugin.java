@@ -32,9 +32,9 @@ import com.minecraftcitiesnetwork.exams.paper.screen.DialogClickListener;
 import com.minecraftcitiesnetwork.exams.paper.screen.FloodgateForms;
 import com.minecraftcitiesnetwork.exams.paper.screen.NoBedrockForms;
 import com.minecraftcitiesnetwork.exams.paper.screen.QuestionScreens;
-import com.minecraftcitiesnetwork.exams.paper.trigger.SqlTriggerStore;
-import com.minecraftcitiesnetwork.exams.paper.trigger.TriggerService;
-import com.minecraftcitiesnetwork.exams.paper.trigger.TriggersJsonImport;
+import com.minecraftcitiesnetwork.exams.paper.block.SqlExamBlockStore;
+import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
+import com.minecraftcitiesnetwork.exams.paper.block.LegacyBlocksImport;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
@@ -105,15 +105,15 @@ public final class ExamsPlugin extends JavaPlugin {
 
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
-        SqlTriggerStore triggerStore = new SqlTriggerStore(this.database);
-        TriggerService triggers = new TriggerService(triggerStore, this.io, mainThread(), Instant::now);
+        SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
+        ExamBlockService examBlocks = new ExamBlockService(blockStore, this.io, mainThread(), Instant::now);
         try {
             this.database.migrate();
-            int imported = new TriggersJsonImport(getDataFolder().toPath(), triggerStore, Instant::now, getLogger()::warning).run();
+            int imported = new LegacyBlocksImport(getDataFolder().toPath(), blockStore, Instant::now, getLogger()::warning).run();
             if (imported > 0) {
                 getLogger().info("Imported " + imported + " exam blocks from 1.x");
             }
-            triggers.load();
+            examBlocks.load();
         } catch (SQLException | IOException | RuntimeException ex) {
             disable("Could not open the exam database: " + ex.getMessage(), ex);
             return;
@@ -132,7 +132,7 @@ public final class ExamsPlugin extends JavaPlugin {
                 rewards, history, new AttemptFactory(RandomGenerator.getDefault()), mainThread(), Instant::now, getLogger());
         this.examService = service;
 
-        plugins.registerEvents(new ExamListener(service, triggers, history, getLogger()), this);
+        plugins.registerEvents(new ExamListener(service, examBlocks, history, getLogger()), this);
         plugins.registerEvents(new DialogClickListener(service), this);
         // After a reload of the plugin, players already online have no record yet.
         for (Player player : getServer().getOnlinePlayers()) {
@@ -143,7 +143,7 @@ public final class ExamsPlugin extends JavaPlugin {
                     id -> Optional.ofNullable(this.exams.get().get(id)).map(ExamDefinition::retakeCooldownSeconds),
                     Instant::now), getPluginMeta().getVersion());
         }
-        registerCommand(new ExamsCommand.Dependencies(service, triggers, history, this.exams::get, this.settings::get,
+        registerCommand(new ExamsCommand.Dependencies(service, examBlocks, history, this.exams::get, this.settings::get,
                 this.messages, this::reload, getLogger()));
         getLogger().info("Loaded " + this.exams.get().size() + " exams");
     }

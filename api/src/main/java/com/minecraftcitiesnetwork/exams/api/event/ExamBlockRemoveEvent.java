@@ -8,7 +8,7 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired before an exam block is removed, by command or by breaking it. Cancelling it keeps the block. */
-public final class ExamTriggerRemoveEvent extends Event implements Cancellable {
+public final class ExamBlockRemoveEvent extends Event implements Cancellable {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
@@ -17,7 +17,7 @@ public final class ExamTriggerRemoveEvent extends Event implements Cancellable {
     private final String examId;
     private boolean cancelled;
 
-    public ExamTriggerRemoveEvent(@NotNull Block block, @NotNull Player player, @NotNull String examId) {
+    public ExamBlockRemoveEvent(@NotNull Block block, @NotNull Player player, @NotNull String examId) {
         this.block = block;
         this.player = player;
         this.examId = examId;

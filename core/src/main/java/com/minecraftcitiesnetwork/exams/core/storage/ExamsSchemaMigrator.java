@@ -10,7 +10,7 @@ public final class ExamsSchemaMigrator extends SchemaMigrator {
 
     /** Adding a migration means adding the V*.sql file and a step here. The list is not discovered. */
     public static final List<MigrationStep> MIGRATIONS = List.of(
-            new MigrationStep(1, "exam triggers", "V1__exam_triggers.sql"),
+            new MigrationStep(1, "exam blocks", "V1__exam_blocks.sql"),
             new MigrationStep(2, "exam attempts", "V2__exam_attempts.sql")
     );
 

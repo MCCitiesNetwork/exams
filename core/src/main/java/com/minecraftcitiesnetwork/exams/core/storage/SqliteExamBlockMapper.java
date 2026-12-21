@@ -11,20 +11,20 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.jetbrains.annotations.NotNull;
 
-public interface SqliteExamTriggerMapper extends ExamTriggerMapper {
+public interface SqliteExamBlockMapper extends ExamBlockMapper {
 
     @Override
     @Insert("""
-            INSERT INTO ExamTrigger (worldUuid, x, y, z, examId, createdTime)
-            VALUES (#{trigger.worldUuid}, #{trigger.x}, #{trigger.y}, #{trigger.z}, #{trigger.examId},
-                    #{trigger.createdTime})
+            INSERT INTO ExamBlock (worldUuid, x, y, z, examId, createdTime)
+            VALUES (#{examBlock.worldUuid}, #{examBlock.x}, #{examBlock.y}, #{examBlock.z}, #{examBlock.examId},
+                    #{examBlock.createdTime})
             """)
-    int insert(@Param("trigger") @NotNull ExamTriggerEntity trigger);
+    int insert(@Param("examBlock") @NotNull ExamBlockEntity examBlock);
 
     @Override
     @Select("""
             SELECT worldUuid, x, y, z, examId, createdTime
-            FROM ExamTrigger
+            FROM ExamBlock
             """)
     @ConstructorArgs({
             @Arg(column = "worldUuid", javaType = UUID.class),
@@ -34,11 +34,11 @@ public interface SqliteExamTriggerMapper extends ExamTriggerMapper {
             @Arg(column = "examId", javaType = String.class),
             @Arg(column = "createdTime", javaType = Instant.class)
     })
-    @NotNull List<ExamTriggerEntity> selectAll();
+    @NotNull List<ExamBlockEntity> selectAll();
 
     @Override
     @Delete("""
-            DELETE FROM ExamTrigger
+            DELETE FROM ExamBlock
             WHERE worldUuid = #{worldUuid}
             AND x = #{x}
             AND y = #{y}

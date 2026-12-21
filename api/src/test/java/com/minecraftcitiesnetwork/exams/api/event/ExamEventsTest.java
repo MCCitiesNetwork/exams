@@ -15,8 +15,8 @@ class ExamEventsTest {
         List<HandlerList> lists = List.of(
                 ExamCommenceEvent.getHandlerList(),
                 ExamConcludeEvent.getHandlerList(),
-                ExamTriggerCreateEvent.getHandlerList(),
-                ExamTriggerRemoveEvent.getHandlerList());
+                ExamBlockCreateEvent.getHandlerList(),
+                ExamBlockRemoveEvent.getHandlerList());
         Set<HandlerList> distinct = new HashSet<>(lists);
         Assertions.assertEquals(lists.size(), distinct.size());
     }

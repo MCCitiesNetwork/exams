@@ -1,11 +1,11 @@
 package com.minecraftcitiesnetwork.exams.paper.exam;
 
-import com.minecraftcitiesnetwork.exams.api.event.ExamTriggerRemoveEvent;
-import com.minecraftcitiesnetwork.exams.core.storage.TriggerPosition;
+import com.minecraftcitiesnetwork.exams.api.event.ExamBlockRemoveEvent;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import com.minecraftcitiesnetwork.exams.paper.command.ExamsPermissions;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
-import com.minecraftcitiesnetwork.exams.paper.trigger.Positions;
-import com.minecraftcitiesnetwork.exams.paper.trigger.TriggerService;
+import com.minecraftcitiesnetwork.exams.paper.block.Positions;
+import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -30,14 +30,14 @@ import org.jetbrains.annotations.NotNull;
 public final class ExamListener implements Listener {
 
     private final ExamService exams;
-    private final TriggerService triggers;
+    private final ExamBlockService examBlocks;
     private final HistoryService history;
     private final Logger logger;
 
-    public ExamListener(@NotNull ExamService exams, @NotNull TriggerService triggers, @NotNull HistoryService history,
+    public ExamListener(@NotNull ExamService exams, @NotNull ExamBlockService examBlocks, @NotNull HistoryService history,
                         @NotNull Logger logger) {
         this.exams = exams;
-        this.triggers = triggers;
+        this.examBlocks = examBlocks;
         this.history = history;
         this.logger = logger;
     }
@@ -49,7 +49,7 @@ public final class ExamListener implements Listener {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND || block == null) {
             return;
         }
-        Optional<String> examId = this.triggers.examAt(Positions.of(block));
+        Optional<String> examId = this.examBlocks.examAt(Positions.of(block));
         if (examId.isEmpty()) {
             return;
         }
@@ -63,24 +63,24 @@ public final class ExamListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(@NotNull BlockBreakEvent event) {
-        TriggerPosition position = Positions.of(event.getBlock());
-        Optional<String> examId = this.triggers.examAt(position);
+        ExamBlockPosition position = Positions.of(event.getBlock());
+        Optional<String> examId = this.examBlocks.examAt(position);
         if (examId.isEmpty()) {
             return;
         }
         Player player = event.getPlayer();
-        if (!player.hasPermission(ExamsPermissions.DELTRIGGER)) {
+        if (!player.hasPermission(ExamsPermissions.REMOVE)) {
             event.setCancelled(true);
             return;
         }
-        ExamTriggerRemoveEvent remove = new ExamTriggerRemoveEvent(event.getBlock(), player, examId.get());
+        ExamBlockRemoveEvent remove = new ExamBlockRemoveEvent(event.getBlock(), player, examId.get());
         player.getServer().getPluginManager().callEvent(remove);
         if (remove.isCancelled()) {
             event.setCancelled(true);
             return;
         }
-        this.triggers.remove(position).thenAccept(result -> {
-            if (result instanceof TriggerService.RemoveResult.Failed failed) {
+        this.examBlocks.remove(position).thenAccept(result -> {
+            if (result instanceof ExamBlockService.RemoveResult.Failed failed) {
                 this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
                         + "back in memory and starts " + examId.get() + " again", failed.cause());
             }

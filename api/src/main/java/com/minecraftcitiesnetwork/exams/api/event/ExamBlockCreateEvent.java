@@ -8,7 +8,7 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired before an exam block is created. Cancelling it leaves the block as it was. */
-public final class ExamTriggerCreateEvent extends Event implements Cancellable {
+public final class ExamBlockCreateEvent extends Event implements Cancellable {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
@@ -17,7 +17,7 @@ public final class ExamTriggerCreateEvent extends Event implements Cancellable {
     private final String examId;
     private boolean cancelled;
 
-    public ExamTriggerCreateEvent(@NotNull Block block, @NotNull Player player, @NotNull String examId) {
+    public ExamBlockCreateEvent(@NotNull Block block, @NotNull Player player, @NotNull String examId) {
         this.block = block;
         this.player = player;
         this.examId = examId;

@@ -23,7 +23,7 @@ in `buildSrc/src/main/kotlin/exams-shared-relocation.gradle.kts`.
 | `core` | No Paper types: exam files, attempts, requirements, history, SQLite storage | no |
 | `platform:paper-plugin` | Everything that needs a server, by feature under `com.minecraftcitiesnetwork.exams.paper` | no |
 
-In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms), `trigger` (exam blocks), `history`
+In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms), `block` (exam blocks), `history`
 (records, PlaceholderAPI), `screen` (dialogs, Bedrock forms), `exam` (the flow), `command`, `i18n`.
 
 ## Rules

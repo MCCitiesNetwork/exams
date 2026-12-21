@@ -37,23 +37,23 @@ class ExamsDatabaseTest {
 
     @Test
     void migratingAgainChangesNothing() throws SQLException {
-        insertTrigger(new ExamTriggerEntity(UUID.randomUUID(), 1, 64, -3, "driver", T0));
+        insertBlock(new ExamBlockEntity(UUID.randomUUID(), 1, 64, -3, "driver", T0));
         this.database.migrate();
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            Assertions.assertEquals(1, session.triggerMapper().selectAll().size());
+            Assertions.assertEquals(1, session.blockMapper().selectAll().size());
         }
     }
 
     @Test
     void anExamBlockIsStoredReadAndDeleted() {
         UUID world = UUID.randomUUID();
-        ExamTriggerEntity trigger = new ExamTriggerEntity(world, -120, 70, 4500, "driver", T0);
-        insertTrigger(trigger);
+        ExamBlockEntity examBlock = new ExamBlockEntity(world, -120, 70, 4500, "driver", T0);
+        insertBlock(examBlock);
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            Assertions.assertEquals(List.of(trigger), session.triggerMapper().selectAll());
-            Assertions.assertEquals(1, session.triggerMapper().delete(world, -120, 70, 4500));
-            Assertions.assertEquals(0, session.triggerMapper().delete(world, -120, 70, 4500));
-            Assertions.assertEquals(List.of(), session.triggerMapper().selectAll());
+            Assertions.assertEquals(List.of(examBlock), session.blockMapper().selectAll());
+            Assertions.assertEquals(1, session.blockMapper().delete(world, -120, 70, 4500));
+            Assertions.assertEquals(0, session.blockMapper().delete(world, -120, 70, 4500));
+            Assertions.assertEquals(List.of(), session.blockMapper().selectAll());
         }
     }
 
@@ -75,9 +75,9 @@ class ExamsDatabaseTest {
         }
     }
 
-    private void insertTrigger(ExamTriggerEntity trigger) {
+    private void insertBlock(ExamBlockEntity examBlock) {
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            Assertions.assertEquals(1, session.triggerMapper().insert(trigger));
+            Assertions.assertEquals(1, session.blockMapper().insert(examBlock));
         }
     }
 }

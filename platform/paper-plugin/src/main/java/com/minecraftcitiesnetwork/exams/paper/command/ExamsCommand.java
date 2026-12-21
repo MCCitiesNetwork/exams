@@ -1,19 +1,19 @@
 package com.minecraftcitiesnetwork.exams.paper.command;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
-import com.minecraftcitiesnetwork.exams.api.event.ExamTriggerCreateEvent;
-import com.minecraftcitiesnetwork.exams.api.event.ExamTriggerRemoveEvent;
+import com.minecraftcitiesnetwork.exams.api.event.ExamBlockCreateEvent;
+import com.minecraftcitiesnetwork.exams.api.event.ExamBlockRemoveEvent;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
-import com.minecraftcitiesnetwork.exams.core.storage.TriggerPosition;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
 import com.minecraftcitiesnetwork.exams.paper.economy.ExamFees;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
 import com.minecraftcitiesnetwork.exams.paper.screen.ExamText;
-import com.minecraftcitiesnetwork.exams.paper.trigger.Positions;
-import com.minecraftcitiesnetwork.exams.paper.trigger.TriggerService;
+import com.minecraftcitiesnetwork.exams.paper.block.Positions;
+import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import com.minecraftcitiesnetwork.pluginInfrastructure.util.CurrencyFormatter;
 import com.mojang.brigadier.Command;
@@ -59,7 +59,7 @@ public final class ExamsCommand {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     /** What the command works with. */
-    public record Dependencies(@NotNull ExamService exams, @NotNull TriggerService triggers, @NotNull HistoryService history,
+    public record Dependencies(@NotNull ExamService exams, @NotNull ExamBlockService examBlocks, @NotNull HistoryService history,
                                @NotNull Supplier<Map<String, ExamDefinition>> definitions,
                                @NotNull Supplier<ExamsSettings> settings, @NotNull MessageContainer messages,
                                @NotNull Supplier<CompletableFuture<ReloadResult>> reload, @NotNull Logger logger) {
@@ -105,8 +105,8 @@ public final class ExamsCommand {
                                 })
                                 .executes(context -> asPlayer(context, deps,
                                         player -> create(player, StringArgumentType.getString(context, EXAM), deps)))))
-                .then(Commands.literal("deltrigger")
-                        .requires(source -> source.getSender().hasPermission(ExamsPermissions.DELTRIGGER))
+                .then(Commands.literal("remove")
+                        .requires(source -> source.getSender().hasPermission(ExamsPermissions.REMOVE))
                         .executes(context -> asPlayer(context, deps, player -> delete(player, deps))))
                 .then(Commands.literal("reload")
                         .requires(source -> source.getSender().hasPermission(ExamsPermissions.RELOAD))
@@ -191,29 +191,29 @@ public final class ExamsCommand {
         MessageContainer messages = deps.messages();
         ExamDefinition exam = deps.definitions().get().get(examId);
         if (exam == null) {
-            player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_UNKNOWN_EXAM, MessageContainer.value("exam", examId)));
+            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_UNKNOWN_EXAM, MessageContainer.value("exam", examId)));
             return;
         }
         Block block = target(player, deps);
         if (block == null) {
             return;
         }
-        TriggerPosition position = Positions.of(block);
-        if (deps.triggers().examAt(position).isPresent()) {
-            player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_ALREADY_EXISTS));
+        ExamBlockPosition position = Positions.of(block);
+        if (deps.examBlocks().examAt(position).isPresent()) {
+            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
             return;
         }
-        ExamTriggerCreateEvent event = new ExamTriggerCreateEvent(block, player, examId);
+        ExamBlockCreateEvent event = new ExamBlockCreateEvent(block, player, examId);
         player.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
-            player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_BLOCKED));
+            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
             return;
         }
-        deps.triggers().create(position, examId).thenAccept(result -> player.sendMessage(switch (result) {
-            case TriggerService.CreateResult.Created ignored -> messages.messageFor(MessageKeys.TRIGGER_CREATED,
+        deps.examBlocks().create(position, examId).thenAccept(result -> player.sendMessage(switch (result) {
+            case ExamBlockService.CreateResult.Created ignored -> messages.messageFor(MessageKeys.BLOCK_CREATED,
                     MessageContainer.markup("exam", ExamText.of(exam.name())));
-            case TriggerService.CreateResult.AlreadyExists ignored -> messages.messageFor(MessageKeys.TRIGGER_ALREADY_EXISTS);
-            case TriggerService.CreateResult.Failed failed -> {
+            case ExamBlockService.CreateResult.AlreadyExists ignored -> messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS);
+            case ExamBlockService.CreateResult.Failed failed -> {
                 deps.logger().log(Level.SEVERE, "Could not store the exam block at " + position, failed.cause());
                 yield messages.messageFor(MessageKeys.COMMON_ERROR);
             }
@@ -226,28 +226,28 @@ public final class ExamsCommand {
         if (block == null) {
             return;
         }
-        TriggerPosition position = Positions.of(block);
-        String examId = deps.triggers().examAt(position).orElse(null);
+        ExamBlockPosition position = Positions.of(block);
+        String examId = deps.examBlocks().examAt(position).orElse(null);
         if (examId == null) {
-            player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_NOT_A_TRIGGER));
+            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
             return;
         }
-        ExamTriggerRemoveEvent event = new ExamTriggerRemoveEvent(block, player, examId);
+        ExamBlockRemoveEvent event = new ExamBlockRemoveEvent(block, player, examId);
         player.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
-            player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_BLOCKED));
+            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
             return;
         }
         // As in 1.x, the block that started the exam goes too; the row is deleted after.
-        CompletableFuture<TriggerService.RemoveResult> removing = deps.triggers().remove(position);
+        CompletableFuture<ExamBlockService.RemoveResult> removing = deps.examBlocks().remove(position);
         block.setType(Material.AIR);
         removing.thenAccept(result -> {
             switch (result) {
-                case TriggerService.RemoveResult.Removed ignored ->
-                        player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_REMOVED));
-                case TriggerService.RemoveResult.NotATrigger ignored ->
-                        player.sendMessage(messages.messageFor(MessageKeys.TRIGGER_NOT_A_TRIGGER));
-                case TriggerService.RemoveResult.Failed failed -> {
+                case ExamBlockService.RemoveResult.Removed ignored ->
+                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_REMOVED));
+                case ExamBlockService.RemoveResult.NotAnExamBlock ignored ->
+                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
+                case ExamBlockService.RemoveResult.Failed failed -> {
                     deps.logger().log(Level.SEVERE, "Could not delete the exam block at " + position, failed.cause());
                     player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
                 }
@@ -257,10 +257,10 @@ public final class ExamsCommand {
 
     /** The block the player looks at, or null after telling them there is none in reach. */
     private static @Nullable Block target(@NotNull Player player, @NotNull Dependencies deps) {
-        int distance = deps.settings().get().triggerMaxDistance();
+        int distance = deps.settings().get().blockMaxDistance();
         Block block = player.getTargetBlockExact(distance);
         if (block == null || block.getType().isAir()) {
-            player.sendMessage(deps.messages().messageFor(MessageKeys.TRIGGER_NO_BLOCK,
+            player.sendMessage(deps.messages().messageFor(MessageKeys.BLOCK_NO_BLOCK,
                     MessageContainer.value("distance", String.valueOf(distance))));
             return null;
         }

@@ -1,8 +1,8 @@
 # Exams settings. Player-facing text is in messages.yml; exams are in the exams folder.
 # A new version's settings are listed in defaults/config.yml, which is rewritten on every start.
 
-# How far away, in blocks, the block you look at may be for /exams create and /exams deltrigger.
-trigger-max-distance: 5
+# How far away, in blocks, the block you look at may be for /exams create and /exams remove.
+block-max-distance: 5
 
 # Seconds a player may be offline before their exam ends as abandoned. 0 ends it when they leave.
 disconnect-grace-seconds: 0

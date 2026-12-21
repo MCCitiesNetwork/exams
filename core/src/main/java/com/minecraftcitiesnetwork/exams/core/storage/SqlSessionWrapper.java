@@ -12,8 +12,8 @@ public final class SqlSessionWrapper implements AutoCloseable {
         this.session = session;
     }
 
-    public @NotNull ExamTriggerMapper triggerMapper() {
-        return this.session.getMapper(SqliteExamTriggerMapper.class);
+    public @NotNull ExamBlockMapper blockMapper() {
+        return this.session.getMapper(SqliteExamBlockMapper.class);
     }
 
     public @NotNull ExamAttemptMapper attemptMapper() {

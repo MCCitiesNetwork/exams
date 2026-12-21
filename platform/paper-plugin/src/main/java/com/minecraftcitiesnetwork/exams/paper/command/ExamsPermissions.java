@@ -11,7 +11,7 @@ public final class ExamsPermissions {
     public static final String HISTORY_OTHERS = "exams.command.history.others";
     public static final String CREATE = "exams.command.create";
     /** Also lets a player break an exam block. */
-    public static final String DELTRIGGER = "exams.command.deltrigger";
+    public static final String REMOVE = "exams.command.remove";
     public static final String RELOAD = "exams.command.reload";
 
     private ExamsPermissions() {

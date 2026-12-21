@@ -35,12 +35,12 @@ class ConfigFilesTest {
         files().load();
         Path live = this.folder.resolve("config.yml");
         Path reference = this.folder.resolve("defaults").resolve("config.yml");
-        Files.writeString(live, "trigger-max-distance: 9\ndisconnect-grace-seconds: 30\n"
+        Files.writeString(live, "block-max-distance: 9\ndisconnect-grace-seconds: 30\n"
                 + "bedrock-button-max-length: 40\ntreasury-account: Fees\n");
         Files.writeString(reference, "stale");
         ExamsSettings settings = files().load().settings();
         Assertions.assertEquals(new ExamsSettings(9, 30, 40, "Fees"), settings);
-        Assertions.assertTrue(Files.readString(live).contains("trigger-max-distance: 9"));
+        Assertions.assertTrue(Files.readString(live).contains("block-max-distance: 9"));
         try (InputStream bundled = ConfigFilesTest.class.getResourceAsStream("/config.yml")) {
             Assertions.assertNotNull(bundled);
             Assertions.assertEquals(new String(bundled.readAllBytes(), StandardCharsets.UTF_8), Files.readString(reference));
@@ -51,15 +51,15 @@ class ConfigFilesTest {
     void aMissingSettingWarnsAndFallsBackToItsDefault() throws IOException {
         Files.writeString(this.folder.resolve("config.yml"), "treasury-account: Fees\n");
         ExamsSettings settings = files().load().settings();
-        Assertions.assertEquals(5, settings.triggerMaxDistance());
+        Assertions.assertEquals(5, settings.blockMaxDistance());
         Assertions.assertEquals(60, settings.bedrockButtonMaxLength());
         Assertions.assertEquals(1, this.warnings.size());
-        Assertions.assertTrue(this.warnings.getFirst().contains("trigger-max-distance"), this.warnings.getFirst());
+        Assertions.assertTrue(this.warnings.getFirst().contains("block-max-distance"), this.warnings.getFirst());
     }
 
     @Test
     void aBrokenFileFailsTheLoadNamingTheFile() throws IOException {
-        Files.writeString(this.folder.resolve("config.yml"), "trigger-max-distance: [unclosed\n");
+        Files.writeString(this.folder.resolve("config.yml"), "block-max-distance: [unclosed\n");
         IOException failure = Assertions.assertThrows(IOException.class, () -> files().load());
         Assertions.assertTrue(failure.getMessage().contains("config.yml"), failure.getMessage());
     }

@@ -52,8 +52,8 @@ permissions:
   exams.command.create:
     description: Make the block you look at start an exam with /exams create <exam>.
     default: op
-  exams.command.deltrigger:
-    description: Remove an exam block with /exams deltrigger, or by breaking it.
+  exams.command.remove:
+    description: Remove an exam block with /exams remove, or by breaking it.
     default: op
   exams.command.reload:
     description: Reload the settings, messages and exams with /exams reload.
