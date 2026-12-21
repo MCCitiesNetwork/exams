@@ -52,7 +52,7 @@ public final class ExamPlaceholders {
         ExamRecord exam = record.get().exam(examId);
         return switch (kind) {
             case "passed" -> String.valueOf(exam.passed() || hasPermission.test(RewardPlan.examNode(examId)));
-            case "best" -> String.valueOf(Math.round(exam.best().orElse(0)));
+            case "best" -> exam.best().isPresent() ? String.valueOf(Math.round(exam.best().getAsDouble())) : "";
             case "attempts" -> String.valueOf(exam.attempts());
             default -> String.valueOf(roundedUp(RetakeRule.remaining(exam, cooldown.get(), this.clock.get())));
         };

@@ -44,9 +44,9 @@ class ExamPlaceholdersTest {
     }
 
     @Test
-    void bestIsAWholePercentAndZeroWithoutAScoredAttempt() {
+    void bestIsAWholePercentAndEmptyWithoutAScoredAttempt() {
         Assertions.assertEquals("67", value("best_driver", Set.of()));
-        Assertions.assertEquals("0", value("best_pilot", Set.of()));
+        Assertions.assertEquals("", value("best_pilot", Set.of()));
     }
 
     @Test
