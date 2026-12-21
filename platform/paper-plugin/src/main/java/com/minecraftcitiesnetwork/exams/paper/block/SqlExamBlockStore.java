@@ -52,9 +52,9 @@ public final class SqlExamBlockStore implements ExamBlockStore {
     }
 
     @Override
-    public boolean delete(@NotNull ExamBlockPosition position) {
+    public void delete(@NotNull ExamBlockPosition position) {
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            return session.blockMapper().delete(position.worldUuid(), position.x(), position.y(), position.z()) > 0;
+            session.blockMapper().delete(position.worldUuid(), position.x(), position.y(), position.z());
         }
     }
 }

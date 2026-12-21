@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -14,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Which blocks start which exam. Lookups are from memory, since every block click asks. Changes
  * take effect in memory at once and are written on the IO executor; a failed write is undone, so
- * memory never claims what the database lacks. Results complete on the main thread. Firing the
- * create and remove events is the caller's job, before calling here.
+ * memory never claims what the database lacks. Results complete on the main thread; a refusal
+ * completes at once, before anything changes. Call on the main thread.
  */
 public final class ExamBlockService {
 
@@ -23,7 +24,11 @@ public final class ExamBlockService {
         record Created() implements CreateResult {
         }
 
-        record AlreadyExists(@NotNull String examId) implements CreateResult {
+        record AlreadyExists() implements CreateResult {
+        }
+
+        /** A listener cancelled {@code ExamBlockCreateEvent}. */
+        record Cancelled() implements CreateResult {
         }
 
         record Failed(@NotNull Throwable cause) implements CreateResult {
@@ -31,10 +36,14 @@ public final class ExamBlockService {
     }
 
     public sealed interface RemoveResult {
-        record Removed(@NotNull String examId) implements RemoveResult {
+        record Removed() implements RemoveResult {
         }
 
         record NotAnExamBlock() implements RemoveResult {
+        }
+
+        /** A listener cancelled {@code ExamBlockRemoveEvent}. */
+        record Cancelled() implements RemoveResult {
         }
 
         record Failed(@NotNull Throwable cause) implements RemoveResult {
@@ -43,13 +52,15 @@ public final class ExamBlockService {
 
     private final Map<ExamBlockPosition, String> index = new ConcurrentHashMap<>();
     private final ExamBlockStore store;
+    private final ExamBlockEvents events;
     private final Executor io;
     private final Executor mainThread;
     private final Supplier<Instant> clock;
 
-    public ExamBlockService(@NotNull ExamBlockStore store, @NotNull Executor io, @NotNull Executor mainThread,
-                          @NotNull Supplier<Instant> clock) {
+    public ExamBlockService(@NotNull ExamBlockStore store, @NotNull ExamBlockEvents events, @NotNull Executor io,
+                            @NotNull Executor mainThread, @NotNull Supplier<Instant> clock) {
         this.store = store;
+        this.events = events;
         this.io = io;
         this.mainThread = mainThread;
         this.clock = clock;
@@ -69,11 +80,15 @@ public final class ExamBlockService {
         return Optional.ofNullable(this.index.get(position));
     }
 
-    public @NotNull CompletableFuture<CreateResult> create(@NotNull ExamBlockPosition position, @NotNull String examId) {
-        String existing = this.index.putIfAbsent(position, examId);
-        if (existing != null) {
-            return CompletableFuture.completedFuture(new CreateResult.AlreadyExists(existing));
+    public @NotNull CompletableFuture<CreateResult> create(@NotNull ExamBlockPosition position, @NotNull UUID player,
+                                                           @NotNull String examId) {
+        if (this.index.containsKey(position)) {
+            return CompletableFuture.completedFuture(new CreateResult.AlreadyExists());
         }
+        if (!this.events.allowCreate(position, player, examId)) {
+            return CompletableFuture.completedFuture(new CreateResult.Cancelled());
+        }
+        this.index.put(position, examId);
         ExamBlockEntity row = new ExamBlockEntity(position.worldUuid(), position.x(), position.y(), position.z(),
                 examId, this.clock.get());
         return CompletableFuture.runAsync(() -> this.store.insert(row), this.io)
@@ -86,15 +101,19 @@ public final class ExamBlockService {
                 }, this.mainThread);
     }
 
-    public @NotNull CompletableFuture<RemoveResult> remove(@NotNull ExamBlockPosition position) {
-        String examId = this.index.remove(position);
+    public @NotNull CompletableFuture<RemoveResult> remove(@NotNull ExamBlockPosition position, @NotNull UUID player) {
+        String examId = this.index.get(position);
         if (examId == null) {
             return CompletableFuture.completedFuture(new RemoveResult.NotAnExamBlock());
         }
+        if (!this.events.allowRemove(position, player, examId)) {
+            return CompletableFuture.completedFuture(new RemoveResult.Cancelled());
+        }
+        this.index.remove(position);
         return CompletableFuture.runAsync(() -> this.store.delete(position), this.io)
                 .handleAsync((ignored, failure) -> {
                     if (failure == null) {
-                        return (RemoveResult) new RemoveResult.Removed(examId);
+                        return (RemoveResult) new RemoveResult.Removed();
                     }
                     this.index.putIfAbsent(position, examId);
                     return new RemoveResult.Failed(failure);

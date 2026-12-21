@@ -19,7 +19,7 @@ public final class DialogClickListener implements Listener {
     public void onClick(@NotNull PlayerCustomClickEvent event) {
         if (event.getCommonConnection() instanceof PlayerGameConnection connection) {
             DialogClickKeys.parseAnswer(event.getIdentifier())
-                    .ifPresent(click -> this.answers.answer(connection.getPlayer(), click.questionIndex(), click.answerIndex()));
+                    .ifPresent(click -> this.answers.answer(connection.getPlayer().getUniqueId(), click.questionIndex(), click.answerIndex()));
         }
     }
 }

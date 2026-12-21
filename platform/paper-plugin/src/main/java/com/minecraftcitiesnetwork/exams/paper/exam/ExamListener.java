@@ -1,13 +1,15 @@
 package com.minecraftcitiesnetwork.exams.paper.exam;
 
-import com.minecraftcitiesnetwork.exams.api.event.ExamBlockRemoveEvent;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import com.minecraftcitiesnetwork.exams.paper.command.ExamsPermissions;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
 import com.minecraftcitiesnetwork.exams.paper.block.Positions;
 import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.block.Block;
@@ -29,6 +31,9 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ExamListener implements Listener {
 
+    private static final Duration CLICK_WINDOW = Duration.ofMillis(500);
+
+    private final ClickDebounce clicks = new ClickDebounce(CLICK_WINDOW, Instant::now);
     private final ExamService exams;
     private final ExamBlockService examBlocks;
     private final HistoryService history;
@@ -55,9 +60,13 @@ public final class ExamListener implements Listener {
         }
         event.setCancelled(true);
         UUID player = event.getPlayer().getUniqueId();
-        this.exams.start(player, examId.get()).exceptionally(failure -> {
-            this.logger.log(Level.SEVERE, "Starting " + examId.get() + " for " + player + " failed", failure);
-            return new ExamService.StartResult.Error();
+        if (!this.clicks.accept(player)) {
+            return;
+        }
+        this.exams.start(player, examId.get()).whenComplete((result, failure) -> {
+            if (failure != null) {
+                this.logger.log(Level.SEVERE, "Starting " + examId.get() + " for " + player + " failed", failure);
+            }
         });
     }
 
@@ -73,13 +82,13 @@ public final class ExamListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        ExamBlockRemoveEvent remove = new ExamBlockRemoveEvent(event.getBlock(), player, examId.get());
-        player.getServer().getPluginManager().callEvent(remove);
-        if (remove.isCancelled()) {
+        CompletableFuture<ExamBlockService.RemoveResult> removing = this.examBlocks.remove(position, player.getUniqueId());
+        // A refusal completes at once, while the block can still be kept.
+        if (removing.getNow(null) instanceof ExamBlockService.RemoveResult.Cancelled) {
             event.setCancelled(true);
             return;
         }
-        this.examBlocks.remove(position).thenAccept(result -> {
+        removing.thenAccept(result -> {
             if (result instanceof ExamBlockService.RemoveResult.Failed failed) {
                 this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
                         + "back in memory and starts " + examId.get() + " again", failed.cause());
@@ -99,5 +108,6 @@ public final class ExamListener implements Listener {
         UUID player = event.getPlayer().getUniqueId();
         this.exams.quit(player);
         this.history.forget(player);
+        this.clicks.forget(player);
     }
 }

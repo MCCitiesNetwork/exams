@@ -32,11 +32,4 @@ class RewardPlanTest {
         Assertions.assertEquals(List.of("essentials.fly", "exams.exam.driver"), plan.permissions());
     }
 
-    @Test
-    void aGroupBothAddedAndRemovedEndsUpAdded() {
-        RewardPlan plan = RewardPlan.of("driver",
-                new Rewards(List.of("citizen"), List.of("CITIZEN", "immigrant"), List.of(), List.of()));
-        Assertions.assertEquals(List.of("immigrant"), plan.removeGroups());
-        Assertions.assertEquals(List.of("citizen"), plan.addGroups());
-    }
 }

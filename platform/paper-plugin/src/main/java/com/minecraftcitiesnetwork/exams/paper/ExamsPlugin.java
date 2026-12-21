@@ -33,6 +33,7 @@ import com.minecraftcitiesnetwork.exams.paper.screen.FloodgateForms;
 import com.minecraftcitiesnetwork.exams.paper.screen.NoBedrockForms;
 import com.minecraftcitiesnetwork.exams.paper.screen.QuestionScreens;
 import com.minecraftcitiesnetwork.exams.paper.block.SqlExamBlockStore;
+import com.minecraftcitiesnetwork.exams.paper.block.BukkitExamBlockEvents;
 import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
 import com.minecraftcitiesnetwork.exams.paper.block.LegacyBlocksImport;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
@@ -51,6 +52,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
 import org.bukkit.OfflinePlayer;
@@ -106,7 +108,8 @@ public final class ExamsPlugin extends JavaPlugin {
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
-        ExamBlockService examBlocks = new ExamBlockService(blockStore, this.io, mainThread(), Instant::now);
+        ExamBlockService examBlocks = new ExamBlockService(blockStore, new BukkitExamBlockEvents(getServer()), this.io,
+                mainThread(), Instant::now);
         try {
             this.database.migrate();
             int imported = new LegacyBlocksImport(getDataFolder().toPath(), blockStore, Instant::now, getLogger()::warning).run();
@@ -119,13 +122,21 @@ public final class ExamsPlugin extends JavaPlugin {
             return;
         }
 
-        RewardGranter rewards = rewards();
-        this.rewardsWithoutLuckPerms = rewards instanceof NoRewardGranter;
+        RewardGranter luckPerms = optional("LuckPerms", "", () -> LuckPermsRewardGranter.find(getServer(), getLogger()));
+        this.rewardsWithoutLuckPerms = luckPerms == null;
+        if (this.rewardsWithoutLuckPerms) {
+            getLogger().warning("LuckPerms is not installed, so passing an exam grants no groups or permissions, "
+                    + "and passes count only from the attempt history");
+        }
+        RewardGranter rewards = luckPerms == null ? new NoRewardGranter() : luckPerms;
         warnAboutRewards(this.exams.get());
         BiFunction<OfflinePlayer, String, String> placeholders =
                 plugins.isPluginEnabled("PlaceholderAPI") ? PlaceholderApiText::fill : null;
         HistoryService history = new HistoryService(new SqlAttemptStore(this.database), this.io, mainThread(), getLogger()::warning);
-        QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get, bedrockForms(), getServer());
+        BedrockForms floodgate = optional("floodgate", ", so Bedrock players get the Java dialog",
+                () -> FloodgateForms.create(mainThread()));
+        QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get,
+                floodgate == null ? new NoBedrockForms() : floodgate);
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
                 new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, mainThread()),
@@ -140,8 +151,7 @@ public final class ExamsPlugin extends JavaPlugin {
         }
         if (placeholders != null) {
             this.unregisterExpansion = ExamsExpansion.register(history, new ExamPlaceholders(
-                    id -> Optional.ofNullable(this.exams.get().get(id)).map(ExamDefinition::retakeCooldownSeconds),
-                    Instant::now), getPluginMeta().getVersion());
+                    id -> Optional.ofNullable(this.exams.get().get(id)), Instant::now), getPluginMeta().getVersion());
         }
         registerCommand(new ExamsCommand.Dependencies(service, examBlocks, history, this.exams::get, this.settings::get,
                 this.messages, this::reload, getLogger()));
@@ -216,51 +226,31 @@ public final class ExamsPlugin extends JavaPlugin {
 
     /** Treasury when installed, else Vault. Does Treasury IO: startup only. */
     private @Nullable EconomyProvider economy(@NotNull ExamsSettings settings) {
-        PluginManager plugins = getServer().getPluginManager();
-        if (plugins.isPluginEnabled("Treasury")) {
-            try {
-                EconomyProvider treasury = TreasuryProviderFactory.create(getServer(), settings.treasuryAccount(), getLogger());
-                if (treasury != null) {
-                    return treasury;
-                }
-                getLogger().warning("Treasury is installed but has not registered its API; trying Vault");
-            } catch (LinkageError | RuntimeException ex) {
-                getLogger().log(Level.WARNING, "Could not use Treasury; trying Vault", ex);
-            }
-        }
-        if (plugins.isPluginEnabled("Vault")) {
-            try {
-                return VaultEconomyProvider.find(getServer());
-            } catch (LinkageError ex) {
-                getLogger().log(Level.WARNING, "Could not use Vault", ex);
-            }
-        }
-        return null;
+        EconomyProvider treasury = optional("Treasury", "; trying Vault",
+                () -> TreasuryProviderFactory.create(getServer(), settings.treasuryAccount(), getLogger()));
+        return treasury != null ? treasury : optional("Vault", "", () -> VaultEconomyProvider.find(getServer()));
     }
 
-    private @NotNull RewardGranter rewards() {
-        if (getServer().getPluginManager().isPluginEnabled("LuckPerms")) {
-            try {
-                RewardGranter luckPerms = LuckPermsRewardGranter.find(getServer(), getLogger());
-                if (luckPerms != null) {
-                    return luckPerms;
-                }
-            } catch (LinkageError ex) {
-                getLogger().log(Level.WARNING, "Could not use LuckPerms", ex);
-            }
+    /**
+     * What an optional plugin's factory makes, or null, with a warning, when it is installed and
+     * cannot be used. Its classes load only inside {@code factory}, so a missing plugin costs nothing.
+     *
+     * @param consequence what happens without it, appended to the warning
+     */
+    private <T> @Nullable T optional(@NotNull String plugin, @NotNull String consequence, @NotNull Supplier<@Nullable T> factory) {
+        if (!getServer().getPluginManager().isPluginEnabled(plugin)) {
+            return null;
         }
-        return new NoRewardGranter(getLogger());
-    }
-
-    private @NotNull BedrockForms bedrockForms() {
-        if (getServer().getPluginManager().isPluginEnabled("floodgate")) {
-            try {
-                return FloodgateForms.create(mainThread());
-            } catch (LinkageError | RuntimeException ex) {
-                getLogger().log(Level.WARNING, "Could not use Floodgate, so Bedrock players get the Java dialog", ex);
+        try {
+            T made = factory.get();
+            if (made == null) {
+                getLogger().warning(plugin + " is installed but has not registered its API" + consequence);
             }
+            return made;
+        } catch (LinkageError | RuntimeException ex) {
+            getLogger().log(Level.WARNING, "Could not use " + plugin + consequence, ex);
+            return null;
         }
-        return new NoBedrockForms();
     }
 
     private void warnAboutRewards(@NotNull Map<String, ExamDefinition> loaded) {

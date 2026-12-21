@@ -31,6 +31,11 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **The exam flow is `ExamService`, keyed by UUID behind small ports** (`ExamPlayers`, `ExamEvents`, `Delays`), so it is
   tested with fakes and no `Player`. The `Paper*`/`Bukkit*` classes, `ExamsPlugin`, `ExamsCommand`, `ExamListener` and
   `QuestionScreens` only run on a server and are verified by hand.
+- **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
+  first, so the command and the break listener only turn its results into messages.
+- **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.
+- **A pass is a recorded pass or the `exams.exam.<id>` permission** (`ExamPasses`): passes from 1.x exist only as the
+  permission.
 - **An attempt is concluded once:** removing it from `ExamService.active` is the gate, and a timer acts only on the
   attempt it was scheduled for. Keep every ending going through `conclude`.
 - **Optional plugins** (Treasury, Vault, LuckPerms, PlaceholderAPI, Floodgate) are named only in their own classes and

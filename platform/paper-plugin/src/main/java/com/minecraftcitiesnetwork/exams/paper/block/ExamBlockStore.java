@@ -16,6 +16,6 @@ public interface ExamBlockStore {
     /** Inserts, in one transaction, every exam block whose position has none yet. @return how many were inserted */
     int insertMissing(@NotNull List<ExamBlockEntity> examBlocks);
 
-    /** @return false when there was no block there */
-    boolean delete(@NotNull ExamBlockPosition position);
+    /** Does nothing when there is no block there. */
+    void delete(@NotNull ExamBlockPosition position);
 }

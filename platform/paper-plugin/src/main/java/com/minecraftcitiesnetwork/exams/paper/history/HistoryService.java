@@ -45,8 +45,8 @@ public final class HistoryService {
     public void load(@NotNull UUID player) {
         List<AttemptRecord> recordedMeanwhile = new ArrayList<>();
         this.loading.put(player, recordedMeanwhile);
-        CompletableFuture.supplyAsync(() -> this.store.byPlayer(player, -1), this.io)
-                .whenCompleteAsync((attempts, failure) -> {
+        CompletableFuture.supplyAsync(() -> this.store.recordOf(player), this.io)
+                .whenCompleteAsync((stored, failure) -> {
                     // A forget, or a newer load, since this one started makes its result stale.
                     if (this.loading.get(player) != recordedMeanwhile) {
                         return;
@@ -56,7 +56,7 @@ public final class HistoryService {
                         this.warn.accept("Could not load the exam records of " + player + ": " + failure.getMessage());
                         return;
                     }
-                    PlayerRecord record = PlayerRecord.of(attempts);
+                    PlayerRecord record = stored;
                     for (AttemptRecord attempt : recordedMeanwhile) {
                         record = record.with(attempt);
                     }
@@ -84,7 +84,7 @@ public final class HistoryService {
         CompletableFuture.runAsync(() -> this.store.insert(attempt), this.io)
                 .exceptionally(failure -> {
                     this.warn.accept("Could not save an attempt at " + attempt.examId() + " by " + attempt.player()
-                            + " (" + attempt.outcome() + ", " + attempt.score() + "%): " + failure.getMessage());
+                            + " (" + attempt.outcome() + ", " + attempt.percent() + "%): " + failure.getMessage());
                     return null;
                 });
     }

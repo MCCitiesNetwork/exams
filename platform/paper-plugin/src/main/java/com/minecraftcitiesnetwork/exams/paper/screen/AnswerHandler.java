@@ -1,6 +1,6 @@
 package com.minecraftcitiesnetwork.exams.paper.screen;
 
-import org.bukkit.entity.Player;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /** Takes an answer from a dialog, form or command. Called on the main thread. */
@@ -11,5 +11,5 @@ public interface AnswerHandler {
      *                      its question is not counted for a later one
      * @param answerIndex   the answer as shown, before any shuffle is undone
      */
-    void answer(@NotNull Player player, int questionIndex, int answerIndex);
+    void answer(@NotNull UUID player, int questionIndex, int answerIndex);
 }

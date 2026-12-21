@@ -14,15 +14,15 @@ public interface SqliteExamAttemptMapper extends ExamAttemptMapper {
 
     @Override
     @Insert("""
-            INSERT INTO ExamAttempt (playerUuid, examId, outcome, score, startedTime, finishedTime)
-            VALUES (#{attempt.playerUuid}, #{attempt.examId}, #{attempt.outcome}, #{attempt.score},
+            INSERT INTO ExamAttempt (playerUuid, examId, outcome, percent, startedTime, finishedTime)
+            VALUES (#{attempt.playerUuid}, #{attempt.examId}, #{attempt.outcome}, #{attempt.percent},
                     #{attempt.startedTime}, #{attempt.finishedTime})
             """)
     int insert(@Param("attempt") @NotNull ExamAttemptEntity attempt);
 
     @Override
     @Select("""
-            SELECT playerUuid, examId, outcome, score, startedTime, finishedTime
+            SELECT playerUuid, examId, outcome, percent, startedTime, finishedTime
             FROM ExamAttempt
             WHERE playerUuid = #{playerUuid}
             ORDER BY finishedTime DESC, attemptId DESC
@@ -32,10 +32,36 @@ public interface SqliteExamAttemptMapper extends ExamAttemptMapper {
             @Arg(column = "playerUuid", javaType = UUID.class),
             @Arg(column = "examId", javaType = String.class),
             @Arg(column = "outcome", javaType = String.class),
-            @Arg(column = "score", javaType = double.class),
+            @Arg(column = "percent", javaType = double.class),
             @Arg(column = "startedTime", javaType = Instant.class),
             @Arg(column = "finishedTime", javaType = Instant.class)
     })
     @NotNull List<ExamAttemptEntity> selectByPlayer(@Param("playerUuid") @NotNull UUID playerUuid,
                                                     @Param("limit") int limit);
+
+    // Scored outcomes are those AttemptOutcome.scored() names. The latest outcome is read by a
+    // subquery on the (playerUuid, examId, finishedTime) index.
+    @Override
+    @Select("""
+            SELECT a.examId AS examId,
+                   COUNT(*) AS attempts,
+                   MAX(CASE WHEN a.outcome IN ('PASSED', 'FAILED', 'TIMED_OUT') THEN a.percent END) AS best,
+                   MAX(a.outcome = 'PASSED') AS passed,
+                   MAX(a.finishedTime) AS lastFinished,
+                   (SELECT b.outcome FROM ExamAttempt b
+                    WHERE b.playerUuid = a.playerUuid AND b.examId = a.examId
+                    ORDER BY b.finishedTime DESC, b.attemptId DESC LIMIT 1) AS lastOutcome
+            FROM ExamAttempt a
+            WHERE a.playerUuid = #{playerUuid}
+            GROUP BY a.examId
+            """)
+    @ConstructorArgs({
+            @Arg(column = "examId", javaType = String.class),
+            @Arg(column = "attempts", javaType = int.class),
+            @Arg(column = "best", javaType = Double.class),
+            @Arg(column = "passed", javaType = boolean.class),
+            @Arg(column = "lastFinished", javaType = Instant.class),
+            @Arg(column = "lastOutcome", javaType = String.class)
+    })
+    @NotNull List<ExamSummaryEntity> selectSummaries(@Param("playerUuid") @NotNull UUID playerUuid);
 }

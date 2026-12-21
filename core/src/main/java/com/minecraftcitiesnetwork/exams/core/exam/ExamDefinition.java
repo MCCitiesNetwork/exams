@@ -1,5 +1,7 @@
 package com.minecraftcitiesnetwork.exams.core.exam;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +38,9 @@ public record ExamDefinition(
         @NotNull List<Question> questions
 ) {
 
+    /** The fee is rounded here, half up to cents, so what is charged is what is shown. */
     public ExamDefinition {
+        cost = BigDecimal.valueOf(cost).setScale(2, RoundingMode.HALF_UP).doubleValue();
         prerequisites = List.copyOf(prerequisites);
         requirements = List.copyOf(requirements);
         takeCommands = List.copyOf(takeCommands);

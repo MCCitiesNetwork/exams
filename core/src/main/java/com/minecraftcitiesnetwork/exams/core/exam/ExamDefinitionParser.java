@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.exams.core.exam;
 
+import com.minecraftcitiesnetwork.exams.core.config.ConfigPaths;
 import com.minecraftcitiesnetwork.exams.core.requirement.Comparison;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
@@ -38,24 +40,32 @@ public final class ExamDefinitionParser {
     private ExamDefinitionParser() {
     }
 
-    /** Every exam in one file: each top-level key is an exam id. */
-    public static @NotNull List<ParsedExam> parseAll(@NotNull ConfigurationNode root) {
+    /**
+     * Every exam in one file: each top-level key is an exam id.
+     *
+     * @param knownStatistic whether the server has a statistic by that name that Exams can read; a
+     *                       requirement on any other becomes an {@link Requirement.InvalidRequirement}
+     */
+    public static @NotNull List<ParsedExam> parseAll(@NotNull ConfigurationNode root,
+                                                     @NotNull Predicate<String> knownStatistic) {
         List<ParsedExam> exams = new ArrayList<>();
         for (Map.Entry<Object, ? extends ConfigurationNode> entry : root.childrenMap().entrySet()) {
-            exams.add(parse(String.valueOf(entry.getKey()), entry.getValue()));
+            exams.add(parse(String.valueOf(entry.getKey()), entry.getValue(), knownStatistic));
         }
         return exams;
     }
 
-    public static @NotNull ParsedExam parse(@NotNull String id, @NotNull ConfigurationNode node) {
+    public static @NotNull ParsedExam parse(@NotNull String id, @NotNull ConfigurationNode node,
+                                            @NotNull Predicate<String> knownStatistic) {
         try {
-            return new ParsedExam.Valid(read(id, node));
+            return new ParsedExam.Valid(read(id, node, knownStatistic));
         } catch (InvalidExamException ex) {
             return new ParsedExam.Invalid(id, ex.getMessage());
         }
     }
 
-    private static @NotNull ExamDefinition read(@NotNull String id, @NotNull ConfigurationNode node) {
+    private static @NotNull ExamDefinition read(@NotNull String id, @NotNull ConfigurationNode node,
+                                               @NotNull Predicate<String> knownStatistic) {
         ConfigurationNode meta = node.node("meta");
         List<Question> questions = questions(node);
         int perAttempt = meta.node("questions-per-attempt").getInt(0);
@@ -81,7 +91,7 @@ public final class ExamDefinitionParser {
                 cost,
                 passPercentage(meta.node("min_pass_score")),
                 strings(meta.node("need")),
-                requirements(meta.node("predicates")),
+                requirements(meta.node("predicates"), knownStatistic),
                 meta.node("refund-on-cancel").getBoolean(false),
                 feeAccount(meta),
                 perAttempt,
@@ -123,8 +133,14 @@ public final class ExamDefinitionParser {
      */
     private static @NotNull List<Question> questions(@NotNull ConfigurationNode node) {
         List<ConfigurationNode> responses = new ArrayList<>(node.node("responses").childrenMap().values());
+        int count = node.node("questions").childrenMap().size();
+        if (count == 0) {
+            throw new InvalidExamException("the exam has no questions");
+        }
+        if (responses.size() != count) {
+            throw new InvalidExamException("questions has " + count + " entries but responses has " + responses.size());
+        }
         List<Question> questions = new ArrayList<>();
-        int position = 0;
         for (Map.Entry<Object, ? extends ConfigurationNode> entry : node.node("questions").childrenMap().entrySet()) {
             Object key = entry.getKey();
             ConfigurationNode question = entry.getValue();
@@ -139,25 +155,13 @@ public final class ExamDefinitionParser {
             if (answers.isEmpty() || answers.size() > AnswerLetters.MAX_ANSWERS) {
                 throw new InvalidExamException("questions." + key + " needs 1 to " + AnswerLetters.MAX_ANSWERS + " answers");
             }
-            if (position >= responses.size()) {
-                throw new InvalidExamException("questions has " + node.node("questions").childrenMap().size()
-                        + " entries but responses has " + responses.size());
-            }
-            ConfigurationNode correctNode = responses.get(position);
+            ConfigurationNode correctNode = responses.get(questions.size());
             int correct = correctNode.getInt(-1);
             if (correct < 0 || correct >= answers.size()) {
                 throw new InvalidExamException("responses." + correctNode.key() + " is " + correctNode.getString()
                         + " but question " + key + " has " + answers.size() + " answers");
             }
             questions.add(new Question(prompt, answers, correct, question.node("shuffle").getBoolean(true)));
-            position++;
-        }
-        if (questions.isEmpty()) {
-            throw new InvalidExamException("the exam has no questions");
-        }
-        if (responses.size() != questions.size()) {
-            throw new InvalidExamException("questions has " + questions.size() + " entries but responses has "
-                    + responses.size());
         }
         return questions;
     }
@@ -173,20 +177,22 @@ public final class ExamDefinitionParser {
             List<String> values = node.getList(String.class, List.of());
             return values.stream().filter(value -> value != null && !value.isBlank()).toList();
         } catch (SerializationException ex) {
-            throw new InvalidExamException(path(node) + " must be a list of text");
+            throw new InvalidExamException(ConfigPaths.dotted(node) + " must be a list of text");
         }
     }
 
-    private static @NotNull List<Requirement> requirements(@NotNull ConfigurationNode predicates) {
+    private static @NotNull List<Requirement> requirements(@NotNull ConfigurationNode predicates,
+                                                          @NotNull Predicate<String> knownStatistic) {
         List<Requirement> requirements = new ArrayList<>();
         for (Map.Entry<Object, ? extends ConfigurationNode> entry : predicates.childrenMap().entrySet()) {
-            requirements.add(requirement(String.valueOf(entry.getKey()), entry.getValue()));
+            requirements.add(requirement(String.valueOf(entry.getKey()), entry.getValue(), knownStatistic));
         }
         return requirements;
     }
 
-    private static @NotNull Requirement requirement(@NotNull String key, @NotNull ConfigurationNode node) {
-        String path = path(node);
+    private static @NotNull Requirement requirement(@NotNull String key, @NotNull ConfigurationNode node,
+                                                    @NotNull Predicate<String> knownStatistic) {
+        String path = ConfigPaths.dotted(node);
         Matcher matcher = PREDICATE_KEY.matcher(key);
         if (!matcher.matches()) {
             return new Requirement.InvalidRequirement(path, "unknown predicate; expected permission, statistics or placeholder");
@@ -198,7 +204,7 @@ public final class ExamDefinitionParser {
                         new LinkedHashSet<>(strings(node.node("required-nodes"))),
                         node.node("inclusive").getBoolean(false), message);
                 case "statistics" -> new Requirement.StatisticRequirement(
-                        statistic(required(node, "statistic")), comparison(node), node.node("value").getInt(0), message);
+                        statistic(required(node, "statistic"), knownStatistic), comparison(node), node.node("value").getInt(0), message);
                 default -> new Requirement.PlaceholderRequirement(
                         required(node, "placeholder"), comparison(node), required(node, "value"), message);
             };
@@ -223,9 +229,12 @@ public final class ExamDefinitionParser {
     }
 
     /** {@code minecraft:PLAY_ONE_MINUTE} and {@code play_one_minute} both name {@code PLAY_ONE_MINUTE}. */
-    private static @NotNull String statistic(@NotNull String raw) {
-        String name = raw.contains(":") ? raw.substring(raw.indexOf(':') + 1) : raw;
-        return name.trim().toUpperCase(Locale.ROOT);
+    private static @NotNull String statistic(@NotNull String raw, @NotNull Predicate<String> knownStatistic) {
+        String name = (raw.contains(":") ? raw.substring(raw.indexOf(':') + 1) : raw).trim().toUpperCase(Locale.ROOT);
+        if (!knownStatistic.test(name)) {
+            throw new InvalidExamException(name + " is not a statistic Exams can read");
+        }
+        return name;
     }
 
     private static @NotNull String legacy(@NotNull String message) {
@@ -236,13 +245,6 @@ public final class ExamDefinitionParser {
         return result;
     }
 
-    private static @NotNull String path(@NotNull ConfigurationNode node) {
-        List<String> parts = new ArrayList<>();
-        for (Object part : node.path().array()) {
-            parts.add(String.valueOf(part));
-        }
-        return String.join(".", parts);
-    }
 
     /** Ends reading one exam; the message becomes {@link ParsedExam.Invalid#reason()}. */
     private static final class InvalidExamException extends RuntimeException {

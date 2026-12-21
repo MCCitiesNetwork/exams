@@ -7,6 +7,7 @@ import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.exam.Question;
 import com.minecraftcitiesnetwork.exams.core.exam.Rewards;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
+import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
 import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
 import com.minecraftcitiesnetwork.exams.paper.economy.EconomyCalls;
@@ -123,9 +124,9 @@ class ExamServiceTest {
             return () -> cancelled[0] = true;
         }
 
-        /** Runs every task scheduled so far, cancelled or not: a cancelled Bukkit task may already be running. */
+        /** Runs every task scheduled so far and not cancelled, as Bukkit's main thread scheduler does. */
         void fireAll() {
-            new ArrayList<>(this.tasks).forEach(task -> task.task().run());
+            new ArrayList<>(this.tasks).stream().filter(task -> !task.cancelled()[0]).forEach(task -> task.task().run());
         }
 
         long live() {
@@ -179,6 +180,11 @@ class ExamServiceTest {
         @Override
         public @NotNull List<AttemptRecord> byPlayer(@NotNull UUID player, int limit) {
             return List.copyOf(this.rows);
+        }
+
+        @Override
+        public @NotNull PlayerRecord recordOf(@NotNull UUID player) {
+            return PlayerRecord.of(this.rows);
         }
 
         @Override
@@ -279,7 +285,7 @@ class ExamServiceTest {
 
     @Test
     void startingChargesTheExamsAccountRunsTakeCommandsAndShowsTheFirstQuestion() {
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, start());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
         Assertions.assertEquals(List.of("charge GovEducation 50.0"), this.economy.calls);
         Assertions.assertEquals(List.of("take %player_name%"), this.players.commands);
         Assertions.assertEquals(List.of(0), this.players.shownQuestions);
@@ -291,19 +297,19 @@ class ExamServiceTest {
         Builder free = builder();
         free.cost = 0.004;
         exam(free);
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, start());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
         Assertions.assertEquals(List.of(), this.economy.calls);
     }
 
     @Test
     void anUnknownExamIsRefused() {
-        Assertions.assertInstanceOf(ExamService.StartResult.UnknownExam.class, this.service.start(PLAYER, "nope").join());
+        Assertions.assertEquals(ExamService.StartResult.UNKNOWN_EXAM, this.service.start(PLAYER, "nope").join());
     }
 
     @Test
     void clickingTheSameExamAgainShowsTheQuestionAgain() {
         start();
-        Assertions.assertInstanceOf(ExamService.StartResult.ShownAgain.class, start());
+        Assertions.assertEquals(ExamService.StartResult.SHOWN_AGAIN, start());
         Assertions.assertEquals(List.of(0, 0), this.players.shownQuestions);
         Assertions.assertEquals(1, this.economy.calls.size());
     }
@@ -314,13 +320,13 @@ class ExamServiceTest {
         Builder other = builder();
         other.id = "pilot";
         exam(other);
-        Assertions.assertInstanceOf(ExamService.StartResult.AlreadyTaking.class, this.service.start(PLAYER, "pilot").join());
+        Assertions.assertEquals(ExamService.StartResult.ALREADY_TAKING, this.service.start(PLAYER, "pilot").join());
     }
 
     @Test
     void recordsThatHaveNotLoadedRefuse() {
         this.history.forget(PLAYER);
-        Assertions.assertInstanceOf(ExamService.StartResult.RecordsLoading.class, start());
+        Assertions.assertEquals(ExamService.StartResult.RECORDS_LOADING, start());
     }
 
     @Test
@@ -329,24 +335,24 @@ class ExamServiceTest {
         pilot.id = "pilot";
         pilot.need = List.of("driver");
         exam(pilot);
-        Assertions.assertInstanceOf(ExamService.StartResult.MissingPrerequisites.class,
+        Assertions.assertEquals(ExamService.StartResult.MISSING_PREREQUISITES,
                 this.service.start(PLAYER, "pilot").join());
 
         this.players.permissions.add("exams.exam.driver");
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, this.service.start(PLAYER, "pilot").join());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, this.service.start(PLAYER, "pilot").join());
         this.service.cancel(PLAYER);
         this.players.permissions.clear();
 
         start();
         answerAll(0);
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, this.service.start(PLAYER, "pilot").join());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, this.service.start(PLAYER, "pilot").join());
     }
 
     @Test
     void failedRequirementsSendEachMessageAndRefuse() {
         this.players.requirementFailures.add(Component.text("too new"));
         this.players.requirementFailures.add(Component.text("too poor"));
-        Assertions.assertInstanceOf(ExamService.StartResult.RequirementsNotMet.class, start());
+        Assertions.assertEquals(ExamService.StartResult.REQUIREMENTS_NOT_MET, start());
         Assertions.assertTrue(this.players.sent.containsAll(List.of("too new", "too poor")));
         Assertions.assertEquals(List.of(), this.economy.calls);
     }
@@ -354,24 +360,24 @@ class ExamServiceTest {
     @Test
     void notEnoughMoneyRefusesAndTheNextClickTriesAgain() {
         this.economy.chargeResults.add(new PaymentResult.InsufficientFunds());
-        Assertions.assertInstanceOf(ExamService.StartResult.InsufficientFunds.class, start());
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, start());
+        Assertions.assertEquals(ExamService.StartResult.INSUFFICIENT_FUNDS, start());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
     }
 
     @Test
     void aFailedPaymentRefusesAndClearsTheGuard() {
         this.economy.chargeResults.add(new PaymentResult.Failed("down"));
-        Assertions.assertInstanceOf(ExamService.StartResult.PaymentFailed.class, start());
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, start());
+        Assertions.assertEquals(ExamService.StartResult.PAYMENT_FAILED, start());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
     }
 
     @Test
     void aSecondClickWhileThePaymentIsInFlightIsRefused() {
         this.economy.blocking = true;
         CompletableFuture<ExamService.StartResult> first = this.service.start(PLAYER, "driver");
-        Assertions.assertInstanceOf(ExamService.StartResult.PaymentPending.class, this.service.start(PLAYER, "driver").join());
+        Assertions.assertEquals(ExamService.StartResult.PAYMENT_PENDING, this.service.start(PLAYER, "driver").join());
         runIo();
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, first.join());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, first.join());
         Assertions.assertEquals(1, this.economy.calls.size());
     }
 
@@ -382,7 +388,7 @@ class ExamServiceTest {
         this.players.online.clear();
         runIo();
         runIo();
-        Assertions.assertInstanceOf(ExamService.StartResult.PlayerLeft.class, result.join());
+        Assertions.assertEquals(ExamService.StartResult.PLAYER_LEFT, result.join());
         Assertions.assertEquals(List.of("charge GovEducation 50.0", "refund GovEducation 50.0"), this.economy.calls);
         Assertions.assertTrue(this.service.attemptOf(PLAYER).isEmpty());
     }
@@ -390,7 +396,7 @@ class ExamServiceTest {
     @Test
     void aCancelledCommenceEventRefunds() {
         this.events.cancelCommence = true;
-        Assertions.assertInstanceOf(ExamService.StartResult.CancelledByPlugin.class, start());
+        Assertions.assertEquals(ExamService.StartResult.CANCELLED_BY_PLUGIN, start());
         Assertions.assertEquals(List.of("charge GovEducation 50.0", "refund GovEducation 50.0"), this.economy.calls);
         Assertions.assertEquals(List.of(), this.players.commands);
     }
@@ -410,7 +416,7 @@ class ExamServiceTest {
         CompletableFuture<ExamService.StartResult> result = this.service.start(PLAYER, "driver");
         this.exams.clear();
         runIo();
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, result.join());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, result.join());
         Assertions.assertEquals("driver", this.service.attemptOf(PLAYER).orElseThrow().examId());
     }
 
@@ -451,9 +457,9 @@ class ExamServiceTest {
         answerAll(1);
         Assertions.assertEquals(List.of(AttemptOutcome.FAILED), recorded());
         Assertions.assertEquals(List.of(), this.rewards.plans);
-        Assertions.assertInstanceOf(ExamService.StartResult.Cooldown.class, start());
+        Assertions.assertEquals(ExamService.StartResult.COOLDOWN, start());
         this.now.set(T0.plusSeconds(3601));
-        Assertions.assertInstanceOf(ExamService.StartResult.Started.class, start());
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
     }
 
     @Test
@@ -570,6 +576,18 @@ class ExamServiceTest {
         start();
         this.players.online.clear();
         this.service.quit(PLAYER);
+        this.delays.fireAll();
+        Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
+    }
+
+    @Test
+    void onlyTheLatestGraceTimerCanAct() {
+        this.settings.set(new ExamsSettings(5, 60, 60, "Exams"));
+        start();
+        this.players.online.clear();
+        this.service.quit(PLAYER);
+        this.service.quit(PLAYER);
+        Assertions.assertEquals(1, this.delays.live());
         this.delays.fireAll();
         Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
     }

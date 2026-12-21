@@ -13,8 +13,13 @@ public final class Durations {
     }
 
     /** Part seconds round up, so a wait that has not ended never reads as zero. */
+    public static long wholeSeconds(@NotNull Duration duration) {
+        return duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
+    }
+
+    /** In {@link #wholeSeconds}. */
     public static @NotNull Component format(@NotNull MessageContainer messages, @NotNull Duration duration) {
-        long total = duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
+        long total = wholeSeconds(duration);
         long days = total / 86_400;
         long hours = total % 86_400 / 3600;
         long minutes = total % 3600 / 60;

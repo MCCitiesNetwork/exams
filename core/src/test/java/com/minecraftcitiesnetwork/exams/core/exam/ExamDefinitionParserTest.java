@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,11 +19,16 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 class ExamDefinitionParserTest {
 
     private static Map<String, ParsedExam> parse(String file) throws IOException, URISyntaxException {
+        return parse(file, statistic -> true);
+    }
+
+    private static Map<String, ParsedExam> parse(String file, Predicate<String> knownStatistic)
+            throws IOException, URISyntaxException {
         URL url = ExamDefinitionParserTest.class.getResource("/exams/" + file);
         Assertions.assertNotNull(url, file);
         ConfigurationNode root = YamlConfigurationLoader.builder().path(Path.of(url.toURI())).build().load();
         Map<String, ParsedExam> byId = new HashMap<>();
-        for (ParsedExam parsed : ExamDefinitionParser.parseAll(root)) {
+        for (ParsedExam parsed : ExamDefinitionParser.parseAll(root, knownStatistic)) {
             byId.put(parsed.id(), parsed);
         }
         return byId;
@@ -132,5 +138,19 @@ class ExamDefinitionParserTest {
         for (Requirement requirement : exam.requirements()) {
             Assertions.assertInstanceOf(Requirement.InvalidRequirement.class, requirement);
         }
+    }
+
+    @Test
+    void aStatisticTheServerCannotReadBecomesAnInvalidRequirement() throws Exception {
+        ExamDefinition driver = valid(parse("legacy.yml", statistic -> false), "driver");
+        Requirement.InvalidRequirement invalid = Assertions.assertInstanceOf(Requirement.InvalidRequirement.class,
+                driver.requirements().getFirst());
+        Assertions.assertTrue(invalid.reason().contains("PLAY_ONE_MINUTE"), invalid.reason());
+    }
+
+    @Test
+    void theFeeIsRoundedHalfUpToCentsOnce() {
+        Assertions.assertEquals(12.35, Exams.withCost(12.345).cost());
+        Assertions.assertEquals(0.0, Exams.withCost(0.004).cost());
     }
 }

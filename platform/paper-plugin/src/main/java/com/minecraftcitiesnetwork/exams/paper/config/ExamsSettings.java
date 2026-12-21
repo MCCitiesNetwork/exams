@@ -21,17 +21,15 @@ public record ExamsSettings(
         @Setting("treasury-account") @Required @NotNull String treasuryAccount
 ) {
 
-    private static final int DEFAULT_BLOCK_MAX_DISTANCE = 5;
-    private static final int DEFAULT_BEDROCK_BUTTON_MAX_LENGTH = 60;
-
     public ExamsSettings {
-        // An absent primitive key deserialises to 0, so 0 means "use the default".
-        if (blockMaxDistance <= 0) {
-            blockMaxDistance = DEFAULT_BLOCK_MAX_DISTANCE;
+        if (blockMaxDistance < 1) {
+            throw new IllegalArgumentException("block-max-distance must be at least 1");
         }
-        if (bedrockButtonMaxLength <= 0) {
-            bedrockButtonMaxLength = DEFAULT_BEDROCK_BUTTON_MAX_LENGTH;
+        if (disconnectGraceSeconds < 0) {
+            throw new IllegalArgumentException("disconnect-grace-seconds must not be negative");
         }
-        disconnectGraceSeconds = Math.max(0, disconnectGraceSeconds);
+        if (bedrockButtonMaxLength < 1) {
+            throw new IllegalArgumentException("bedrock-button-max-length must be at least 1");
+        }
     }
 }

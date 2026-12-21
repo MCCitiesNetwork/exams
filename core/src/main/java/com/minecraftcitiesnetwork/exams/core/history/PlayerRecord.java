@@ -22,6 +22,11 @@ public final class PlayerRecord {
         return new PlayerRecord(exams);
     }
 
+    /** From one summary per exam, as the database adds them up. */
+    public static @NotNull PlayerRecord ofSummaries(@NotNull Map<String, ExamRecord> exams) {
+        return new PlayerRecord(exams);
+    }
+
     public @NotNull PlayerRecord with(@NotNull AttemptRecord attempt) {
         Map<String, ExamRecord> exams = new HashMap<>(this.exams);
         exams.put(attempt.examId(), exam(attempt.examId()).with(attempt));

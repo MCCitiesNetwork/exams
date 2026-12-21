@@ -18,8 +18,8 @@ public record ExamRecord(int attempts, @NotNull OptionalDouble best, boolean pas
 
     @NotNull ExamRecord with(@NotNull AttemptRecord attempt) {
         OptionalDouble best = this.best;
-        if (scored(attempt.outcome()) && (best.isEmpty() || attempt.score() > best.getAsDouble())) {
-            best = OptionalDouble.of(attempt.score());
+        if (attempt.outcome().scored() && (best.isEmpty() || attempt.percent() > best.getAsDouble())) {
+            best = OptionalDouble.of(attempt.percent());
         }
         boolean later = this.lastFinished.isEmpty() || !attempt.finished().isBefore(this.lastFinished.get());
         return new ExamRecord(
@@ -28,9 +28,5 @@ public record ExamRecord(int attempts, @NotNull OptionalDouble best, boolean pas
                 this.passed || attempt.outcome() == AttemptOutcome.PASSED,
                 later ? Optional.of(attempt.finished()) : this.lastFinished,
                 later ? Optional.of(attempt.outcome()) : this.lastOutcome);
-    }
-
-    private static boolean scored(@NotNull AttemptOutcome outcome) {
-        return outcome == AttemptOutcome.PASSED || outcome == AttemptOutcome.FAILED || outcome == AttemptOutcome.TIMED_OUT;
     }
 }

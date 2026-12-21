@@ -5,15 +5,15 @@ import com.minecraftcitiesnetwork.exams.core.requirement.PlaceholderValues;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
 import com.minecraftcitiesnetwork.exams.paper.screen.Durations;
+import com.minecraftcitiesnetwork.exams.paper.screen.ExamText;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
-import java.time.Duration;
+import io.papermc.paper.util.Tick;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.ParsingException;
+import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jetbrains.annotations.NotNull;
 
@@ -24,7 +24,6 @@ import org.jetbrains.annotations.NotNull;
 public final class RequirementEvaluator {
 
     private static final String PLAY_ONE_MINUTE = "PLAY_ONE_MINUTE";
-    private static final long MILLIS_PER_TICK = 50;
 
     private final MessageContainer messages;
 
@@ -63,7 +62,7 @@ public final class RequirementEvaluator {
                         MessageContainer.value("actual", String.valueOf(actual.getAsInt()))));
                 if (statistic.statistic().equals(PLAY_ONE_MINUTE)) {
                     resolvers.add(MessageContainer.markup("time-played", Durations.format(this.messages,
-                            Duration.ofMillis(statistic.value() * MILLIS_PER_TICK))));
+                            Tick.of(statistic.value()))));
                 }
                 yield Optional.of(examMessage(statistic.message(), MessageKeys.REQUIREMENT_NOT_MET,
                         resolvers.toArray(TagResolver[]::new)));
@@ -111,14 +110,9 @@ public final class RequirementEvaluator {
         if (message.isBlank()) {
             return this.messages.messageFor(fallback, resolvers);
         }
-        TagResolver all = TagResolver.builder()
-                .resolver(MessageContainer.markup("prefix", this.messages.messageFor("prefix")))
-                .resolvers(resolvers)
-                .build();
-        try {
-            return MiniMessage.miniMessage().deserialize(message, all);
-        } catch (ParsingException ex) {
-            return Component.text(message);
-        }
+        // The prefix is rendered only when the message uses it.
+        TagResolver prefix = TagResolver.resolver("prefix",
+                (arguments, context) -> Tag.selfClosingInserting(this.messages.messageFor("prefix")));
+        return ExamText.of(message, TagResolver.builder().resolver(prefix).resolvers(resolvers).build());
     }
 }

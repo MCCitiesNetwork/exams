@@ -57,18 +57,13 @@ public record BedrockQuestionForm(@NotNull String title, @NotNull String content
         if (!footer.isBlank()) {
             parts.add(footer);
         }
-        String title = legacy(messages.messageFor(MessageKeys.BEDROCK_TITLE,
-                MessageContainer.markup("exam", examName),
-                MessageContainer.value("index", String.valueOf(question.index() + 1)),
-                MessageContainer.value("count", String.valueOf(count))));
+        String title = legacy(messages.messageFor(MessageKeys.BEDROCK_TITLE, ExamText.title(examName, question, count)));
         return new BedrockQuestionForm(title, String.join(PART_BREAK, parts), buttons);
     }
 
     private static @NotNull Component answer(@NotNull MessageContainer messages, @NotNull String key, int index,
                                              @NotNull String text) {
-        return messages.messageFor(key,
-                MessageContainer.value("letter", String.valueOf(AnswerLetters.letter(index))),
-                MessageContainer.markup("answer", ExamText.of(text)));
+        return messages.messageFor(key, ExamText.answer(index, text));
     }
 
     private static @NotNull String legacy(@NotNull Component component) {

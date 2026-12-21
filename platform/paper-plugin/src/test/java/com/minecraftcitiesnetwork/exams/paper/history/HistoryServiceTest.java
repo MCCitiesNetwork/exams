@@ -112,8 +112,8 @@ class HistoryServiceTest {
             for (int minute = 1; minute <= 3; minute++) {
                 sql.insert(attempt(AttemptOutcome.FAILED, 10 * minute, minute));
             }
-            Assertions.assertEquals(3, sql.byPlayer(PLAYER, -1).size());
-            Assertions.assertEquals(30.0, sql.byPlayer(PLAYER, 1).getFirst().score());
+            Assertions.assertEquals(3, sql.byPlayer(PLAYER, 10).size());
+            Assertions.assertEquals(30.0, sql.byPlayer(PLAYER, 1).getFirst().percent());
         }
     }
 }

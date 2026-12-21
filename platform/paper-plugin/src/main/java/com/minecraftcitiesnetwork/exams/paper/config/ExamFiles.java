@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +60,7 @@ public final class ExamFiles {
             String name = file.getFileName().toString();
             List<ParsedExam> parsed;
             try {
-                parsed = ExamDefinitionParser.parseAll(ConfigFiles.parse(file));
+                parsed = ExamDefinitionParser.parseAll(ConfigFiles.parse(file), this.knownStatistic);
             } catch (IOException ex) {
                 this.warn.accept("Skipped " + FOLDER + "/" + name + ": " + ex.getMessage());
                 continue;
@@ -75,44 +74,41 @@ public final class ExamFiles {
                             this.warn.accept("Skipped exam '" + valid.id() + "' in " + FOLDER + "/" + name
                                     + ": another file already defines it");
                         } else {
-                            loaded.put(valid.id(), checked(valid.exam(), name));
+                            loaded.put(valid.id(), valid.exam());
+                            warnOfInvalidRequirements(valid.exam(), name);
                         }
                     }
                 }
             }
         }
+        warnOfUnknownPrerequisites(loaded);
         return loaded;
     }
 
-    /** Replaces statistics the server does not know, and warns of every requirement that will always fail. */
-    private @NotNull ExamDefinition checked(@NotNull ExamDefinition exam, @NotNull String file) {
-        List<Requirement> requirements = new ArrayList<>();
+    /** An invalid requirement always fails, so the exam cannot be started until it is fixed. */
+    private void warnOfInvalidRequirements(@NotNull ExamDefinition exam, @NotNull String file) {
         for (Requirement requirement : exam.requirements()) {
-            Requirement checked = requirement;
-            if (requirement instanceof Requirement.StatisticRequirement statistic
-                    && !this.knownStatistic.test(statistic.statistic())) {
-                checked = new Requirement.InvalidRequirement(exam.id() + ".meta.predicates",
-                        statistic.statistic() + " is not a statistic Exams can read");
-            }
-            if (checked instanceof Requirement.InvalidRequirement invalid) {
+            if (requirement instanceof Requirement.InvalidRequirement invalid) {
                 this.warn.accept("Exam '" + exam.id() + "' in " + FOLDER + "/" + file + " cannot be started until "
                         + invalid.path() + " is fixed: " + invalid.reason());
             }
-            requirements.add(checked);
         }
-        return new ExamDefinition(exam.id(), exam.name(), exam.cost(), exam.passPercentage(), exam.prerequisites(),
-                requirements, exam.refundOnCancel(), exam.feeAccount(), exam.questionsPerAttempt(), exam.shuffleAnswers(),
-                exam.retakeCooldownSeconds(), exam.timeLimitSeconds(), exam.rewards(), exam.takeCommands(),
-                exam.passCommands(), exam.questions());
+    }
+
+    /** Such a prerequisite is met only by a pass recorded before the exam was removed, or its permission. */
+    private void warnOfUnknownPrerequisites(@NotNull Map<String, ExamDefinition> loaded) {
+        for (ExamDefinition exam : loaded.values()) {
+            for (String prerequisite : exam.prerequisites()) {
+                if (!loaded.containsKey(prerequisite)) {
+                    this.warn.accept("Exam '" + exam.id() + "' requires a pass of '" + prerequisite
+                            + "', which no loaded exam has as its id");
+                }
+            }
+        }
     }
 
     private void copyExample(@NotNull Path exams) throws IOException {
         Files.createDirectories(exams);
-        try (InputStream in = this.bundled.apply(FOLDER + "/" + EXAMPLE)) {
-            if (in == null) {
-                throw new IOException("No " + FOLDER + "/" + EXAMPLE + " in the jar");
-            }
-            Files.write(exams.resolve(EXAMPLE), in.readAllBytes());
-        }
+        Files.write(exams.resolve(EXAMPLE), ConfigFiles.bundledBytes(this.bundled, FOLDER + "/" + EXAMPLE));
     }
 }

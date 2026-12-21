@@ -9,5 +9,10 @@ public enum AttemptOutcome {
     /** The player cancelled with {@code /exams cancel}. */
     CANCELLED,
     /** The player left and did not come back in time, or the server stopped. */
-    ABANDONED
+    ABANDONED;
+
+    /** Whether the attempt was marked: a pass, a fail or a timeout. Only these count toward a best score. */
+    public boolean scored() {
+        return this == PASSED || this == FAILED || this == TIMED_OUT;
+    }
 }

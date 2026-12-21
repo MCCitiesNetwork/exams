@@ -48,11 +48,10 @@ public final class LuckPermsRewardGranter implements RewardGranter {
                 leaving.addAll(track.getGroups());
             }
         }
-        // A group being added is kept even if a cleared track holds it.
-        leaving.removeAll(plan.addGroups());
         return this.luckPerms.getUserManager().modifyUser(player, user -> apply(user, plan, leaving));
     }
 
+    /** Removes, then adds: a group being added is kept even if it is removed or a cleared track holds it. */
     private void apply(@NotNull User user, @NotNull RewardPlan plan, @NotNull Set<String> leaving) {
         user.data().clear(NodeType.INHERITANCE.predicate(node -> leaving.contains(node.getGroupName())));
         for (String group : plan.addGroups()) {

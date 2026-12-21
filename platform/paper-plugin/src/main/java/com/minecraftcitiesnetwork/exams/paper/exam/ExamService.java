@@ -8,12 +8,13 @@ import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.exam.ShownQuestion;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
+import com.minecraftcitiesnetwork.exams.core.history.ExamPasses;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.history.RetakeRule;
 import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
+import com.minecraftcitiesnetwork.exams.paper.economy.Amounts;
 import com.minecraftcitiesnetwork.exams.paper.economy.EconomyCalls;
 import com.minecraftcitiesnetwork.exams.paper.economy.EconomyProvider;
-import com.minecraftcitiesnetwork.exams.paper.economy.ExamFees;
 import com.minecraftcitiesnetwork.exams.paper.economy.PaymentResult;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
@@ -23,7 +24,6 @@ import com.minecraftcitiesnetwork.exams.paper.screen.AnswerHandler;
 import com.minecraftcitiesnetwork.exams.paper.screen.Durations;
 import com.minecraftcitiesnetwork.exams.paper.screen.ExamText;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
-import com.minecraftcitiesnetwork.pluginInfrastructure.util.CurrencyFormatter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,7 +43,6 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,50 +55,23 @@ import org.jetbrains.annotations.Nullable;
 public final class ExamService implements AnswerHandler {
 
     /** Why a click did or did not start an exam. The player has already been told. */
-    public sealed interface StartResult {
-        record Started() implements StartResult {
-        }
-
-        record ShownAgain() implements StartResult {
-        }
-
-        record UnknownExam() implements StartResult {
-        }
-
-        record AlreadyTaking() implements StartResult {
-        }
-
-        record PaymentPending() implements StartResult {
-        }
-
-        record RecordsLoading() implements StartResult {
-        }
-
-        record MissingPrerequisites(@NotNull List<String> exams) implements StartResult {
-        }
-
-        record Cooldown(@NotNull Duration remaining) implements StartResult {
-        }
-
-        record RequirementsNotMet() implements StartResult {
-        }
-
-        record InsufficientFunds() implements StartResult {
-        }
-
-        record PaymentFailed() implements StartResult {
-        }
-
+    public enum StartResult {
+        STARTED,
+        SHOWN_AGAIN,
+        UNKNOWN_EXAM,
+        ALREADY_TAKING,
+        PAYMENT_PENDING,
+        RECORDS_LOADING,
+        MISSING_PREREQUISITES,
+        COOLDOWN,
+        REQUIREMENTS_NOT_MET,
+        INSUFFICIENT_FUNDS,
+        PAYMENT_FAILED,
         /** Paid, but gone before the exam could start; refunded. */
-        record PlayerLeft() implements StartResult {
-        }
-
+        PLAYER_LEFT,
         /** A listener cancelled {@code ExamCommenceEvent}; refunded. */
-        record CancelledByPlugin() implements StartResult {
-        }
-
-        record Error() implements StartResult {
-        }
+        CANCELLED_BY_PLUGIN,
+        ERROR
     }
 
     /** An open attempt, with what was paid for it and its timers. */
@@ -108,8 +80,6 @@ public final class ExamService implements AnswerHandler {
         final double fee;
         @Nullable Delays.Scheduled deadline;
         @Nullable Delays.Scheduled grace;
-        /** The grace timer that may still act; a rejoin clears it, so an older timer does nothing. */
-        @Nullable Object graceToken;
 
         Active(@NotNull Attempt attempt, double fee) {
             this.attempt = attempt;
@@ -166,51 +136,51 @@ public final class ExamService implements AnswerHandler {
         ExamDefinition exam = this.exams.get().get(examId);
         if (exam == null) {
             send(player, MessageKeys.BLOCK_UNKNOWN_EXAM, MessageContainer.value("exam", examId));
-            return done(new StartResult.UnknownExam());
+            return done(StartResult.UNKNOWN_EXAM);
         }
         Active open = this.active.get(player);
         if (open != null) {
             if (open.attempt.examId().equals(examId)) {
                 showCurrent(player, open);
-                return done(new StartResult.ShownAgain());
+                return done(StartResult.SHOWN_AGAIN);
             }
-            send(player, MessageKeys.START_ALREADY_TAKING, examName(open.attempt.exam()));
-            return done(new StartResult.AlreadyTaking());
+            send(player, MessageKeys.START_ALREADY_TAKING, ExamText.name(open.attempt.exam()));
+            return done(StartResult.ALREADY_TAKING);
         }
         if (this.paying.contains(player)) {
             send(player, MessageKeys.START_PAYMENT_PENDING);
-            return done(new StartResult.PaymentPending());
+            return done(StartResult.PAYMENT_PENDING);
         }
         Optional<PlayerRecord> record = this.history.recordOf(player);
         if (record.isEmpty()) {
             send(player, MessageKeys.START_RECORDS_LOADING);
-            return done(new StartResult.RecordsLoading());
+            return done(StartResult.RECORDS_LOADING);
         }
         List<String> missing = exam.prerequisites().stream()
-                .filter(need -> !record.get().exam(need).passed()
-                        && !this.players.hasPermission(player, RewardPlan.examNode(need)))
+                .filter(need -> !ExamPasses.passed(record.get().exam(need), need,
+                        node -> this.players.hasPermission(player, node)))
                 .toList();
         if (!missing.isEmpty()) {
             send(player, MessageKeys.START_MISSING_PREREQUISITES, MessageContainer.markup("exams", Component.join(
                     JoinConfiguration.separator(this.messages.messageFor(MessageKeys.START_PREREQUISITE_SEPARATOR)),
-                    missing.stream().map(this::nameOf).toList())));
-            return done(new StartResult.MissingPrerequisites(missing));
+                    missing.stream().map(need -> ExamText.nameOf(need, this.exams.get())).toList())));
+            return done(StartResult.MISSING_PREREQUISITES);
         }
         Duration wait = RetakeRule.remaining(record.get().exam(examId), exam.retakeCooldownSeconds(), this.clock.get());
         if (wait.isPositive()) {
-            send(player, MessageKeys.START_COOLDOWN, examName(exam),
+            send(player, MessageKeys.START_COOLDOWN, ExamText.name(exam),
                     MessageContainer.markup("time", Durations.format(this.messages, wait)));
-            return done(new StartResult.Cooldown(wait));
+            return done(StartResult.COOLDOWN);
         }
         List<Component> failures = this.players.requirementFailures(player, exam.requirements());
         if (!failures.isEmpty()) {
             failures.forEach(failure -> this.players.send(player, failure));
-            return done(new StartResult.RequirementsNotMet());
+            return done(StartResult.REQUIREMENTS_NOT_MET);
         }
-        if (!ExamFees.due(exam.cost())) {
+        double fee = exam.cost();
+        if (fee <= 0) {
             return commence(player, exam, 0);
         }
-        double fee = ExamFees.payable(exam.cost());
         this.paying.add(player);
         return this.economyCalls.run(this.economy,
                         () -> this.economy.charge(player, exam.feeAccount(), fee, "Exam fee: " + exam.id()))
@@ -220,7 +190,7 @@ public final class ExamService implements AnswerHandler {
                         this.logger.log(Level.SEVERE, "Could not charge " + player + " the " + fee + " fee for " + exam.id(),
                                 failure);
                         send(player, MessageKeys.COMMON_ERROR);
-                        return done(new StartResult.Error());
+                        return done(StartResult.ERROR);
                     }
                     return afterCharge(player, exam, fee, result);
                 })
@@ -231,20 +201,20 @@ public final class ExamService implements AnswerHandler {
                                                                 @NotNull PaymentResult result) {
         return switch (result) {
             case PaymentResult.InsufficientFunds ignored -> {
-                send(player, MessageKeys.START_NOT_ENOUGH_MONEY, amount(fee));
-                yield done(new StartResult.InsufficientFunds());
+                send(player, MessageKeys.START_NOT_ENOUGH_MONEY, Amounts.amount(fee));
+                yield done(StartResult.INSUFFICIENT_FUNDS);
             }
             case PaymentResult.Failed failed -> {
                 this.logger.warning("Could not charge " + player + " the " + fee + " fee for " + exam.id() + " through "
                         + this.economy.name() + ": " + failed.reason());
                 send(player, MessageKeys.START_PAYMENT_FAILED);
-                yield done(new StartResult.PaymentFailed());
+                yield done(StartResult.PAYMENT_FAILED);
             }
             case PaymentResult.Success ignored -> {
                 if (!this.players.online(player)) {
-                    yield refund(player, exam, fee).thenApply(refunded -> new StartResult.PlayerLeft());
+                    yield refund(player, exam, fee).thenApply(refunded -> StartResult.PLAYER_LEFT);
                 }
-                send(player, MessageKeys.START_PAID, examName(exam), amount(fee));
+                send(player, MessageKeys.START_PAID, ExamText.name(exam), Amounts.amount(fee));
                 yield commence(player, exam, fee);
             }
         };
@@ -257,35 +227,29 @@ public final class ExamService implements AnswerHandler {
         if (!this.events.commence(attempt)) {
             send(player, MessageKeys.START_CANCELLED_BY_PLUGIN);
             if (fee <= 0) {
-                return done(new StartResult.CancelledByPlugin());
+                return done(StartResult.CANCELLED_BY_PLUGIN);
             }
-            return refund(player, exam, fee).thenApply(refunded -> new StartResult.CancelledByPlugin());
+            return refund(player, exam, fee).thenApply(refunded -> StartResult.CANCELLED_BY_PLUGIN);
         }
         Active open = new Active(attempt, fee);
         this.active.put(player, open);
-        attempt.deadline().ifPresent(deadline -> {
-            open.deadline = this.delays.schedule(Duration.between(now, deadline),
-                    () -> conclude(open, AttemptOutcome.TIMED_OUT));
-            send(player, MessageKeys.START_TIME_LIMIT, examName(exam),
-                    MessageContainer.markup("time", Durations.format(this.messages, Duration.between(now, deadline))));
+        attempt.timeLeft(now).ifPresent(left -> {
+            open.deadline = this.delays.schedule(left, () -> conclude(open, AttemptOutcome.TIMED_OUT));
+            send(player, MessageKeys.START_TIME_LIMIT, ExamText.name(exam),
+                    MessageContainer.markup("time", Durations.format(this.messages, left)));
         });
         this.players.runCommands(player, exam.takeCommands());
         this.players.show(player, attempt, now, this);
-        return done(new StartResult.Started());
+        return done(StartResult.STARTED);
     }
 
     // ---- answering ----
 
-    @Override
-    public void answer(@NotNull Player player, int questionIndex, int answerIndex) {
-        answer(player.getUniqueId(), questionIndex, answerIndex);
-    }
-
     /** An answer from a dialog, a form or a command, by the position shown. */
+    @Override
     public void answer(@NotNull UUID player, int questionIndex, int answerIndex) {
-        Active open = this.active.get(player);
+        Active open = openOrTell(player);
         if (open == null) {
-            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
             return;
         }
         if (open.attempt.expired(this.clock.get())) {
@@ -311,9 +275,8 @@ public final class ExamService implements AnswerHandler {
 
     /** {@code /exams <letter>}: answers the current question. A letter is one character, either case. */
     public void answerLetter(@NotNull UUID player, @NotNull String letter) {
-        Active open = this.active.get(player);
+        Active open = openOrTell(player);
         if (open == null) {
-            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
             return;
         }
         // An index no question has, so a bad letter gets the same reply as one past the answers.
@@ -325,12 +288,10 @@ public final class ExamService implements AnswerHandler {
 
     /** {@code /exams show}. */
     public void show(@NotNull UUID player) {
-        Active open = this.active.get(player);
-        if (open == null) {
-            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
-            return;
+        Active open = openOrTell(player);
+        if (open != null) {
+            showCurrent(player, open);
         }
-        showCurrent(player, open);
     }
 
     private void showCurrent(@NotNull UUID player, @NotNull Active open) {
@@ -346,9 +307,8 @@ public final class ExamService implements AnswerHandler {
 
     /** {@code /exams cancel}. */
     public void cancel(@NotNull UUID player) {
-        Active open = this.active.get(player);
+        Active open = openOrTell(player);
         if (open == null) {
-            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
             return;
         }
         this.players.closeScreen(player);
@@ -364,7 +324,7 @@ public final class ExamService implements AnswerHandler {
         }
         refund(player, exam, open.fee).thenAccept(result -> {
             if (result instanceof PaymentResult.Success) {
-                send(player, MessageKeys.CANCEL_REFUNDED, amount(open.fee));
+                send(player, MessageKeys.CANCEL_REFUNDED, Amounts.amount(open.fee));
             } else {
                 send(player, MessageKeys.CANCEL_REFUND_FAILED);
             }
@@ -382,10 +342,12 @@ public final class ExamService implements AnswerHandler {
             conclude(open, AttemptOutcome.ABANDONED);
             return;
         }
-        Object token = new Object();
-        open.graceToken = token;
+        // Both run on the main thread, so a cancelled timer never runs: only the latest one can act.
+        if (open.grace != null) {
+            open.grace.cancel();
+        }
         open.grace = this.delays.schedule(Duration.ofSeconds(grace), () -> {
-            if (open.graceToken == token && !this.players.online(player)) {
+            if (!this.players.online(player)) {
                 conclude(open, AttemptOutcome.ABANDONED);
             }
         });
@@ -397,7 +359,6 @@ public final class ExamService implements AnswerHandler {
         if (open == null) {
             return;
         }
-        open.graceToken = null;
         if (open.grace != null) {
             open.grace.cancel();
             open.grace = null;
@@ -428,15 +389,13 @@ public final class ExamService implements AnswerHandler {
         this.history.record(new AttemptRecord(player, attempt.examId(), outcome, percent, attempt.started(), this.clock.get()));
         this.events.conclude(attempt, outcome);
         ExamDefinition exam = attempt.exam();
-        String resultKey = switch (outcome) {
-            case PASSED -> MessageKeys.RESULT_PASSED;
-            case FAILED -> MessageKeys.RESULT_FAILED;
-            case TIMED_OUT -> MessageKeys.RESULT_TIMED_OUT;
-            case CANCELLED, ABANDONED -> null;
-        };
-        if (resultKey != null) {
+        if (outcome.scored()) {
             send(player, MessageKeys.RESULT_SCORE, MessageContainer.value("score", String.valueOf(Math.round(percent))));
-            send(player, resultKey, examName(exam));
+            send(player, switch (outcome) {
+                case PASSED -> MessageKeys.RESULT_PASSED;
+                case FAILED -> MessageKeys.RESULT_FAILED;
+                default -> MessageKeys.RESULT_TIMED_OUT;
+            }, ExamText.name(exam));
         }
         if (outcome == AttemptOutcome.PASSED) {
             grantThenRunPassCommands(player, exam);
@@ -483,17 +442,13 @@ public final class ExamService implements AnswerHandler {
                 });
     }
 
-    private @NotNull Component nameOf(@NotNull String examId) {
-        ExamDefinition exam = this.exams.get().get(examId);
-        return exam == null ? Component.text(examId) : ExamText.of(exam.name());
-    }
-
-    private static @NotNull TagResolver examName(@NotNull ExamDefinition exam) {
-        return MessageContainer.markup("exam", ExamText.of(exam.name()));
-    }
-
-    private static @NotNull TagResolver amount(double fee) {
-        return MessageContainer.value("amount", CurrencyFormatter.format(fee));
+    /** The player's open attempt, or null after telling them they have none. */
+    private @Nullable Active openOrTell(@NotNull UUID player) {
+        Active open = this.active.get(player);
+        if (open == null) {
+            send(player, MessageKeys.ANSWER_NOT_TAKING_EXAM);
+        }
+        return open;
     }
 
     private void send(@NotNull UUID player, @NotNull String key,

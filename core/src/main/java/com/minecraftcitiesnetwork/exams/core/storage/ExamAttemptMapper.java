@@ -11,4 +11,7 @@ public interface ExamAttemptMapper {
 
     /** @return the player's attempts, newest first, at most {@code limit} */
     @NotNull List<ExamAttemptEntity> selectByPlayer(@NotNull UUID playerUuid, int limit);
+
+    /** @return one summary per exam the player has attempted */
+    @NotNull List<ExamSummaryEntity> selectSummaries(@NotNull UUID playerUuid);
 }

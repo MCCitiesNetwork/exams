@@ -1,11 +1,14 @@
 package com.minecraftcitiesnetwork.exams.paper.history;
 
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
+import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamAttemptEntity;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamSummaryEntity;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamsDatabase;
 import com.minecraftcitiesnetwork.exams.core.storage.SqlSessionWrapper;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 
 /** Attempts in the ExamAttempt table. */
@@ -20,10 +23,18 @@ public final class SqlAttemptStore implements AttemptStore {
     @Override
     public @NotNull List<AttemptRecord> byPlayer(@NotNull UUID player, int limit) {
         try (SqlSessionWrapper session = this.database.openSession(true)) {
-            // SQLite reads LIMIT -1 as no limit.
-            return session.attemptMapper().selectByPlayer(player, limit < 0 ? -1 : limit).stream()
+            return session.attemptMapper().selectByPlayer(player, limit).stream()
                     .map(ExamAttemptEntity::toRecord)
                     .toList();
+        }
+    }
+
+    /** Added up by the database, one row per exam, so a long history is not read row by row. */
+    @Override
+    public @NotNull PlayerRecord recordOf(@NotNull UUID player) {
+        try (SqlSessionWrapper session = this.database.openSession(true)) {
+            return PlayerRecord.ofSummaries(session.attemptMapper().selectSummaries(player).stream()
+                    .collect(Collectors.toMap(ExamSummaryEntity::examId, ExamSummaryEntity::toRecord)));
         }
     }
 

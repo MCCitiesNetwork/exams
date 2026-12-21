@@ -46,16 +46,19 @@ public final class ConfigFiles {
     /** @throws IOException when a file cannot be read or is not valid; only missing files have been written */
     public @NotNull Loaded load() throws IOException {
         ConfigurationNode config = read(CONFIG);
-        List<String> missing = ConfigKeyGaps.missingKeys(parse(reference(CONFIG)), config);
+        ConfigurationNode bundledConfig = parse(reference(CONFIG));
+        List<String> missing = ConfigKeyGaps.missingKeys(bundledConfig, config);
         if (!missing.isEmpty()) {
             this.warn.accept(CONFIG + " lacks these settings, so their defaults are used: " + String.join(", ", missing)
                     + ". See defaults/" + CONFIG + ".");
         }
+        // The defaults are the bundled file's values, filled in as messages are.
+        config.mergeFrom(bundledConfig);
         ExamsSettings settings;
         try {
             settings = config.get(ExamsSettings.class);
-        } catch (ConfigurateException ex) {
-            throw new IOException(CONFIG + " cannot be used: " + ex.getMessage(), ex);
+        } catch (ConfigurateException | IllegalArgumentException ex) {
+            throw new IOException(CONFIG + " cannot be used: " + rootMessage(ex), ex);
         }
         if (settings == null) {
             throw new IOException(CONFIG + " is empty");
@@ -75,17 +78,32 @@ public final class ConfigFiles {
         Path reference = reference(name);
         Path live = this.folder.resolve(name);
         Files.createDirectories(reference.getParent());
-        try (InputStream in = this.bundled.apply(name)) {
+        byte[] bytes = bundledBytes(this.bundled, name);
+        Files.write(reference, bytes);
+        if (Files.notExists(live)) {
+            Files.write(live, bytes);
+        }
+        return parse(live);
+    }
+
+    /** A file in the jar. */
+    static byte @NotNull [] bundledBytes(@NotNull Function<String, @Nullable InputStream> bundled, @NotNull String name)
+            throws IOException {
+        try (InputStream in = bundled.apply(name)) {
             if (in == null) {
                 throw new IOException("No " + name + " in the jar");
             }
-            byte[] bytes = in.readAllBytes();
-            Files.write(reference, bytes);
-            if (Files.notExists(live)) {
-                Files.write(live, bytes);
-            }
+            return in.readAllBytes();
         }
-        return parse(live);
+    }
+
+    /** The innermost message: the record's own check, under Configurate's wrapping. */
+    private static @NotNull String rootMessage(@NotNull Throwable failure) {
+        Throwable root = failure;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        return String.valueOf(root.getMessage());
     }
 
     static @NotNull ConfigurationNode parse(@NotNull Path file) throws IOException {

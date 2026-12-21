@@ -1,9 +1,8 @@
 package com.minecraftcitiesnetwork.exams.paper.config;
 
+import com.minecraftcitiesnetwork.exams.core.config.ConfigPaths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.ConfigurationNode;
 
@@ -25,7 +24,7 @@ public final class ConfigKeyGaps {
                                 @NotNull List<String> missing) {
         if (!bundled.isMap()) {
             if (operator.virtual()) {
-                missing.add(Arrays.stream(bundled.path().array()).map(String::valueOf).collect(Collectors.joining(".")));
+                missing.add(ConfigPaths.dotted(bundled));
             }
             return;
         }

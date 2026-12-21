@@ -5,11 +5,11 @@ import io.paradaux.treasury.model.economy.Account;
 import io.paradaux.treasury.model.economy.AccountType;
 import io.paradaux.treasury.model.economy.TransferRequest;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,8 +29,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     private final TreasuryApi api;
     private final int systemAccountId;
     private final Logger logger;
-    /** Names already warned about, so a mistyped account is logged once and not on every attempt. */
-    private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
+    /** Each named account's id, looked up once; dropped when a transfer to or from it fails. */
+    private final Map<String, Integer> destinations = new ConcurrentHashMap<>();
 
     TreasuryEconomyProvider(@NotNull TreasuryApi api, int systemAccountId, @NotNull Logger logger) {
         this.api = api;
@@ -65,8 +65,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     @Override
     public @NotNull PaymentResult charge(@NotNull UUID player, @Nullable String account, double amount,
                                          @NotNull String memo) {
-        try {
-            BigDecimal fee = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
+        return transfer(account, () -> {
+            BigDecimal fee = BigDecimal.valueOf(amount);
             Account payer = this.api.resolveOrCreatePersonal(player);
             BigDecimal balance = this.api.getBalanceByAccountId(payer.getAccountId());
             if (balance == null || balance.compareTo(fee) < 0) {
@@ -75,21 +75,28 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
             this.api.transfer(new TransferRequest(payer.getAccountId(), destination(account), fee, memo, player, null,
                     PLUGIN_SYSTEM, null));
             return new PaymentResult.Success();
-        } catch (RuntimeException ex) {
-            return new PaymentResult.Failed(ex.getMessage() != null ? ex.getMessage() : ex.toString());
-        }
+        });
     }
 
     @Override
     public @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount,
                                          @NotNull String memo) {
-        try {
-            BigDecimal fee = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
+        return transfer(account, () -> {
             Account payee = this.api.resolveOrCreatePersonal(player);
-            this.api.transfer(new TransferRequest(destination(account), payee.getAccountId(), fee, memo, player, null,
-                    PLUGIN_SYSTEM, null));
+            this.api.transfer(new TransferRequest(destination(account), payee.getAccountId(), BigDecimal.valueOf(amount), memo,
+                    player, null, PLUGIN_SYSTEM, null));
             return new PaymentResult.Success();
+        });
+    }
+
+    /** Fees are already in cents, as the exam file is read. A failure forgets the account's id, in case it moved. */
+    private @NotNull PaymentResult transfer(@Nullable String account, @NotNull Supplier<PaymentResult> payment) {
+        try {
+            return payment.get();
         } catch (RuntimeException ex) {
+            if (account != null) {
+                this.destinations.remove(account);
+            }
             return new PaymentResult.Failed(ex.getMessage() != null ? ex.getMessage() : ex.toString());
         }
     }
@@ -99,9 +106,10 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
      * account, else Exams' own.
      */
     private int destination(@Nullable String account) {
-        if (account == null) {
-            return this.systemAccountId;
-        }
+        return account == null ? this.systemAccountId : this.destinations.computeIfAbsent(account, this::lookUp);
+    }
+
+    private int lookUp(@NotNull String account) {
         Account government = this.api.getGovernmentAccountByName(account);
         if (government != null && !government.isArchived()) {
             return government.getAccountId();
@@ -110,10 +118,9 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
         if (owner != null) {
             return this.api.resolveOrCreatePersonal(owner).getAccountId();
         }
-        if (this.unresolved.add(account)) {
-            this.logger.warning("Treasury has no government account or player called '" + account
-                    + "', so its exam fees go to Exams' own account.");
-        }
+        // Logged once, as the answer is kept.
+        this.logger.warning("Treasury has no government account or player called '" + account
+                + "', so its exam fees go to Exams' own account.");
         return this.systemAccountId;
     }
 }

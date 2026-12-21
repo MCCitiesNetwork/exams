@@ -1,10 +1,11 @@
 package com.minecraftcitiesnetwork.exams.paper.history;
 
+import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
+import com.minecraftcitiesnetwork.exams.core.history.ExamPasses;
 import com.minecraftcitiesnetwork.exams.core.history.ExamRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.history.RetakeRule;
-import com.minecraftcitiesnetwork.exams.paper.reward.RewardPlan;
-import java.time.Duration;
+import com.minecraftcitiesnetwork.exams.paper.screen.Durations;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.function.Function;
@@ -20,12 +21,12 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ExamPlaceholders {
 
-    private final Function<String, Optional<Long>> cooldownSeconds;
+    private final Function<String, Optional<ExamDefinition>> exams;
     private final Supplier<Instant> clock;
 
-    /** @param cooldownSeconds an exam's retake cooldown, or empty when no exam has that id */
-    public ExamPlaceholders(@NotNull Function<String, Optional<Long>> cooldownSeconds, @NotNull Supplier<Instant> clock) {
-        this.cooldownSeconds = cooldownSeconds;
+    /** @param exams the loaded exam with an id, or empty when there is none */
+    public ExamPlaceholders(@NotNull Function<String, Optional<ExamDefinition>> exams, @NotNull Supplier<Instant> clock) {
+        this.exams = exams;
         this.clock = clock;
     }
 
@@ -45,20 +46,17 @@ public final class ExamPlaceholders {
         if (!kind.equals("passed") && !kind.equals("best") && !kind.equals("attempts") && !kind.equals("cooldown")) {
             return null;
         }
-        Optional<Long> cooldown = this.cooldownSeconds.apply(examId);
-        if (cooldown.isEmpty() || record.isEmpty()) {
+        Optional<ExamDefinition> definition = this.exams.apply(examId);
+        if (definition.isEmpty() || record.isEmpty()) {
             return "";
         }
         ExamRecord exam = record.get().exam(examId);
         return switch (kind) {
-            case "passed" -> String.valueOf(exam.passed() || hasPermission.test(RewardPlan.examNode(examId)));
+            case "passed" -> String.valueOf(ExamPasses.passed(exam, examId, hasPermission));
             case "best" -> exam.best().isPresent() ? String.valueOf(Math.round(exam.best().getAsDouble())) : "";
             case "attempts" -> String.valueOf(exam.attempts());
-            default -> String.valueOf(roundedUp(RetakeRule.remaining(exam, cooldown.get(), this.clock.get())));
+            default -> String.valueOf(Durations.wholeSeconds(
+                    RetakeRule.remaining(exam, definition.get().retakeCooldownSeconds(), this.clock.get())));
         };
-    }
-
-    private static long roundedUp(@NotNull Duration duration) {
-        return duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
     }
 }

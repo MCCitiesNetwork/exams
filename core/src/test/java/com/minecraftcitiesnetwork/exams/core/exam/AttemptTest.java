@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -118,6 +119,9 @@ class AttemptTest {
         Assertions.assertTrue(timed.expired(NOW.plusSeconds(600)));
         Attempt untimed = attempt(Exams.timed(0));
         Assertions.assertTrue(untimed.deadline().isEmpty());
+        Assertions.assertEquals(Optional.of(Duration.ofSeconds(590)), timed.timeLeft(NOW.plusSeconds(10)));
+        Assertions.assertEquals(Optional.of(Duration.ZERO), timed.timeLeft(NOW.plusSeconds(601)));
+        Assertions.assertTrue(untimed.timeLeft(NOW).isEmpty());
         Assertions.assertFalse(untimed.expired(NOW.plus(Duration.ofDays(365))));
     }
 }

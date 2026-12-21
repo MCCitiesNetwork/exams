@@ -1,6 +1,5 @@
 package com.minecraftcitiesnetwork.exams.paper.screen;
 
-import com.minecraftcitiesnetwork.exams.core.exam.AnswerLetters;
 import com.minecraftcitiesnetwork.exams.core.exam.ShownQuestion;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
@@ -11,6 +10,7 @@ import java.util.Optional;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -39,20 +39,16 @@ public record DialogContent(@NotNull Component title, @NotNull Component body, @
         lines.add(messages.messageFor(MessageKeys.DIALOG_ANSWERS_HEADER));
         List<AnswerButton> buttons = new ArrayList<>();
         for (int i = 0; i < question.answers().size(); i++) {
-            String letter = String.valueOf(AnswerLetters.letter(i));
-            lines.add(messages.messageFor(MessageKeys.DIALOG_CHOICE, MessageContainer.value("letter", letter),
-                    MessageContainer.markup("answer", ExamText.of(question.answers().get(i)))));
-            buttons.add(new AnswerButton(messages.messageFor(MessageKeys.DIALOG_ANSWER_BUTTON,
-                    MessageContainer.value("letter", letter)), DialogClickKeys.answer(question.index(), i)));
+            TagResolver answer = ExamText.answer(i, question.answers().get(i));
+            lines.add(messages.messageFor(MessageKeys.DIALOG_CHOICE, answer));
+            buttons.add(new AnswerButton(messages.messageFor(MessageKeys.DIALOG_ANSWER_BUTTON, answer),
+                    DialogClickKeys.answer(question.index(), i)));
         }
         lines.add(Component.empty());
         timeLeft.ifPresent(left -> lines.add(messages.messageFor(MessageKeys.DIALOG_TIME_LEFT,
                 MessageContainer.markup("time", Durations.format(messages, left)))));
         lines.add(messages.messageFor(MessageKeys.DIALOG_FOOTER));
-        Component title = messages.messageFor(MessageKeys.DIALOG_TITLE,
-                MessageContainer.markup("exam", examName),
-                MessageContainer.value("index", String.valueOf(question.index() + 1)),
-                MessageContainer.value("count", String.valueOf(count)));
+        Component title = messages.messageFor(MessageKeys.DIALOG_TITLE, ExamText.title(examName, question, count));
         return new DialogContent(title, Component.join(JoinConfiguration.newlines(), lines),
                 buttons, messages.messageFor(MessageKeys.DIALOG_ANSWER_TOOLTIP), messages.messageFor(MessageKeys.DIALOG_SAVE_EXIT),
                 messages.messageFor(MessageKeys.DIALOG_SAVE_EXIT_TOOLTIP));

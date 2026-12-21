@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.exams.core.exam;
 
 import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +64,11 @@ public final class Attempt implements ExamAttempt {
 
     public @NotNull Optional<Instant> deadline() {
         return Optional.ofNullable(this.deadline);
+    }
+
+    /** @return the time left before the deadline, never negative; empty without a time limit */
+    public @NotNull Optional<Duration> timeLeft(@NotNull Instant now) {
+        return deadline().map(end -> now.isBefore(end) ? Duration.between(now, end) : Duration.ZERO);
     }
 
     public boolean expired(@NotNull Instant now) {

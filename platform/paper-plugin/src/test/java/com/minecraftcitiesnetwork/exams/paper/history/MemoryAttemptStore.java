@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.exams.paper.history;
 
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
+import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,8 +18,13 @@ final class MemoryAttemptStore implements AttemptStore {
         return this.rows.stream()
                 .filter(row -> row.player().equals(player))
                 .sorted(Comparator.comparing(AttemptRecord::finished).reversed())
-                .limit(limit < 0 ? Long.MAX_VALUE : limit)
+                .limit(limit)
                 .toList();
+    }
+
+    @Override
+    public synchronized @NotNull PlayerRecord recordOf(@NotNull UUID player) {
+        return PlayerRecord.of(this.rows.stream().filter(row -> row.player().equals(player)).toList());
     }
 
     @Override

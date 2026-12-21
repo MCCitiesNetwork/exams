@@ -34,4 +34,9 @@ final class Exams {
         return new ExamDefinition("driver", "Drivers Licence", 50, 79, List.of(), List.of(), false, null,
                 0, false, 0, timeLimitSeconds, Rewards.EMPTY, List.of(), List.of(), questions(2));
     }
+
+    static @NotNull ExamDefinition withCost(double cost) {
+        return new ExamDefinition("driver", "Drivers Licence", cost, 79, List.of(), List.of(), false, null,
+                0, false, 0, 0, Rewards.EMPTY, List.of(), List.of(), questions(2));
+    }
 }

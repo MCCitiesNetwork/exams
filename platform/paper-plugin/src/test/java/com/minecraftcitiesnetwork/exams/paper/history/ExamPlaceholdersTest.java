@@ -1,6 +1,9 @@
 package com.minecraftcitiesnetwork.exams.paper.history;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
+import com.minecraftcitiesnetwork.exams.core.exam.Question;
+import com.minecraftcitiesnetwork.exams.core.exam.Rewards;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import java.time.Instant;
@@ -16,6 +19,11 @@ class ExamPlaceholdersTest {
     private static final UUID PLAYER = UUID.randomUUID();
     private static final Instant T0 = Instant.parse("2026-12-21T12:00:00Z");
 
+    private static ExamDefinition exam(String id, long retakeCooldownSeconds) {
+        return new ExamDefinition(id, id, 0, 79, List.of(), List.of(), false, null, 0, false, retakeCooldownSeconds, 0,
+                Rewards.EMPTY, List.of(), List.of(), List.of(new Question("Q", List.of("A"), 0, true)));
+    }
+
     private static AttemptRecord attempt(String exam, AttemptOutcome outcome, double score, Instant finished) {
         return new AttemptRecord(PLAYER, exam, outcome, score, finished.minusSeconds(30), finished);
     }
@@ -23,8 +31,8 @@ class ExamPlaceholdersTest {
     /** driver: failed at 40%, then 66.6%; retake cooldown 1 hour. pilot: no cooldown. */
     private final ExamPlaceholders placeholders = new ExamPlaceholders(
             id -> switch (id) {
-                case "driver", "developer_licence" -> Optional.of(3600L);
-                case "pilot" -> Optional.of(0L);
+                case "driver", "developer_licence" -> Optional.of(exam(id, 3600));
+                case "pilot" -> Optional.of(exam(id, 0));
                 default -> Optional.empty();
             },
             () -> T0.plusSeconds(600));

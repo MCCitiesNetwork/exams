@@ -40,7 +40,7 @@ public final class AttemptFactory {
         for (int i = 0; i < all.size(); i++) {
             positions.add(i);
         }
-        shuffle(positions);
+        Collections.shuffle(positions, this.random);
         List<Integer> chosen = new ArrayList<>(positions.subList(0, size));
         Collections.sort(chosen);
         List<Question> drawn = new ArrayList<>(size);
@@ -56,7 +56,7 @@ public final class AttemptFactory {
             order.add(i);
         }
         if (examShuffles && question.shuffle()) {
-            shuffle(order);
+            Collections.shuffle(order, this.random);
         }
         List<String> answers = new ArrayList<>(order.size());
         for (int original : order) {
@@ -65,10 +65,4 @@ public final class AttemptFactory {
         return new ShownQuestion(index, question.prompt(), answers, order.indexOf(question.correct()));
     }
 
-    // Fisher-Yates with the injected generator; Collections.shuffle wants a java.util.Random.
-    private void shuffle(@NotNull List<Integer> list) {
-        for (int i = list.size() - 1; i > 0; i--) {
-            Collections.swap(list, i, this.random.nextInt(i + 1));
-        }
-    }
 }

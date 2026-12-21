@@ -10,14 +10,12 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -34,14 +32,12 @@ public final class QuestionScreens {
     private final MessageContainer messages;
     private final Supplier<ExamsSettings> settings;
     private final BedrockForms bedrock;
-    private final Server server;
 
     public QuestionScreens(@NotNull MessageContainer messages, @NotNull Supplier<ExamsSettings> settings,
-                           @NotNull BedrockForms bedrock, @NotNull Server server) {
+                           @NotNull BedrockForms bedrock) {
         this.messages = messages;
         this.settings = settings;
         this.bedrock = bedrock;
-        this.server = server;
     }
 
     /** Does nothing when the attempt has no question left. */
@@ -57,17 +53,11 @@ public final class QuestionScreens {
                     examName, question, attempt.questionCount());
             // The form may be answered long after it is sent: keep the id, not the Player.
             UUID playerId = player.getUniqueId();
-            this.bedrock.send(player, form, answer -> {
-                Player respondent = this.server.getPlayer(playerId);
-                if (respondent != null) {
-                    onAnswer.answer(respondent, question.index(), answer);
-                }
-            });
+            this.bedrock.send(player, form, answer -> onAnswer.answer(playerId, question.index(), answer));
             return;
         }
-        Optional<Duration> timeLeft = attempt.deadline().map(deadline -> Duration.between(now, deadline))
-                .map(left -> left.isNegative() ? Duration.ZERO : left);
-        player.showDialog(dialog(DialogContent.build(this.messages, examName, question, attempt.questionCount(), timeLeft)));
+        player.showDialog(dialog(DialogContent.build(this.messages, examName, question, attempt.questionCount(),
+                attempt.timeLeft(now))));
     }
 
     private static @NotNull Dialog dialog(@NotNull DialogContent content) {

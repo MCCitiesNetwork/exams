@@ -3,9 +3,9 @@ CREATE TABLE IF NOT EXISTS ExamAttempt (
     playerUuid BLOB NOT NULL,
     examId TEXT NOT NULL,
     outcome TEXT NOT NULL,
-    score REAL NOT NULL,
+    percent REAL NOT NULL,
     startedTime INTEGER NOT NULL,
     finishedTime INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_exam_attempt_player ON ExamAttempt (playerUuid, finishedTime);
+CREATE INDEX IF NOT EXISTS idx_exam_attempt_player ON ExamAttempt (playerUuid, examId, finishedTime);

@@ -58,6 +58,14 @@ class ConfigFilesTest {
     }
 
     @Test
+    void aSettingOutOfRangeFailsTheLoadNamingTheFileAndTheSetting() throws IOException {
+        Files.writeString(this.folder.resolve("config.yml"), "block-max-distance: 0\ntreasury-account: Fees\n");
+        IOException failure = Assertions.assertThrows(IOException.class, () -> files().load());
+        Assertions.assertTrue(failure.getMessage().contains("config.yml"), failure.getMessage());
+        Assertions.assertTrue(failure.getMessage().contains("block-max-distance"), failure.getMessage());
+    }
+
+    @Test
     void aBrokenFileFailsTheLoadNamingTheFile() throws IOException {
         Files.writeString(this.folder.resolve("config.yml"), "block-max-distance: [unclosed\n");
         IOException failure = Assertions.assertThrows(IOException.class, () -> files().load());

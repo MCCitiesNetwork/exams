@@ -97,6 +97,16 @@ class ExamFilesTest {
     }
 
     @Test
+    void aPrerequisiteNoExamHasIsWarnedAbout() throws IOException {
+        Path exams = Files.createDirectories(this.folder.resolve("exams"));
+        Files.writeString(exams.resolve("driver.yml"), EXAM.formatted("PLAY_ONE_MINUTE")
+                .replace("    name: \"Drivers Licence\"\n", "    name: \"Drivers Licence\"\n    need: [learner]\n"));
+        Assertions.assertEquals(List.of("learner"), load().get("driver").prerequisites());
+        Assertions.assertEquals(1, this.warnings.size());
+        Assertions.assertTrue(this.warnings.getFirst().contains("learner"), this.warnings.getFirst());
+    }
+
+    @Test
     void theSameIdInTwoFilesKeepsTheFirstAndWarns() throws IOException {
         Path exams = Files.createDirectories(this.folder.resolve("exams"));
         Files.writeString(exams.resolve("a.yml"), EXAM.formatted("PLAY_ONE_MINUTE"));

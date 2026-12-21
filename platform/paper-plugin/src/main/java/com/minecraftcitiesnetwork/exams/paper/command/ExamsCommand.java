@@ -1,13 +1,11 @@
 package com.minecraftcitiesnetwork.exams.paper.command;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
-import com.minecraftcitiesnetwork.exams.api.event.ExamBlockCreateEvent;
-import com.minecraftcitiesnetwork.exams.api.event.ExamBlockRemoveEvent;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
-import com.minecraftcitiesnetwork.exams.paper.economy.ExamFees;
+import com.minecraftcitiesnetwork.exams.paper.economy.Amounts;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
@@ -15,7 +13,6 @@ import com.minecraftcitiesnetwork.exams.paper.screen.ExamText;
 import com.minecraftcitiesnetwork.exams.paper.block.Positions;
 import com.minecraftcitiesnetwork.exams.paper.block.ExamBlockService;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
-import com.minecraftcitiesnetwork.pluginInfrastructure.util.CurrencyFormatter;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -132,8 +129,7 @@ public final class ExamsCommand {
         sender.sendMessage(messages.messageFor(MessageKeys.LIST_HEADER));
         for (ExamDefinition exam : exams) {
             sender.sendMessage(messages.messageFor(MessageKeys.LIST_ROW,
-                    MessageContainer.markup("exam", ExamText.of(exam.name())),
-                    MessageContainer.value("amount", CurrencyFormatter.format(ExamFees.payable(exam.cost())))));
+                    ExamText.name(exam), Amounts.amount(exam.cost())));
         }
         return Command.SINGLE_SUCCESS;
     }
@@ -167,12 +163,11 @@ public final class ExamsCommand {
             }
             sender.sendMessage(messages.messageFor(MessageKeys.HISTORY_HEADER, MessageContainer.value(PLAYER, name)));
             for (AttemptRecord attempt : attempts) {
-                ExamDefinition exam = deps.definitions().get().get(attempt.examId());
                 sender.sendMessage(messages.messageFor(MessageKeys.HISTORY_ROW,
-                        MessageContainer.markup("exam", exam == null ? Component.text(attempt.examId()) : ExamText.of(exam.name())),
+                        ExamText.name(attempt.examId(), deps.definitions().get()),
                         MessageContainer.value("date", DATE.format(attempt.finished())),
                         MessageContainer.markup("outcome", messages.messageFor(outcomeKey(attempt.outcome()))),
-                        MessageContainer.value("score", String.valueOf(Math.round(attempt.score())))));
+                        MessageContainer.value("score", String.valueOf(Math.round(attempt.percent())))));
             }
         });
     }
@@ -199,20 +194,10 @@ public final class ExamsCommand {
             return;
         }
         ExamBlockPosition position = Positions.of(block);
-        if (deps.examBlocks().examAt(position).isPresent()) {
-            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
-            return;
-        }
-        ExamBlockCreateEvent event = new ExamBlockCreateEvent(block, player, examId);
-        player.getServer().getPluginManager().callEvent(event);
-        if (event.isCancelled()) {
-            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
-            return;
-        }
-        deps.examBlocks().create(position, examId).thenAccept(result -> player.sendMessage(switch (result) {
-            case ExamBlockService.CreateResult.Created ignored -> messages.messageFor(MessageKeys.BLOCK_CREATED,
-                    MessageContainer.markup("exam", ExamText.of(exam.name())));
+        deps.examBlocks().create(position, player.getUniqueId(), examId).thenAccept(result -> player.sendMessage(switch (result) {
+            case ExamBlockService.CreateResult.Created ignored -> messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam));
             case ExamBlockService.CreateResult.AlreadyExists ignored -> messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS);
+            case ExamBlockService.CreateResult.Cancelled ignored -> messages.messageFor(MessageKeys.BLOCK_BLOCKED);
             case ExamBlockService.CreateResult.Failed failed -> {
                 deps.logger().log(Level.SEVERE, "Could not store the exam block at " + position, failed.cause());
                 yield messages.messageFor(MessageKeys.COMMON_ERROR);
@@ -227,26 +212,20 @@ public final class ExamsCommand {
             return;
         }
         ExamBlockPosition position = Positions.of(block);
-        String examId = deps.examBlocks().examAt(position).orElse(null);
-        if (examId == null) {
-            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
-            return;
+        CompletableFuture<ExamBlockService.RemoveResult> removing = deps.examBlocks().remove(position, player.getUniqueId());
+        // Not yet complete means it is gone from memory and being deleted. As in 1.x, the block
+        // that started the exam goes too, before the row.
+        if (!removing.isDone()) {
+            block.setType(Material.AIR);
         }
-        ExamBlockRemoveEvent event = new ExamBlockRemoveEvent(block, player, examId);
-        player.getServer().getPluginManager().callEvent(event);
-        if (event.isCancelled()) {
-            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
-            return;
-        }
-        // As in 1.x, the block that started the exam goes too; the row is deleted after.
-        CompletableFuture<ExamBlockService.RemoveResult> removing = deps.examBlocks().remove(position);
-        block.setType(Material.AIR);
         removing.thenAccept(result -> {
             switch (result) {
                 case ExamBlockService.RemoveResult.Removed ignored ->
                         player.sendMessage(messages.messageFor(MessageKeys.BLOCK_REMOVED));
                 case ExamBlockService.RemoveResult.NotAnExamBlock ignored ->
                         player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
+                case ExamBlockService.RemoveResult.Cancelled ignored ->
+                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
                 case ExamBlockService.RemoveResult.Failed failed -> {
                     deps.logger().log(Level.SEVERE, "Could not delete the exam block at " + position, failed.cause());
                     player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
@@ -269,13 +248,10 @@ public final class ExamsCommand {
 
     private static int reload(@NotNull CommandContext<CommandSourceStack> context, @NotNull Dependencies deps) {
         CommandSender sender = context.getSource().getSender();
-        deps.reload().get().whenComplete((result, failure) -> {
-            ReloadResult outcome = failure == null ? result : new ReloadResult.Failed();
-            if (failure != null) {
-                deps.logger().log(Level.SEVERE, "Reload failed", failure);
-            }
+        // The reload never fails: it logs and answers Failed itself.
+        deps.reload().get().thenAccept(result -> {
             // Read now, after the swap, so a reload of messages.yml shows its own wording.
-            sender.sendMessage(switch (outcome) {
+            sender.sendMessage(switch (result) {
                 case ReloadResult.Reloaded reloaded -> deps.messages().messageFor(MessageKeys.RELOAD_DONE,
                         MessageContainer.value("count", String.valueOf(reloaded.exams())));
                 case ReloadResult.Failed ignored -> deps.messages().messageFor(MessageKeys.RELOAD_FAILED);

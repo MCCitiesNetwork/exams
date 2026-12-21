@@ -45,9 +45,9 @@ final class MemoryExamBlockStore implements ExamBlockStore {
     }
 
     @Override
-    public synchronized boolean delete(@NotNull ExamBlockPosition position) {
+    public synchronized void delete(@NotNull ExamBlockPosition position) {
         checkWrites();
-        return this.rows.remove(position) != null;
+        this.rows.remove(position);
     }
 
     private void checkWrites() {
