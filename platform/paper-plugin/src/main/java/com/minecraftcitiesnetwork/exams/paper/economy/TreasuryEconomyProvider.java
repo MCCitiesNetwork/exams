@@ -1,0 +1,119 @@
+package com.minecraftcitiesnetwork.exams.paper.economy;
+
+import io.paradaux.treasury.api.TreasuryApi;
+import io.paradaux.treasury.model.economy.Account;
+import io.paradaux.treasury.model.economy.AccountType;
+import io.paradaux.treasury.model.economy.TransferRequest;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Fees through Treasury, as one ledger transfer each: from the player's personal account to the
+ * exam's fee account. Every call does database IO, so callers run it off the main thread. Only
+ * this class and {@link TreasuryProviderFactory} name Treasury types, so servers without Treasury
+ * never load them.
+ */
+public final class TreasuryEconomyProvider implements EconomyProvider {
+
+    /** Treasury cannot look SYSTEM accounts up by name, so Exams owns its account under this id. No player has it. */
+    static final UUID ACCOUNT_OWNER = UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8));
+    static final String PLUGIN_SYSTEM = "exams";
+
+    private final TreasuryApi api;
+    private final int systemAccountId;
+    private final Logger logger;
+    /** Names already warned about, so a mistyped account is logged once and not on every attempt. */
+    private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
+
+    TreasuryEconomyProvider(@NotNull TreasuryApi api, int systemAccountId, @NotNull Logger logger) {
+        this.api = api;
+        this.systemAccountId = systemAccountId;
+        this.logger = logger;
+    }
+
+    /** Finds Exams' SYSTEM account with this name, or creates it. Does Treasury IO. */
+    static @NotNull TreasuryEconomyProvider create(@NotNull TreasuryApi api, @NotNull String accountName,
+                                                   @NotNull Logger logger) {
+        Account account = api.getAccountsByTypeAndOwner(AccountType.SYSTEM, ACCOUNT_OWNER).stream()
+                .filter(existing -> !existing.isArchived() && accountName.equals(existing.getDisplayName()))
+                .findFirst()
+                .orElse(null);
+        if (account == null) {
+            account = api.createAccount(AccountType.SYSTEM, ACCOUNT_OWNER, accountName);
+            logger.info("Created the Treasury account '" + accountName + "' (#" + account.getAccountId() + ") for exam fees");
+        }
+        return new TreasuryEconomyProvider(api, account.getAccountId(), logger);
+    }
+
+    @Override
+    public @NotNull String name() {
+        return "Treasury";
+    }
+
+    @Override
+    public boolean blocking() {
+        return true;
+    }
+
+    @Override
+    public @NotNull PaymentResult charge(@NotNull UUID player, @Nullable String account, double amount,
+                                         @NotNull String memo) {
+        try {
+            BigDecimal fee = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
+            Account payer = this.api.resolveOrCreatePersonal(player);
+            BigDecimal balance = this.api.getBalanceByAccountId(payer.getAccountId());
+            if (balance == null || balance.compareTo(fee) < 0) {
+                return new PaymentResult.InsufficientFunds();
+            }
+            this.api.transfer(new TransferRequest(payer.getAccountId(), destination(account), fee, memo, player, null,
+                    PLUGIN_SYSTEM, null));
+            return new PaymentResult.Success();
+        } catch (RuntimeException ex) {
+            return new PaymentResult.Failed(ex.getMessage() != null ? ex.getMessage() : ex.toString());
+        }
+    }
+
+    @Override
+    public @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount,
+                                         @NotNull String memo) {
+        try {
+            BigDecimal fee = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
+            Account payee = this.api.resolveOrCreatePersonal(player);
+            this.api.transfer(new TransferRequest(destination(account), payee.getAccountId(), fee, memo, player, null,
+                    PLUGIN_SYSTEM, null));
+            return new PaymentResult.Success();
+        } catch (RuntimeException ex) {
+            return new PaymentResult.Failed(ex.getMessage() != null ? ex.getMessage() : ex.toString());
+        }
+    }
+
+    /**
+     * The account a fee goes to: a government account by that name, else that player's personal
+     * account, else Exams' own.
+     */
+    private int destination(@Nullable String account) {
+        if (account == null) {
+            return this.systemAccountId;
+        }
+        Account government = this.api.getGovernmentAccountByName(account);
+        if (government != null && !government.isArchived()) {
+            return government.getAccountId();
+        }
+        UUID owner = this.api.resolveKnownPlayerUuid(account);
+        if (owner != null) {
+            return this.api.resolveOrCreatePersonal(owner).getAccountId();
+        }
+        if (this.unresolved.add(account)) {
+            this.logger.warning("Treasury has no government account or player called '" + account
+                    + "', so its exam fees go to Exams' own account.");
+        }
+        return this.systemAccountId;
+    }
+}
