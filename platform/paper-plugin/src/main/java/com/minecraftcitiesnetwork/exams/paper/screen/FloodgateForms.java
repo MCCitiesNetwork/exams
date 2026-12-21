@@ -16,7 +16,12 @@ public final class FloodgateForms implements BedrockForms {
     private final FloodgateApi api;
     private final Executor mainThread;
 
-    public FloodgateForms(@NotNull Executor mainThread) {
+    /** Returns the interface type, so callers never name a Floodgate class. */
+    public static @NotNull BedrockForms create(@NotNull Executor mainThread) {
+        return new FloodgateForms(mainThread);
+    }
+
+    private FloodgateForms(@NotNull Executor mainThread) {
         this.api = FloodgateApi.getInstance();
         this.mainThread = mainThread;
     }

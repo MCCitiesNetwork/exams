@@ -5,6 +5,7 @@ import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
+import org.bukkit.plugin.RegisteredServiceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,12 @@ public final class VaultEconomyProvider implements EconomyProvider {
 
     private final Economy economy;
     private final Server server;
+
+    /** @return null when no economy plugin registered with Vault. Call only when Vault is enabled. */
+    public static @Nullable EconomyProvider find(@NotNull Server server) {
+        RegisteredServiceProvider<Economy> registration = server.getServicesManager().getRegistration(Economy.class);
+        return registration == null ? null : new VaultEconomyProvider(registration.getProvider(), server);
+    }
 
     public VaultEconomyProvider(@NotNull Economy economy, @NotNull Server server) {
         this.economy = economy;

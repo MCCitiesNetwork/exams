@@ -1,14 +1,284 @@
 package com.minecraftcitiesnetwork.exams.paper;
 
+import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
+import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
+import com.minecraftcitiesnetwork.exams.core.storage.ExamsDatabase;
+import com.minecraftcitiesnetwork.exams.paper.command.ExamsCommand;
+import com.minecraftcitiesnetwork.exams.paper.command.ReloadResult;
+import com.minecraftcitiesnetwork.exams.paper.config.ConfigFiles;
+import com.minecraftcitiesnetwork.exams.paper.config.ExamFiles;
+import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
+import com.minecraftcitiesnetwork.exams.paper.economy.EconomyCalls;
+import com.minecraftcitiesnetwork.exams.paper.economy.EconomyProvider;
+import com.minecraftcitiesnetwork.exams.paper.economy.TreasuryProviderFactory;
+import com.minecraftcitiesnetwork.exams.paper.economy.VaultEconomyProvider;
+import com.minecraftcitiesnetwork.exams.paper.exam.BukkitDelays;
+import com.minecraftcitiesnetwork.exams.paper.exam.BukkitExamEvents;
+import com.minecraftcitiesnetwork.exams.paper.exam.ExamListener;
+import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
+import com.minecraftcitiesnetwork.exams.paper.exam.PaperExamPlayers;
+import com.minecraftcitiesnetwork.exams.paper.exam.PaperPlayerFacts;
+import com.minecraftcitiesnetwork.exams.paper.exam.PlaceholderApiText;
+import com.minecraftcitiesnetwork.exams.paper.exam.RequirementEvaluator;
+import com.minecraftcitiesnetwork.exams.paper.history.ExamPlaceholders;
+import com.minecraftcitiesnetwork.exams.paper.history.ExamsExpansion;
+import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
+import com.minecraftcitiesnetwork.exams.paper.history.SqlAttemptStore;
+import com.minecraftcitiesnetwork.exams.paper.reward.LuckPermsRewardGranter;
+import com.minecraftcitiesnetwork.exams.paper.reward.NoRewardGranter;
+import com.minecraftcitiesnetwork.exams.paper.reward.RewardGranter;
+import com.minecraftcitiesnetwork.exams.paper.screen.BedrockForms;
+import com.minecraftcitiesnetwork.exams.paper.screen.DialogClickListener;
+import com.minecraftcitiesnetwork.exams.paper.screen.FloodgateForms;
+import com.minecraftcitiesnetwork.exams.paper.screen.NoBedrockForms;
+import com.minecraftcitiesnetwork.exams.paper.screen.QuestionScreens;
+import com.minecraftcitiesnetwork.exams.paper.trigger.SqlTriggerStore;
+import com.minecraftcitiesnetwork.exams.paper.trigger.TriggerService;
+import com.minecraftcitiesnetwork.exams.paper.trigger.TriggersJsonImport;
+import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+import java.util.logging.Level;
+import java.util.random.RandomGenerator;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+/**
+ * Wires Exams together. Optional plugins are reached only through factories that return Exams'
+ * own interfaces, so a server without one never loads its classes. Verified by hand on a live
+ * server.
+ */
 public final class ExamsPlugin extends JavaPlugin {
+
+    private static final long IO_SHUTDOWN_SECONDS = 10;
+
+    /** What the three kinds of file hold. */
+    private record Files(@NotNull ConfigFiles.Loaded config, @NotNull Map<String, ExamDefinition> exams) {
+    }
+
+    private final AtomicReference<ExamsSettings> settings = new AtomicReference<>();
+    private final AtomicReference<Map<String, ExamDefinition>> exams = new AtomicReference<>(Map.of());
+    private final MessageContainer messages = new MessageContainer();
+    /** One thread: SQLite takes one writer, and HistoryService relies on its tasks running in order. */
+    private @Nullable ExecutorService io;
+    private @Nullable ExamsDatabase database;
+    private @Nullable ExamService examService;
+    private @Nullable Runnable unregisterExpansion;
+    private boolean rewardsWithoutLuckPerms;
 
     @Override
     public void onEnable() {
+        PluginManager plugins = getServer().getPluginManager();
+        Files files;
+        try {
+            // Here, not on another thread: nothing works without them, and the server is still starting.
+            files = read();
+        } catch (IOException ex) {
+            disable("Could not load the config files: " + ex.getMessage(), ex);
+            return;
+        }
+        apply(files);
+
+        EconomyProvider economy = economy(this.settings.get());
+        if (economy == null) {
+            disable("Neither Treasury nor Vault with an economy plugin is installed, so exam fees cannot be taken", null);
+            return;
+        }
+        getLogger().info("Exam fees go through " + economy.name());
+
+        this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
+        this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
+        SqlTriggerStore triggerStore = new SqlTriggerStore(this.database);
+        TriggerService triggers = new TriggerService(triggerStore, this.io, mainThread(), Instant::now);
+        try {
+            this.database.migrate();
+            int imported = new TriggersJsonImport(getDataFolder().toPath(), triggerStore, Instant::now, getLogger()::warning).run();
+            if (imported > 0) {
+                getLogger().info("Imported " + imported + " exam blocks from 1.x");
+            }
+            triggers.load();
+        } catch (SQLException | IOException | RuntimeException ex) {
+            disable("Could not open the exam database: " + ex.getMessage(), ex);
+            return;
+        }
+
+        RewardGranter rewards = rewards();
+        this.rewardsWithoutLuckPerms = rewards instanceof NoRewardGranter;
+        warnAboutRewards(this.exams.get());
+        BiFunction<OfflinePlayer, String, String> placeholders =
+                plugins.isPluginEnabled("PlaceholderAPI") ? PlaceholderApiText::fill : null;
+        HistoryService history = new HistoryService(new SqlAttemptStore(this.database), this.io, mainThread(), getLogger()::warning);
+        QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get, bedrockForms(), getServer());
+        ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
+                new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
+                new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, mainThread()),
+                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), mainThread(), Instant::now, getLogger());
+        this.examService = service;
+
+        plugins.registerEvents(new ExamListener(service, triggers, history, getLogger()), this);
+        plugins.registerEvents(new DialogClickListener(service), this);
+        // After a reload of the plugin, players already online have no record yet.
+        for (Player player : getServer().getOnlinePlayers()) {
+            history.load(player.getUniqueId());
+        }
+        if (placeholders != null) {
+            this.unregisterExpansion = ExamsExpansion.register(history, new ExamPlaceholders(
+                    id -> Optional.ofNullable(this.exams.get().get(id)).map(ExamDefinition::retakeCooldownSeconds),
+                    Instant::now), getPluginMeta().getVersion());
+        }
+        registerCommand(new ExamsCommand.Dependencies(service, triggers, history, this.exams::get, this.settings::get,
+                this.messages, this::reload, getLogger()));
+        getLogger().info("Loaded " + this.exams.get().size() + " exams");
+    }
+
+    @SuppressWarnings("UnstableApiUsage")
+    private void registerCommand(@NotNull ExamsCommand.Dependencies dependencies) {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+                event.registrar().register(ExamsCommand.create(dependencies), ExamsCommand.DESCRIPTION, ExamsCommand.ALIASES));
     }
 
     @Override
     public void onDisable() {
+        // First, while the IO executor still takes the attempts' history writes.
+        if (this.examService != null) {
+            this.examService.abandonAll();
+        }
+        if (this.unregisterExpansion != null) {
+            this.unregisterExpansion.run();
+        }
+        if (this.io != null) {
+            this.io.shutdown();
+            try {
+                if (!this.io.awaitTermination(IO_SHUTDOWN_SECONDS, TimeUnit.SECONDS)) {
+                    getLogger().warning("Database work was still running after " + IO_SHUTDOWN_SECONDS + " seconds");
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (this.database != null) {
+            this.database.close();
+        }
+    }
+
+    /**
+     * Reads every file again off the main thread, then swaps them in at once on it. When one cannot
+     * be used nothing changes. Open attempts keep the exam they started with. The future never fails.
+     */
+    private @NotNull CompletableFuture<ReloadResult> reload() {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return read();
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+        }, this.io).<ReloadResult>thenApplyAsync(files -> {
+            apply(files);
+            warnAboutRewards(files.exams());
+            return new ReloadResult.Reloaded(files.exams().size());
+        }, mainThread()).exceptionally(failure -> {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            getLogger().log(Level.SEVERE, "Reload failed, so nothing has changed: " + cause.getMessage(), cause);
+            return new ReloadResult.Failed();
+        });
+    }
+
+    /** Any thread. Blocks. */
+    private @NotNull Files read() throws IOException {
+        Path folder = getDataFolder().toPath();
+        ConfigFiles.Loaded config = new ConfigFiles(folder, this::getResource, getLogger()::warning).load();
+        return new Files(config, new ExamFiles(folder, this::getResource, PaperPlayerFacts::readable, getLogger()::warning).load());
+    }
+
+    /** Main thread. */
+    private void apply(@NotNull Files files) {
+        this.messages.load(files.config().messages());
+        this.settings.set(files.config().settings());
+        this.exams.set(Map.copyOf(files.exams()));
+    }
+
+    /** Treasury when installed, else Vault. Does Treasury IO: startup only. */
+    private @Nullable EconomyProvider economy(@NotNull ExamsSettings settings) {
+        PluginManager plugins = getServer().getPluginManager();
+        if (plugins.isPluginEnabled("Treasury")) {
+            try {
+                EconomyProvider treasury = TreasuryProviderFactory.create(getServer(), settings.treasuryAccount(), getLogger());
+                if (treasury != null) {
+                    return treasury;
+                }
+                getLogger().warning("Treasury is installed but has not registered its API; trying Vault");
+            } catch (LinkageError | RuntimeException ex) {
+                getLogger().log(Level.WARNING, "Could not use Treasury; trying Vault", ex);
+            }
+        }
+        if (plugins.isPluginEnabled("Vault")) {
+            try {
+                return VaultEconomyProvider.find(getServer());
+            } catch (LinkageError ex) {
+                getLogger().log(Level.WARNING, "Could not use Vault", ex);
+            }
+        }
+        return null;
+    }
+
+    private @NotNull RewardGranter rewards() {
+        if (getServer().getPluginManager().isPluginEnabled("LuckPerms")) {
+            try {
+                RewardGranter luckPerms = LuckPermsRewardGranter.find(getServer(), getLogger());
+                if (luckPerms != null) {
+                    return luckPerms;
+                }
+            } catch (LinkageError ex) {
+                getLogger().log(Level.WARNING, "Could not use LuckPerms", ex);
+            }
+        }
+        return new NoRewardGranter(getLogger());
+    }
+
+    private @NotNull BedrockForms bedrockForms() {
+        if (getServer().getPluginManager().isPluginEnabled("floodgate")) {
+            try {
+                return FloodgateForms.create(mainThread());
+            } catch (LinkageError | RuntimeException ex) {
+                getLogger().log(Level.WARNING, "Could not use Floodgate, so Bedrock players get the Java dialog", ex);
+            }
+        }
+        return new NoBedrockForms();
+    }
+
+    private void warnAboutRewards(@NotNull Map<String, ExamDefinition> loaded) {
+        if (!this.rewardsWithoutLuckPerms) {
+            return;
+        }
+        loaded.values().stream()
+                .filter(exam -> !exam.rewards().isEmpty())
+                .forEach(exam -> getLogger().warning("Exam '" + exam.id() + "' has rewards, but LuckPerms is not "
+                        + "installed: passing it grants none of them"));
+    }
+
+    private @NotNull Executor mainThread() {
+        return getServer().getScheduler().getMainThreadExecutor(this);
+    }
+
+    private void disable(@NotNull String reason, @Nullable Throwable cause) {
+        getLogger().log(Level.SEVERE, reason + ". Exams is off.", cause);
+        getServer().getPluginManager().disablePlugin(this);
     }
 }

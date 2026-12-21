@@ -11,7 +11,10 @@ import net.luckperms.api.node.NodeType;
 import net.luckperms.api.node.types.InheritanceNode;
 import net.luckperms.api.node.types.PermissionNode;
 import net.luckperms.api.track.Track;
+import org.bukkit.Server;
+import org.bukkit.plugin.RegisteredServiceProvider;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Rewards through LuckPerms, in one {@code modifyUser} so the player is saved once. Group removals
@@ -22,6 +25,12 @@ public final class LuckPermsRewardGranter implements RewardGranter {
 
     private final LuckPerms luckPerms;
     private final Logger logger;
+
+    /** @return null when LuckPerms has not registered its API. Call only when LuckPerms is enabled. */
+    public static @Nullable RewardGranter find(@NotNull Server server, @NotNull Logger logger) {
+        RegisteredServiceProvider<LuckPerms> registration = server.getServicesManager().getRegistration(LuckPerms.class);
+        return registration == null ? null : new LuckPermsRewardGranter(registration.getProvider(), logger);
+    }
 
     public LuckPermsRewardGranter(@NotNull LuckPerms luckPerms, @NotNull Logger logger) {
         this.luckPerms = luckPerms;

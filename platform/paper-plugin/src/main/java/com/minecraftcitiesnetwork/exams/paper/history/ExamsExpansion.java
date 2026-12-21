@@ -19,6 +19,18 @@ public final class ExamsExpansion extends PlaceholderExpansion {
         this.version = version;
     }
 
+    /**
+     * Registers the expansion. Call only when PlaceholderAPI is enabled.
+     *
+     * @return unregisters it again
+     */
+    public static @NotNull Runnable register(@NotNull HistoryService history, @NotNull ExamPlaceholders placeholders,
+                                             @NotNull String version) {
+        ExamsExpansion expansion = new ExamsExpansion(history, placeholders, version);
+        expansion.register();
+        return expansion::unregister;
+    }
+
     @Override
     public @NotNull String getIdentifier() {
         return "exams";

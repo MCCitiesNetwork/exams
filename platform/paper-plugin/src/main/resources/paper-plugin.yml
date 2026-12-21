@@ -5,6 +5,30 @@ api-version: "26.3"
 description: Exams players take at blocks, with fees and rewards
 authors: [md5sha256, bronze]
 
+# Every integration is optional and loads first, so Exams can see it at enable.
+dependencies:
+  server:
+    Treasury:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    Vault:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    LuckPerms:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    PlaceholderAPI:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    floodgate:
+      required: false
+      load: BEFORE
+      join-classpath: true
+
 # Every permission is declared here with a description and a default.
 permissions:
   exams.command.answer:
