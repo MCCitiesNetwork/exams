@@ -9,3 +9,11 @@ bedrock.prompt: Bedrock form, hand-verified
 bedrock.button: Bedrock form, hand-verified
 bedrock.choice: Bedrock form, hand-verified
 bedrock.footer: Bedrock form, hand-verified
+
+# Messages only one environment's specs can assert. They count as asserted only when that
+# environment ran; a matrix without it (treasury needs -PtreasuryRelease) does not fail on them.
+only-in:
+  treasury:
+    # Only Treasury takes a fee off the main thread, so only there can a second click land while
+    # the first is still paying.
+    - start.payment-pending

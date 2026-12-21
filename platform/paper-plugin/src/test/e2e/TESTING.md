@@ -179,9 +179,12 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 
 ## Load
 
-stress.spec.ts, on the vault server. It writes `generated/stress-report.json`. Each run asserts the
-average tick under 50 ms and no single tick over 250 ms: the length of a blocking database or
-network call on the main thread.
+stress.spec.ts, on the vault server. It writes `generated/stress-report.json`. The probe records
+every tick's length, so each measurement covers exactly its own window: the average and the
+slowest tick between samples, not Bukkit's last 100 ticks. Each crowd is measured from the moment
+all 40 bots have joined, so login cost is not charged to Exams. The join control below measures the
+logins themselves. Limits: average tick under 50 ms in every sample window, no tick over 250 ms
+(the length of a blocking database or network call on the main thread).
 
 | Case | Asserts |
 |---|---|
@@ -191,6 +194,31 @@ network call on the main thread.
 | 200 clicks from one player in 2 s | one exam opened |
 | 210,000 attempts in the database, 10,000 for one player | records load and history under 2 s |
 | 5,000 exam blocks imported at start | a click among them opens the exam |
+| 40 players join with Exams on, then 40 with it disabled | Exams adds no stall beyond what the logins cost without it |
+
+The join control runs after an unmeasured batch of 40 joins. Without it, the first measured batch
+pays for warming the login path, and Exams looked three times as costly as it is.
+
+## Findings still open
+
+Behaviour the specs pin as it is today, which is worth changing:
+
+- **A records load that fails at a join is not retried.** The player is told their records are
+  still loading at every exam block until they join again (database.spec.ts).
+- **A `triggers.json` that is not JSON stops Exams** with "Could not open the exam database", which
+  points at the wrong file's kind of problem (lifecycle.spec.ts).
+- **"Imported 1 exam blocks from 1.x"**: no singular form.
+- **Vault through EssentialsX pays a named fee account only once that player has joined.** Until
+  then a paid exam fails with "payment did not go through" and the player keeps their money
+  (money.spec.ts). Treasury accounts have no such gap.
+- **A cancelled attempt keeps its partial score in history**: half the questions answered shows
+  50%, beside an outcome of cancelled (history.spec.ts).
+- **Console commands whose reply is asynchronous** (`/exams history`, `/exams reload`) answer an
+  RCON console with nothing; the in-game reply is unaffected.
+
+Fixed because of these tests: the conclude event never fired for an attempt that ended while its
+player was away (it now carries an `OfflinePlayer`), and a misleading "Vault has not registered its
+API" warning when Vault had no economy plugin behind it.
 
 ## Checked by hand
 

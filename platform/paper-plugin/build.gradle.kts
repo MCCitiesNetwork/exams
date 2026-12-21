@@ -425,7 +425,8 @@ fun Exec.e2eScript(script: String, vararg args: String) {
 val checkE2eCoverage = tasks.register<Exec>("checkE2eCoverage") {
     description = "Fails if a message of messages.yml is neither asserted by a live spec nor listed as exempt."
     group = "verification"
-    e2eScript("check-coverage.mjs")
+    // Treasury exists only with -PtreasuryRelease; without it, its messages are not expected.
+    e2eScript("check-coverage.mjs", *(if (treasuryRelease.isPresent) emptyArray() else arrayOf("--without=treasury")))
 }
 
 // Plugwright registers its tasks after this script has run.

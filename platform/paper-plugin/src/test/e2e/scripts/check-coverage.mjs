@@ -10,7 +10,12 @@ import yaml from 'js-yaml';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const moduleRoot = path.resolve(root, '..', '..', '..');
 const shipped = yaml.load(fs.readFileSync(path.join(moduleRoot, 'src', 'main', 'resources', 'messages.yml'), 'utf8'));
-const exempt = yaml.load(fs.readFileSync(path.join(root, 'fixtures', 'uncovered-messages.yml'), 'utf8')) ?? {};
+const { 'only-in': onlyIn = {}, ...exempt } =
+    yaml.load(fs.readFileSync(path.join(root, 'fixtures', 'uncovered-messages.yml'), 'utf8')) ?? {};
+// An environment that did not run, such as treasury without -PtreasuryRelease, excuses the
+// messages only its specs can assert. Gradle passes it as --without=<environment>.
+const without = process.argv.filter(arg => arg.startsWith('--without=')).map(arg => arg.substring('--without='.length));
+const excused = new Set(without.flatMap(environment => onlyIn[environment] ?? []));
 
 const keys = [];
 (function walk(node, prefix) {
@@ -31,10 +36,11 @@ if (used.size === 0) {
     process.exit(1);
 }
 
-const missing = keys.filter(key => !used.has(key) && !(key in exempt));
+const missing = keys.filter(key => !used.has(key) && !(key in exempt) && !excused.has(key));
 const stale = Object.keys(exempt).filter(key => !keys.includes(key) || used.has(key));
 console.log(`${keys.length} messages: ${keys.filter(key => used.has(key)).length} asserted live, `
-    + `${Object.keys(exempt).length} exempt with a reason.`);
+    + `${Object.keys(exempt).length} exempt with a reason`
+    + (excused.size > 0 ? `, ${excused.size} not checked because ${without.join(', ')} did not run.` : '.'));
 for (const key of stale) console.error(`  exempt but ${keys.includes(key) ? 'now asserted' : 'gone from messages.yml'}: ${key}`);
 for (const key of missing) console.error(`  never asserted: ${key}`);
 process.exit(missing.length + stale.length > 0 ? 1 : 0);

@@ -4,7 +4,6 @@ import com.minecraftcitiesnetwork.exams.api.event.ExamBlockCreateEvent;
 import com.minecraftcitiesnetwork.exams.api.event.ExamBlockRemoveEvent;
 import com.minecraftcitiesnetwork.exams.api.event.ExamCommenceEvent;
 import com.minecraftcitiesnetwork.exams.api.event.ExamConcludeEvent;
-import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -30,6 +29,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,14 +42,13 @@ import org.jetbrains.annotations.NotNull;
 public final class ExamsProbe extends JavaPlugin implements Listener {
 
     /** Which of Exams' cancellable events the probe cancels: create, remove, commence. */
-    private static final double SLOW_TICK_MS = 100;
-
     private final Set<String> cancelling = ConcurrentHashMap.newKeySet();
-    /** Main thread only: written at each tick's end, read and reset by /examsprobe tick. */
-    private double slowestTickMs;
+    private final TickTimes tickTimes = new TickTimes(getLogger());
 
     @Override
     public void onEnable() {
+        getServer().getPluginManager().registerEvents(this.tickTimes, this);
+        // Fails, with an error of Paper's, where Exams is off: its event classes are then missing.
         getServer().getPluginManager().registerEvents(this, this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(
                 Commands.literal("examsprobe")
@@ -70,6 +69,8 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
                         .then(Commands.literal("plugin")
                                 .then(Commands.argument("name", StringArgumentType.word()).executes(this::plugin)))
                         .then(Commands.literal("tick").executes(this::tick))
+                        .then(Commands.literal("disable")
+                                .then(Commands.argument("name", StringArgumentType.word()).executes(this::disable)))
                         .then(Commands.literal("balance")
                                 .then(Commands.argument("holder", StringArgumentType.greedyString())
                                         .executes(this::balance)))
@@ -210,27 +211,23 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
         return Command.SINGLE_SUCCESS;
     }
 
-    /** Records each tick's length, for the slowest tick since the last read. */
-    @EventHandler
-    public void onTickEnd(@NotNull ServerTickEndEvent event) {
-        this.slowestTickMs = Math.max(this.slowestTickMs, event.getTickDuration());
-        if (event.getTickDuration() > SLOW_TICK_MS) {
-            // In the log beside what the server was doing, so a stall can be traced to its cause.
-            getLogger().info(String.format(Locale.ROOT, "PROBE slow tick %.2f ms (tick %d)", event.getTickDuration(),
-                    event.getTickNumber()));
-        }
-    }
-
     /**
-     * The server's ticks, for the stress specs: the average of the last 100, and the slowest tick
-     * since the last read, so one stalled tick shows even when the average hides it.
+     * The ticks since the last read, for the stress specs: their average and the slowest, so one
+     * stalled tick shows even when the average hides it. TPS is the server's own, over a minute.
      */
     private int tick(@NotNull CommandContext<CommandSourceStack> context) {
-        double[] tps = Bukkit.getTPS();
-        double slowest = this.slowestTickMs;
-        this.slowestTickMs = 0;
-        say(context, String.format(Locale.ROOT, "tick mspt=%.2f max=%.2f tps=%.2f", Bukkit.getAverageTickTime(),
-                slowest, tps[0]));
+        say(context, String.format(Locale.ROOT, "tick %s tps=%.2f", this.tickTimes.readAndReset(), Bukkit.getTPS()[0]));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Disables a plugin, as a control: the stress specs measure the same load with Exams on and off. */
+    private int disable(@NotNull CommandContext<CommandSourceStack> context) {
+        String name = StringArgumentType.getString(context, "name");
+        Plugin plugin = Bukkit.getPluginManager().getPlugin(name);
+        if (plugin != null && plugin.isEnabled()) {
+            Bukkit.getPluginManager().disablePlugin(plugin);
+        }
+        say(context, "disable " + name + " " + (plugin == null ? "missing" : plugin.isEnabled() ? "enabled" : "disabled"));
         return Command.SINGLE_SUCCESS;
     }
 

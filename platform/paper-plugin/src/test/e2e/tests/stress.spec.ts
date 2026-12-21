@@ -43,6 +43,7 @@ function sharedBlock(player: PlayerWrapper, examId: string, name: string): Promi
  * Forty logins on a fresh server cost the server ticks of their own; the measuring starts after
  * them, so what it sees is Exams, and the crowd reaches the exam block at the same moment.
  */
+const GATE_TIMEOUT_MS = 60_000;
 const gates = new Map<string, { arrived: number; open: Promise<void>; release: () => void }>();
 async function allJoined(name: string, before: () => Promise<void>): Promise<void> {
     let gate = gates.get(name);
@@ -58,7 +59,18 @@ async function allJoined(name: string, before: () => Promise<void>): Promise<voi
         await before();
         gate.release();
     }
-    await gate.open;
+    // A bot that never arrives (kicked, say) must not hold the rest until the test times out: they
+    // go on without it, and the counts the summary tests check then come up short.
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`only ${gate.arrived} of ${CROWD} players reached the ${name} gate`)),
+            GATE_TIMEOUT_MS);
+    });
+    try {
+        await Promise.race([gate.open, timedOut]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 async function papi(server: ServerWrapper, name: string, text: string): Promise<string> {
@@ -136,6 +148,8 @@ const ROUNDS = 5;
 let throughputTicks: { stop: () => Promise<TickSample[]> } | undefined;
 let throughputStarted = 0;
 let throughputLogStart = -1;
+let throughputSamples: TickSample[] = [];
+let throughputEnded = 0;
 
 test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt reaches the database`,
     { ...FULL, concurrency: CROWD, timeout: 300_000 }, async ({ player, server }) => {
@@ -150,6 +164,11 @@ test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt
             await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Anything Goes' }), { timeout: 15_000 });
             player.clearMessages();
         }
+        // The measuring ends with the last round: the rejoins below check the database, not load.
+        await allJoined('throughput-done', async () => {
+            throughputEnded = Date.now();
+            throughputSamples = await throughputTicks!.stop();
+        });
         // On a new join the record is read from the database, not memory.
         await sleep(2000);
         await player.rejoin();
@@ -158,8 +177,8 @@ test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt
     });
 
 test('the throughput run: attempts per second, and the server kept up', FULL, async ({ server }) => {
-    const ticks = worst(await throughputTicks!.stop());
-    const seconds = (Date.now() - throughputStarted) / 1000;
+    const ticks = worst(throughputSamples);
+    const seconds = (throughputEnded - throughputStarted) / 1000;
     report('throughput', { attempts: CROWD * ROUNDS, seconds, perSecond: (CROWD * ROUNDS) / seconds, ...ticks });
     // From this run's start only: the database spec makes this warning on purpose on the same server.
     const unsaved = server.session.consoleLog.slice(throughputLogStart).filter(line => /Could not save an attempt/.test(line));
@@ -248,3 +267,51 @@ test('5,000 exam blocks from 1.x import at start, and a click finds one among th
         expect(dialog.title).toBe('Second Exam - Question 1 / 1');
         report('legacy-import', { blocks: 5000, restartMs, openDialogMs: openMs });
     });
+
+// ---- What 40 logins cost, with Exams on and then off ----
+// The limits above are measured from after each crowd has joined. These cases measure the joins
+// themselves on the same warmed-up server, first with Exams running and then with it disabled, so
+// login cost and Exams' own work at a join can be told apart. Last in the file; a restart turns Exams back on.
+async function crowdJoins(name: string): Promise<void> {
+    await allJoined(name, async () => undefined);
+    // Exams reads each player's records as they join: give that time to land in the measuring.
+    await sleep(3000);
+}
+
+let joinTicks: { stop: () => Promise<TickSample[]> } | undefined;
+
+// Unmeasured: without it the first measured batch pays for warming the login path, and the
+// second, Exams off, would look cheaper for that alone.
+test(`${CROWD} players join at once, to warm the login path`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+    () => crowdJoins('joins-warm'));
+
+test('before a crowd joins with Exams on, the tick measuring starts', FULL, async ({ server }) => {
+    joinTicks = await sampleTicks(server, 250);
+});
+
+test(`${CROWD} players join at once with Exams on`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+    () => crowdJoins('joins-on'));
+
+let joinsWithExams: ReturnType<typeof worst> | undefined;
+
+test('with Exams on the joins are measured, then Exams is disabled for the control', FULL, async ({ server }) => {
+    joinsWithExams = worst(await joinTicks!.stop());
+    report('joins-exams-on', { bots: CROWD, ...joinsWithExams });
+    expect(await probe(server, 'disable Exams')).toBe('disable Exams disabled');
+    joinTicks = await sampleTicks(server, 250);
+});
+
+test(`${CROWD} players join at once with Exams off`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+    () => crowdJoins('joins-off'));
+
+test('the joins: Exams adds no stall of its own to a crowd logging in', { requires: { consoleOutput: 'full', restart: true } },
+    async ({ server }) => {
+    const without = worst(await joinTicks!.stop());
+    report('joins-exams-off', { bots: CROWD, ...without });
+    // Exams back on for the specs that run after this file on the same server.
+    await server.restart();
+    await loggedNow(server, /Loaded \d+ exams/, 30_000);
+    // A dev machine's slowest login tick varies run to run; what Exams must not add is a stall of
+    // its own, a database or network wait on the main thread, on top of what logins cost anyway.
+    expect(joinsWithExams!.maxTickMs).toBeLessThan(Math.max(STALL_MS, without.maxTickMs * 1.5));
+});

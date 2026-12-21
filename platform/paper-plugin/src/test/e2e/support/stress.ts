@@ -6,7 +6,7 @@ import { E2E_ROOT } from './paths.js';
 
 export interface TickSample {
     at: number;
-    /** The average of the last 100 ticks. */
+    /** The average of the ticks since the previous sample. */
     mspt: number;
     /** The slowest tick since the previous sample. */
     max: number;
@@ -29,19 +29,23 @@ export async function sampleTicks(server: ServerWrapper, everyMs = 500): Promise
     await probe(server, 'tick');
     const samples: TickSample[] = [];
     let running = true;
+    const read = async () => {
+        const answer = await probe(server, 'tick').catch(() => null);
+        const match = answer && /mspt=([\d.]+) max=([\d.]+) ticks=\d+ tps=([\d.]+)/.exec(answer);
+        if (match) samples.push({ at: Date.now(), mspt: Number(match[1]), max: Number(match[2]), tps: Number(match[3]) });
+    };
     const loop = (async () => {
-        await new Promise(resolve => setTimeout(resolve, everyMs));
         while (running) {
-            const answer = await probe(server, 'tick').catch(() => null);
-            const match = answer && /mspt=([\d.]+) max=([\d.]+) tps=([\d.]+)/.exec(answer);
-            if (match) samples.push({ at: Date.now(), mspt: Number(match[1]), max: Number(match[2]), tps: Number(match[3]) });
             await new Promise(resolve => setTimeout(resolve, everyMs));
+            if (running) await read();
         }
     })();
     return {
         stop: async () => {
             running = false;
             await loop;
+            // The ticks since the last sample count too.
+            await read();
             return samples;
         },
     };

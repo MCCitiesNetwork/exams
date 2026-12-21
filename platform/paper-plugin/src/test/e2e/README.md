@@ -44,7 +44,9 @@ checksum. Every plugin version is in the catalog under an `e2e-` name.
   that `fixtures/expected-log.yml` does not list, and on any stack trace through Exams' classes. The
   specs cause many warnings on purpose; each is listed there with its cause.
 - **`checkE2eCoverage`**, after `plugwrightTest`, fails when a message of `messages.yml` is neither
-  asserted by some spec nor listed in `fixtures/uncovered-messages.yml` with a reason.
+  asserted by some spec nor listed in `fixtures/uncovered-messages.yml` with a reason. Messages
+  only the Treasury specs can assert are listed there under `only-in`, and are not expected when
+  the matrix runs without `-PtreasuryRelease`.
 
 ## Layout
 
