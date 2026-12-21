@@ -1,0 +1,38 @@
+[versions]
+java = "25"
+minecraft = "26.3"
+paper-api = "26.3.build.277-stable"
+annotations = "26.0.2"
+configurate = "4.2.0"
+plugin-infrastructure = "1.0.0-SNAPSHOT"
+mybatis = "3.5.19"
+sqlite-jdbc = "3.46.1.0"
+vault = "1.7.1"
+treasury-api = "2026.12.86.1-g9c46311ae0b2"
+luckperms-api = "5.5"
+placeholderapi = "2.11.6"
+floodgate = "2.2.5-SNAPSHOT"
+junit = "5.11.4"
+checkstyle = "14.3.0"
+shadow = "9.6.1"
+run-paper = "3.1.0"
+
+[libraries]
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
+configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
+plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastructure", version.ref = "plugin-infrastructure" }
+mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+vault-api = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
+treasury-api = { module = "io.paradaux:treasury-api", version.ref = "treasury-api" }
+luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms-api" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
+floodgate-api = { module = "org.geysermc.floodgate:api", version.ref = "floodgate" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }

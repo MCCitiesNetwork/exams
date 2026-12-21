@@ -1,0 +1,9 @@
+name: Exams
+version: "${version}"
+main: com.minecraftcitiesnetwork.exams.paper.ExamsPlugin
+api-version: "26.3"
+description: Exams players take at blocks, with fees and rewards
+authors: [md5sha256, bronze]
+
+# Every permission is declared here with a description and a default.
+permissions: {}
