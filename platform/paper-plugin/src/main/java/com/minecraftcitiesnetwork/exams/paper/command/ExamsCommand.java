@@ -198,14 +198,8 @@ public final class ExamsCommand {
             case ExamBlockService.CreateResult.AlreadyExists ignored ->
                     player.sendMessage(messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
             case ExamBlockService.CreateResult.Cancelled ignored -> player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
-            case ExamBlockService.CreateResult.Created created -> created.stored().whenComplete((ignored, failure) -> {
-                if (failure != null) {
-                    deps.logger().log(Level.SEVERE, "Could not store the exam block at " + position, failure);
-                    player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
-                } else {
-                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam)));
-                }
-            });
+            case ExamBlockService.CreateResult.Created created -> reportWrite(created.stored(), player, deps,
+                    "store the exam block at " + position, messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam)));
         }
     }
 
@@ -223,16 +217,23 @@ public final class ExamsCommand {
             case ExamBlockService.RemoveResult.Removed removed -> {
                 // As in 1.x, the block that started the exam goes too, before the row.
                 block.setType(Material.AIR);
-                removed.deleted().whenComplete((ignored, failure) -> {
-                    if (failure != null) {
-                        deps.logger().log(Level.SEVERE, "Could not delete the exam block at " + position, failure);
-                        player.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
-                    } else {
-                        player.sendMessage(messages.messageFor(MessageKeys.BLOCK_REMOVED));
-                    }
-                });
+                reportWrite(removed.deleted(), player, deps, "delete the exam block at " + position,
+                        messages.messageFor(MessageKeys.BLOCK_REMOVED));
             }
         }
+    }
+
+    /** Tells the player how a write went; a failure is logged as "Could not {@code what}". */
+    private static void reportWrite(@NotNull CompletableFuture<Void> write, @NotNull Player player, @NotNull Dependencies deps,
+                                    @NotNull String what, @NotNull Component success) {
+        write.whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                deps.logger().log(Level.SEVERE, "Could not " + what, failure);
+                player.sendMessage(deps.messages().messageFor(MessageKeys.COMMON_ERROR));
+            } else {
+                player.sendMessage(success);
+            }
+        });
     }
 
     /** The block the player looks at, or null after telling them there is none in reach. */

@@ -114,6 +114,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
         }
         Integer found = this.destinations.computeIfAbsent(account, this::lookUp);
         if (found != null) {
+            // So that losing it again is warned about again.
+            this.unresolved.remove(account);
             return found;
         }
         if (this.unresolved.add(account)) {

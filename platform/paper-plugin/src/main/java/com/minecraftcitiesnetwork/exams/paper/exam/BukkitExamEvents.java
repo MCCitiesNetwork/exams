@@ -30,7 +30,7 @@ public final class BukkitExamEvents implements ExamEvents {
     public void conclude(@NotNull Attempt attempt, @NotNull AttemptOutcome outcome) {
         Player player = this.server.getPlayer(attempt.playerId());
         if (player != null) {
-            this.server.getPluginManager().callEvent(new ExamConcludeEvent(attempt, player, outcome));
+            new ExamConcludeEvent(attempt, player, outcome).callEvent();
         }
     }
 }

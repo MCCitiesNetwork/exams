@@ -389,16 +389,15 @@ public final class ExamService implements AnswerHandler {
         this.history.record(new AttemptRecord(player, attempt.examId(), outcome, percent, attempt.started(), this.clock.get()));
         this.events.conclude(attempt, outcome);
         ExamDefinition exam = attempt.exam();
-        // Exhaustive, so a new outcome does not compile until it has its wording.
-        String resultKey = switch (outcome) {
-            case PASSED -> MessageKeys.RESULT_PASSED;
-            case FAILED -> MessageKeys.RESULT_FAILED;
-            case TIMED_OUT -> MessageKeys.RESULT_TIMED_OUT;
-            case CANCELLED, ABANDONED -> null;
-        };
-        if (resultKey != null) {
+        if (outcome.scored()) {
             send(player, MessageKeys.RESULT_SCORE, MessageContainer.value("score", String.valueOf(Math.round(percent))));
-            send(player, resultKey, ExamText.name(exam));
+            // Exhaustive, so a new outcome does not compile until it has its wording.
+            send(player, switch (outcome) {
+                case PASSED -> MessageKeys.RESULT_PASSED;
+                case FAILED -> MessageKeys.RESULT_FAILED;
+                case TIMED_OUT -> MessageKeys.RESULT_TIMED_OUT;
+                case CANCELLED, ABANDONED -> throw new IllegalStateException(outcome + " is not scored");
+            }, ExamText.name(exam));
         }
         if (outcome == AttemptOutcome.PASSED) {
             grantThenRunPassCommands(player, exam);
