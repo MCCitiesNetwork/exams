@@ -10,7 +10,16 @@ private.
 ./gradlew build        # tests, Checkstyle and the shaded jar in platform/paper-plugin/build/libs/exams-paper-<version>.jar
 ./gradlew test         # every module's suite
 ./gradlew runServer    # a Paper server in run/; Exams turns itself off there without Vault or Treasury
+./gradlew plugwrightTest -PacceptMinecraftEula=true   # live-server specs on every environment, then the log and coverage checks
+./gradlew plugwrightTestVault -PacceptMinecraftEula=true -PtestFiles=flow,money       # one environment, some specs
 ```
+
+Live-server tests (plugwright, our fork) are in `platform/paper-plugin/src/test/e2e`: its `README.md` says how to run
+and write them, `TESTING.md` lists every case and what is checked only by hand. They are never part of `build`.
+`-PacceptMinecraftEula=true` is the operator's agreement to the Minecraft EULA. The `treasury` environment exists only
+with `-PtreasuryRelease=<a built hibernia-economy checkout>`: Treasury is unpublished and starts only beside Business,
+ChestShop and TreasuryAPI of its release, so all four go in, with MariaDB in Docker. The `e2eProbe` source set is a
+test-only plugin with `/examsprobe` commands that the specs use to cancel events, set statistics and hold the database.
 
 The version is in `gradle.properties`, every other version in `gradle/libs.versions.toml`. Shaded libraries are relocated
 in `buildSrc/src/main/kotlin/exams-shared-relocation.gradle.kts`.
@@ -28,9 +37,11 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 
 ## Rules
 
+- **`ExamConcludeEvent` fires for every ending** (cancel and abandon too) and carries an `OfflinePlayer`: an attempt kept
+  through the grace time ends while its player is away.
 - **The exam flow is `ExamService`, keyed by UUID behind small ports** (`ExamPlayers`, `ExamEvents`, `Delays`), so it is
   tested with fakes and no `Player`. The `Paper*`/`Bukkit*` classes, `ExamsPlugin`, `ExamsCommand`, `ExamListener` and
-  `QuestionScreens` only run on a server and are verified by hand.
+  `QuestionScreens` only run on a server and are verified by the live-server specs.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.
 - **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.

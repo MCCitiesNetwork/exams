@@ -1,0 +1,41 @@
+# Rewards through LuckPerms, and the commands run on take and on pass.
+
+rewarded:
+  meta:
+    name: "Rewarded"
+    min_pass_score: 100
+  rewards:
+    add-groups: [e2e-rewarded, e2e-missing-group]
+    remove-groups: [e2e-old]
+    clear-tracks: [e2e-track, e2e-no-such-track]
+    permissions: [e2e.reward.node]
+  take_cmds:
+    - "say TAKE %player_name% %player_uuid%"
+  pass_cmds:
+    - "examsprobe perm %player_name% group.e2e-rewarded"
+    - "/say SLASHED %player_name%"
+    - "e2enosuchcommand %player_name%"
+    - "say AFTER %player_name% passed=%exams_passed_rewarded% best=%exams_best_rewarded%"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Rewarded question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A failed attempt runs take commands, never pass commands or rewards.
+rewarded-fail:
+  meta:
+    name: "Rewarded Fail"
+    min_pass_score: 100
+  rewards:
+    add-groups: [e2e-never]
+  take_cmds: [""]
+  pass_cmds:
+    - "say NEVER %player_name%"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Rewarded fail question"
+      response: { 0: "Right", 1: "Wrong" }

@@ -1,0 +1,3 @@
+# Not YAML: the whole file is skipped with a warning.
+broken: [unclosed
+  meta: {

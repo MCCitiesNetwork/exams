@@ -1,0 +1,202 @@
+# What the live-server tests cover
+
+Every behaviour of Exams that needs a server, the spec that shows it, and what is checked only by
+hand. The unit suite (`./gradlew test`) covers the rules underneath; this is what a server adds:
+real events, the scheduler, Brigadier, dialogs on the wire, Vault, Treasury, LuckPerms,
+PlaceholderAPI, SQLite on disk, restarts.
+
+Two checks keep this honest:
+
+- `checkE2eCoverage` fails when a message of `messages.yml` is asserted by no spec and not exempt
+  in `fixtures/uncovered-messages.yml`.
+- `checkE2eLog<Environment>` fails on any warning or error from Exams that `fixtures/expected-log.yml`
+  does not list with its cause.
+
+Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** noeconomy and vaultonly.
+
+## Start and files
+
+| Case | Spec | Env |
+|---|---|---|
+| Enables, names the economy, counts the exams | boot | V B T |
+| Each broken exam skipped with its reason; the rest load | boot | V |
+| A file that is not YAML skipped whole | boot | V |
+| A duplicate id: the first file's wins | boot, commands | V |
+| A `.yaml` file is not read | commands | V |
+| Requirements that cannot be checked warned about, by path | boot | V |
+| A prerequisite no exam has warned about | boot | V |
+| No warning about rewards with LuckPerms; one per exam without | boot, environments | V B |
+| No economy, or Vault with none behind it: Exams turns itself off, `/exams` is gone | environments | N |
+| Floodgate found; Java players still get the dialog | environments | F |
+| Treasury beside a Vault economy takes the fees; its account made once | treasury | T |
+| A 1.x `triggers.json` imported once, bad entries skipped, renamed | lifecycle | V |
+| A 1.x `signs.json` imported the same way | lifecycle | V |
+| A `triggers.json` that is not JSON stops Exams and is left in place | lifecycle | V |
+| 5,000 imported blocks: start time, and a click among them | stress | V |
+
+## Commands and permissions
+
+| Case | Spec | Env |
+|---|---|---|
+| `/exams` and `/exam`: usage | commands | V |
+| `/exams list`: every exam, ordered by id, fees with separators, names rendered | commands | V |
+| The console: list works, every player command says players only | commands | V |
+| Answer, show, cancel with no exam open | commands | V |
+| A player's staff commands, and `history <player>`, refused by Brigadier | commands | V |
+| `create`: unknown exam, nothing in reach (sky, too far), suggestions | commands | V |
+| `remove` on a plain block | commands | V |
+| `reload`: count; with an exam file added; with none; with the folder gone (example comes back) | commands, lifecycle | V |
+| `reload` of a broken config keeps the old settings | lifecycle | V |
+| `reload` of messages.yml rewords at once; a missing key comes from the defaults | lifecycle | V |
+| A config missing a setting warns and uses the default | lifecycle | V |
+| An open attempt survives a reload | commands | V |
+
+## Exam blocks
+
+| Case | Spec | Env |
+|---|---|---|
+| Create fires the event with player, exam and position | blocks | V |
+| A block that starts one exam cannot start another | blocks | V |
+| Another plugin cancels create: no block | blocks | V |
+| Remove by command removes the block and its row | blocks | V |
+| Another plugin cancels remove, by command and by breaking | blocks | V |
+| An operator breaking it removes it; a player cannot break it | blocks | V |
+| A click does not place what is in hand | blocks | V |
+| A block whose exam is gone says so | blocks | V |
+| A block that cannot be stored is undone and reported | database | V |
+| Blocks survive a restart | lifecycle | V |
+
+## Taking an exam
+
+| Case | Spec | Env |
+|---|---|---|
+| Dialog: title, prompt, answers by letter, footer, buttons, Save & Exit sends nothing | flow | V B F T |
+| Pass, fail, at the mark and one under it; pass mark 0; a percent sign on the mark | flow | V B F T |
+| Events: commence with the question count; conclude with outcome, score, answered | flow | V B F T |
+| `/exams <letter>` either case; `/exams answer <letter>` | flow | V B F T |
+| A letter the question does not have, many shapes of one | flow | V B F T |
+| `/exams show` reopens the current question; a second click does too, without a restart | flow | V B F T |
+| Already taking another exam | flow | V B F T |
+| A stale press on an answered question is ignored | flow | V B F T |
+| Forged clicks: bad index, other question, overflow, malformed, other namespaces | flow | V B F T |
+| A forged click with no exam open | flow | V B F T |
+| Two clicks within 500 ms count once; a storm of 200 opens one exam | flow, stress | V B F T |
+| Cancel: ends, closes the screen, no score, restart from question 1 | flow | V B F T |
+| Another plugin cancels commence | flow | V B F T |
+| 26 answers A–Z; a one-answer question | flow | V B F T |
+| MiniMessage in exam text; `/find <item>` and `<prefix>` shown as written; a broken tag raw | flow | V B F T |
+| A 1.x file: positional responses | flow | V B F T |
+| Leaving with no grace time abandons at once | flow | V B F T |
+
+## Time, pools, cooldowns, prerequisites
+
+| Case | Spec | Env |
+|---|---|---|
+| Time limit announced, shown on each question, counting down | timing | V |
+| Time-out scores what was answered; the open dialog then answers nothing | timing | V |
+| Minutes and seconds; days, hours and minutes | timing | V |
+| Cooldown after a fail; after a cancel; none after a pass | timing | V |
+| Prerequisites listed by name, a fail is not a pass, met one by one | timing | V |
+| A prerequisite's permission counts, as 1.x passes do | timing | V |
+| Without LuckPerms a recorded pass still counts | environments | B |
+| Pool: three distinct questions of six, numbered of three | timing | V |
+| Shuffle moves answers between attempts; a pinned question keeps its order | timing | V |
+| No shuffle: file order every time | timing | V |
+
+## Requirements
+
+| Case | Spec | Env |
+|---|---|---|
+| Permission, all nodes: the exam's own message with the prefix | requirements | V |
+| Permission, any node: the shipped message | requirements | V |
+| An operator meets a permission requirement | requirements | V |
+| Statistic greater than, strictly; 1.x `%placeholders%` in the message | requirements | V |
+| Statistic less than, with the operator worded | requirements | V |
+| Play time worded as a duration | requirements | V |
+| A typed statistic, an unknown operator, an unknown kind: one "misconfigured" each | requirements | V |
+| Placeholder through PlaceholderAPI, met and not met | requirements | V |
+| A placeholder no expansion knows never passes | requirements | V |
+| Without PlaceholderAPI a placeholder requirement cannot be checked | environments | B |
+| Several failing: each listed, in file order | requirements | V |
+| Requirements before any fee | money | V |
+
+## Fees
+
+| Case | Spec | Env |
+|---|---|---|
+| Not enough: the fee named, nothing taken | money, treasury | V T |
+| Exactly enough; taken once, not again on a second click | money | V |
+| Rounded when read: shown and charged the same; under a cent is free | money | V |
+| Thousands separators | money, treasury | V T |
+| A named account receives it; refund on cancel takes it back | money, treasury | V T |
+| 1.x `administrator`; not refunded on cancel says so | money | V |
+| An account the economy lacks: Vault refuses and the player keeps the money; Treasury pays Exams' own account, warned once | money, treasury | V T |
+| A refund the account can no longer pay: the player and staff told | money, treasury | V T |
+| A time-out keeps the fee even when cancel would refund | money | V |
+| Cancelled by another plugin: refunded | money | V |
+| Leaving a paid exam abandons it and keeps the fee | money | V |
+| A second click while paying: "still going through", charged once | treasury | T |
+| Leaving while paying: refunded, no exam | treasury | T |
+
+## Rewards and commands
+
+| Case | Spec | Env |
+|---|---|---|
+| A pass adds groups and permissions, removes groups, clears a track | rewards | V |
+| Pass commands run after the rewards: the first sees the new group | rewards | V |
+| Name and UUID filled; PlaceholderAPI filled; a leading slash dropped | rewards | V |
+| A command no plugin has warned about; the rest run | rewards | V |
+| An unknown group and an unknown track warned about | rewards | V |
+| A fail grants nothing, runs no pass command; `[""]` runs nothing | rewards | V |
+| Rewards outlive a rejoin | rewards | V |
+| Without LuckPerms or PlaceholderAPI: commands run, name and UUID filled, the rest left as written | environments | B |
+
+## Placeholders and history
+
+| Case | Spec | Env |
+|---|---|---|
+| Before any attempt; after a fail then a pass; read back from the database the same | placeholders | V |
+| Cancelled and abandoned attempts count, without a best | placeholders | V |
+| Cooldown counts down in seconds | placeholders | V |
+| The exam's permission reads as passed | placeholders | V |
+| Unknown exam empty; malformed left alone; an offline player empty | placeholders | V |
+| History empty; newest first with each outcome; the last ten only | history | V |
+| Another player's, as an operator, online or gone; an unknown name | history | V |
+| An exam since removed shows its id | history | V |
+| A history read that fails says so | database | V |
+
+## Leaving, restarts and a failing database
+
+| Case | Spec | Env |
+|---|---|---|
+| Grace time: back in time carries on at the same question | lifecycle | V |
+| Grace time: away past it abandons, and the event fires for the offline player | lifecycle | V |
+| Grace time starts over on each leave | lifecycle | V |
+| A time limit runs out while away | lifecycle | V |
+| A stop abandons an open attempt and records it; history survives | lifecycle | V |
+| Records that cannot load keep exams closed until the player rejoins | database | V |
+| An attempt that cannot be saved is warned about with what it was | database | V |
+
+## Load
+
+stress.spec.ts, on the vault server. It writes `generated/stress-report.json`. Each run asserts the
+average tick under 50 ms and no single tick over 250 ms: the length of a blocking database or
+network call on the main thread.
+
+| Case | Asserts |
+|---|---|
+| 40 players at one exam block at once | every attempt concluded once; dialog p95 under 2 s |
+| 40 players paying through Vault at once | each charged once |
+| 40 players × 5 attempts back to back | every attempt read back from the database after a rejoin |
+| 200 clicks from one player in 2 s | one exam opened |
+| 210,000 attempts in the database, 10,000 for one player | records load and history under 2 s |
+| 5,000 exam blocks imported at start | a click among them opens the exam |
+
+## Checked by hand
+
+- **Bedrock forms.** A bot speaks Java Edition only, so Floodgate's forms (`bedrock.*` in
+  messages.yml) are checked with a Bedrock client through Geyser: the title on one line, answers
+  on buttons, answers listed when one is longer than `bedrock-button-max-length`, closing the
+  form to pause, `/exams show` to reopen.
+- **A dialog shown during the join.** The specs see the server send it. Whether a real client
+  keeps a dialog sent while it is still joining is checked by hand.

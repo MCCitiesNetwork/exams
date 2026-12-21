@@ -16,6 +16,23 @@ junit = "5.11.4"
 checkstyle = "14.3.0"
 shadow = "9.6.1"
 run-paper = "3.1.0"
+# MCCitiesNetwork's fork, whose bots speak 26.3. Its runner is the tag of the same version, in
+# platform/paper-plugin/src/test/e2e/package.json.
+plugwright = "3.1.0-SNAPSHOT"
+
+# Only for the live-server tests (./gradlew plugwrightTest). The Paper build is the one paper-api
+# names, addressed by its SHA-256; e2eServerJar fails and says what to change if they drift apart.
+e2e-paper-build = "277"
+e2e-paper-sha256 = "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425"
+e2e-vault = "1.7.3"
+e2e-essentials = "2.22.0"
+e2e-luckperms = "5.5.71"
+e2e-placeholderapi = "2.12.3"
+e2e-floodgate = "2.2.5"
+e2e-floodgate-build = "143"
+e2e-floodgate-sha256 = "139e2cf7fbe5cc58f2533c1fc560395cbf1b7cd304667c6b19537e1486c628f1"
+# The live-server tests' Treasury database: the version Treasury's own tests use.
+e2e-mariadb = "11.7"
 
 [libraries]
 shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
@@ -36,3 +53,4 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 
 [plugins]
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
+plugwright = { id = "com.minecraftcitiesnetwork.plugwright", version.ref = "plugwright" }

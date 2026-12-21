@@ -1,0 +1,16 @@
+# A test-only plugin for the live-server tests. Never shipped.
+name: ExamsProbe
+version: "1"
+main: com.minecraftcitiesnetwork.exams.probe.ExamsProbe
+api-version: "26.3"
+description: Reports and steers what the live-server tests cannot reach as a player or the console
+dependencies:
+  server:
+    Exams:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    Treasury:
+      required: false
+      load: BEFORE
+      join-classpath: true

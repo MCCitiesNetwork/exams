@@ -1,0 +1,174 @@
+# predicates: permission, statistics and placeholder requirements.
+
+# Both nodes needed; the exam's own message, with the prefix.
+perm-all:
+  meta:
+    name: "Permission All"
+    min_pass_score: 0
+    predicates:
+      permission:
+        required-nodes: [e2e.req.one, e2e.req.two]
+        inclusive: true
+        error-message: "<prefix> <red>You need both e2e nodes."
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Perm all question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Either node is enough; no message of its own, so the shipped one.
+perm-any:
+  meta:
+    name: "Permission Any"
+    min_pass_score: 0
+    predicates:
+      permission:
+        required-nodes: [e2e.req.one, e2e.req.two]
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Perm any question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Statistics, with 1.x's %...% placeholders in the message, and a namespaced name.
+stat-jumps:
+  meta:
+    name: "Jumper"
+    min_pass_score: 0
+    predicates:
+      statistics:
+        statistic: minecraft:jump
+        operator: GREATER_THAN
+        value: 10
+        error-message: "Jumps must be %operator% %required%; you have %actual%."
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Jump question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Play time reads as a duration through <time-played>.
+stat-playtime:
+  meta:
+    name: "Veteran"
+    min_pass_score: 0
+    predicates:
+      statistics:
+        statistic: play_one_minute
+        operator: greater_than
+        value: 72000
+        error-message: "Play for <time-played> first (you have <actual> ticks)."
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Veteran question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A statistic that needs a block, which an exam file cannot give: misconfigured.
+stat-typed:
+  meta:
+    name: "Typed Statistic"
+    predicates:
+      statistics:
+        statistic: MINE_BLOCK
+        operator: EQUAL
+        value: 1
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Typed question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# An operator Exams does not know, and a predicate kind it does not know: both misconfigured.
+bad-operator:
+  meta:
+    name: "Bad Operator"
+    predicates:
+      statistics-2:
+        statistic: JUMP
+        operator: AT_LEAST
+        value: 1
+      karma:
+        value: 5
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Bad operator question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# PlaceholderAPI: the player's name, by Exams' own placeholder and by an unknown one.
+placeholder-name:
+  meta:
+    name: "Placeholder Name"
+    min_pass_score: 0
+    predicates:
+      placeholder:
+        placeholder: "%exams_attempts_smoke%"
+        operator: EQUAL
+        value: "0"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Placeholder question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A placeholder no expansion knows: PlaceholderAPI hands it back unchanged, which never passes.
+placeholder-unknown:
+  meta:
+    name: "Unknown Placeholder"
+    predicates:
+      placeholder-1:
+        placeholder: "%nosuchexpansion_value%"
+        operator: EQUAL
+        value: "%nosuchexpansion_value%"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Unknown placeholder question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Several requirements fail at once: one message each, in file order.
+many-requirements:
+  meta:
+    name: "Many Requirements"
+    predicates:
+      permission:
+        required-nodes: [e2e.req.never]
+        error-message: "First: no permission."
+      statistics:
+        statistic: JUMP
+        operator: GREATER_THAN
+        value: 999999
+        error-message: "Second: not enough jumps."
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Many question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Fewer than three deaths.
+stat-deaths:
+  meta:
+    name: "Careful"
+    min_pass_score: 0
+    predicates:
+      statistics:
+        statistic: DEATHS
+        operator: LESS_THAN
+        value: 3
+        error-message: "Deaths must be <operator> <required>; you have <actual>."
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Careful question"
+      response: { 0: "Right", 1: "Wrong" }
