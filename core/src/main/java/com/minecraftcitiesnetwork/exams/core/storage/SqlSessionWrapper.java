@@ -24,6 +24,11 @@ public final class SqlSessionWrapper implements AutoCloseable {
         return this.session;
     }
 
+    /** Commits a session opened with {@code autoCommit} false. */
+    public void commit() {
+        this.session.commit();
+    }
+
     @Override
     public void close() {
         this.session.close();

@@ -1,0 +1,114 @@
+package com.minecraftcitiesnetwork.exams.paper.trigger;
+
+import com.minecraftcitiesnetwork.exams.core.storage.ExamTriggerEntity;
+import com.minecraftcitiesnetwork.exams.core.storage.TriggerPosition;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class TriggersJsonImportTest {
+
+    private static final UUID WORLD = UUID.fromString("6f1a3c1e-0000-4000-8000-000000000001");
+    private static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
+
+    /** What 1.x's Gson wrote: a list of positions with the world as a UUID string. */
+    private static final String LEGACY = """
+            [
+              {"position": {"world": "6f1a3c1e-0000-4000-8000-000000000001", "x": 10, "y": 64, "z": -3}, "examName": "driver"},
+              {"position": {"world": "6f1a3c1e-0000-4000-8000-000000000001", "x": 11, "y": 64, "z": -3}, "examName": "chef"}
+            ]
+            """;
+
+    @TempDir
+    Path folder;
+
+    private final List<String> warnings = new ArrayList<>();
+
+    private TriggersJsonImport importer(TriggerStore store) {
+        return new TriggersJsonImport(this.folder, store, () -> NOW, this.warnings::add);
+    }
+
+    @Test
+    void importsTriggersJsonAndRenamesIt() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), LEGACY);
+        MemoryTriggerStore store = new MemoryTriggerStore();
+        Assertions.assertEquals(2, importer(store).run());
+        Assertions.assertEquals(List.of(
+                new ExamTriggerEntity(WORLD, 10, 64, -3, "driver", NOW),
+                new ExamTriggerEntity(WORLD, 11, 64, -3, "chef", NOW)), store.all());
+        Assertions.assertTrue(Files.notExists(this.folder.resolve("triggers.json")));
+        Assertions.assertTrue(Files.exists(this.folder.resolve("triggers.json.imported")));
+    }
+
+    @Test
+    void fallsBackToSignsJson() throws IOException {
+        Files.writeString(this.folder.resolve("signs.json"), LEGACY);
+        MemoryTriggerStore store = new MemoryTriggerStore();
+        Assertions.assertEquals(2, importer(store).run());
+        Assertions.assertTrue(Files.exists(this.folder.resolve("signs.json.imported")));
+    }
+
+    @Test
+    void nothingToImportIsNotAnError() throws IOException {
+        Assertions.assertEquals(0, importer(new MemoryTriggerStore()).run());
+        Assertions.assertEquals(List.of(), this.warnings);
+    }
+
+    @Test
+    void theLastEntryForAPositionWinsAsItDidIn1x() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), """
+                [
+                  {"position": {"world": "6f1a3c1e-0000-4000-8000-000000000001", "x": 1, "y": 2, "z": 3}, "examName": "driver"},
+                  {"position": {"world": "6f1a3c1e-0000-4000-8000-000000000001", "x": 1, "y": 2, "z": 3}, "examName": "chef"}
+                ]
+                """);
+        MemoryTriggerStore store = new MemoryTriggerStore();
+        Assertions.assertEquals(1, importer(store).run());
+        Assertions.assertEquals("chef", store.all().getFirst().examId());
+    }
+
+    @Test
+    void malformedEntriesAreSkippedWithAWarning() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), """
+                [
+                  {"position": {"world": "not-a-uuid", "x": 1, "y": 2, "z": 3}, "examName": "driver"},
+                  {"position": {"world": "6f1a3c1e-0000-4000-8000-000000000001", "x": 1, "y": 2, "z": 3}}
+                ]
+                """);
+        Assertions.assertEquals(0, importer(new MemoryTriggerStore()).run());
+        Assertions.assertEquals(2, this.warnings.size(), this.warnings.toString());
+    }
+
+    @Test
+    void aFileThatIsNotJsonIsLeftInPlaceAndThrows() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), "{ not json");
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> importer(new MemoryTriggerStore()).run());
+        Assertions.assertTrue(thrown.getMessage().contains("triggers.json"), thrown.getMessage());
+        Assertions.assertTrue(Files.exists(this.folder.resolve("triggers.json")));
+    }
+
+    @Test
+    void aFailedInsertLeavesTheFileForTheNextStart() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), LEGACY);
+        MemoryTriggerStore store = new MemoryTriggerStore();
+        store.failWrites = true;
+        Assertions.assertThrows(IOException.class, () -> importer(store).run());
+        Assertions.assertTrue(Files.exists(this.folder.resolve("triggers.json")));
+    }
+
+    @Test
+    void anImportedPositionTheDatabaseAlreadyHasIsKept() throws IOException {
+        Files.writeString(this.folder.resolve("triggers.json"), LEGACY);
+        MemoryTriggerStore store = new MemoryTriggerStore();
+        store.insert(new ExamTriggerEntity(WORLD, 10, 64, -3, "pilot", NOW));
+        Assertions.assertEquals(1, importer(store).run());
+        Assertions.assertEquals("pilot", store.find(new TriggerPosition(WORLD, 10, 64, -3)).orElseThrow().examId());
+    }
+}
