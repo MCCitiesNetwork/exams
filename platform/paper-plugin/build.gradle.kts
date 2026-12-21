@@ -45,7 +45,7 @@ dependencies {
     compileOnly(libs.treasury.api) { isTransitive = false }
     compileOnly(libs.luckperms.api)
     compileOnly(libs.placeholderapi) { isTransitive = false }
-    compileOnly(libs.floodgate.api) { isTransitive = false }
+    compileOnly(libs.floodgate.api)
     // Tests compile against Paper too: they build Adventure components and read Bukkit types.
     testImplementation(libs.paper.api)
 }
