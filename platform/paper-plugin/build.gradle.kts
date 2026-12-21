@@ -64,6 +64,10 @@ tasks {
         archiveClassifier = ""
         // Relocations live in exams-shared-relocation.
         mergeServiceFiles()
+        // sqlite-jdbc logs through slf4j-api, which Paper already provides: a second copy would clash with it.
+        dependencies {
+            exclude(dependency("org.slf4j:.*"))
+        }
     }
 
     processResources {
