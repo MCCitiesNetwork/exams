@@ -6,9 +6,9 @@ public enum AttemptOutcome {
     FAILED,
     /** The exam's time limit ran out. */
     TIMED_OUT,
-    /** The player cancelled with {@code /exams cancel}. */
+    /** The player cancelled with {@code /exams cancel}, or the exam changed while the server was down. */
     CANCELLED,
-    /** The player left and did not come back in time, or the server stopped. */
+    /** The player left and did not come back within the grace time. */
     ABANDONED;
 
     /** Whether the attempt was marked: a pass, a fail or a timeout. Only these count toward a best score. */

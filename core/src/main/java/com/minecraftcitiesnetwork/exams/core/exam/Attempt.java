@@ -15,18 +15,23 @@ public final class Attempt implements ExamAttempt {
     private final ExamDefinition exam;
     private final UUID playerId;
     private final List<ShownQuestion> questions;
+    private final List<DrawnQuestion> draw;
     private final Instant started;
     private final @Nullable Instant deadline;
     private int index;
     private int correct;
 
+    /** {@code questions} are {@code draw} as shown; {@link AttemptFactory} builds both. */
     Attempt(@NotNull ExamDefinition exam, @NotNull UUID playerId, @NotNull List<ShownQuestion> questions,
-            @NotNull Instant started, @Nullable Instant deadline) {
+            @NotNull List<DrawnQuestion> draw, @NotNull Instant started, @Nullable Instant deadline, int index, int correct) {
         this.exam = exam;
         this.playerId = playerId;
         this.questions = List.copyOf(questions);
+        this.draw = List.copyOf(draw);
         this.started = started;
         this.deadline = deadline;
+        this.index = index;
+        this.correct = correct;
     }
 
     public @NotNull ExamDefinition exam() {
@@ -56,6 +61,16 @@ public final class Attempt implements ExamAttempt {
     @Override
     public int questionCount() {
         return this.questions.size();
+    }
+
+    /** Which questions were drawn and the order their answers are shown in, to save the attempt. */
+    public @NotNull List<DrawnQuestion> draw() {
+        return this.draw;
+    }
+
+    /** How many of the questions answered so far were right. */
+    public int correctAnswers() {
+        return this.correct;
     }
 
     public @NotNull Instant started() {
@@ -110,14 +125,18 @@ public final class Attempt implements ExamAttempt {
 
     @Override
     public boolean passed() {
-        double mark = this.exam.passPercentage();
+        return reaches(this.correct, this.questions.size(), this.exam.passPercentage());
+    }
+
+    /** Whether {@code correct} of {@code count} reaches the pass mark. */
+    static boolean reaches(int correct, int count, double mark) {
         if (mark <= 0) {
             return true;
         }
-        if (mark > 100 || this.questions.isEmpty()) {
+        if (mark > 100 || count == 0) {
             return false;
         }
         // Compared in whole-question terms, so 7 of 8 against 87.5% is not lost to rounding.
-        return this.correct * 100.0 >= mark * this.questions.size();
+        return correct * 100.0 >= mark * count;
     }
 }

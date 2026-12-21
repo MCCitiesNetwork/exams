@@ -51,10 +51,14 @@ test('an exam block that cannot be stored is not kept, and the operator is told'
 test('an attempt that cannot be saved is warned about with what it was', LOCKED, async ({ player, server }) => {
     const at = await examBlock(player, 'smoke', 'Smoke Test');
     const first = await open(player, at);
-    await lock(server, 8);
+    // Three writes queue behind the lock, each failing after SQLite's busy wait: the open
+    // attempt saved on the first answer, its deletion when it ends, and the record.
+    await lock(server, 14);
     await answerLast(player, await answerAndFollow(player, first, 'Right'), 'Right');
     // The player hears the result at once: saving it is not on their path.
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
+    await loggedNow(server, /Could not save the open attempt at smoke by [0-9a-f-]{36} \(question 2\), so a restart would lose it/, 10_000);
+    await loggedNow(server, /Could not delete the saved attempt of [0-9a-f-]{36}, so it may come back after a restart/, 10_000);
     await loggedNow(server, /Could not save an attempt at smoke by [0-9a-f-]{36} \(PASSED, 100\.0%\)/, 10_000);
     await released(server);
 });

@@ -1,10 +1,13 @@
 package com.minecraftcitiesnetwork.exams.core.storage;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.core.exam.DrawnQuestion;
+import com.minecraftcitiesnetwork.exams.core.exam.SavedAttempt;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -92,6 +95,36 @@ class ExamsDatabaseTest {
                 Assertions.assertEquals(folded.exam(exam), summed.exam(exam), exam);
             }
         }
+    }
+
+    @Test
+    void anOpenAttemptIsSavedOverwrittenByItsNextSaveReadBackAndDeleted() {
+        UUID player = UUID.randomUUID();
+        List<DrawnQuestion> draw = List.of(new DrawnQuestion(3, List.of(1, 0, 2)), new DrawnQuestion(5, List.of(0, 1)));
+        SavedAttempt started = new SavedAttempt(player, "driver", "<b>Driving</b>", "abc123", "Gov", 12.5, 75, draw, 0, 0,
+                T0, Duration.ofMillis(90_500));
+        SavedAttempt answered = new SavedAttempt(player, "driver", "<b>Driving</b>", "abc123", "Gov", 12.5, 75, draw, 1, 1,
+                T0, Duration.ofMillis(60_250));
+        SavedAttempt untimed = new SavedAttempt(UUID.randomUUID(), "pilot", "Pilot", "def456", null, 0, 50,
+                List.of(new DrawnQuestion(0, List.of(0))), 0, 0, T0, null);
+        try (SqlSessionWrapper session = this.database.openSession(true)) {
+            session.openAttemptMapper().upsert(OpenAttemptEntity.of(started));
+            session.openAttemptMapper().upsert(OpenAttemptEntity.of(untimed));
+            session.openAttemptMapper().upsert(OpenAttemptEntity.of(answered));
+            Assertions.assertEquals(List.of(answered, untimed), session.openAttemptMapper().selectAll().stream()
+                    .map(OpenAttemptEntity::toSaved).sorted((a, b) -> a.examId().compareTo(b.examId())).toList());
+            Assertions.assertEquals(1, session.openAttemptMapper().delete(player));
+            Assertions.assertEquals(0, session.openAttemptMapper().delete(player));
+            Assertions.assertEquals(List.of(untimed), session.openAttemptMapper().selectAll().stream()
+                    .map(OpenAttemptEntity::toSaved).toList());
+        }
+    }
+
+    @Test
+    void aRowWhoseDrawCannotBeReadIsRefusedWhenTurnedBackIntoAnAttempt() {
+        OpenAttemptEntity broken = new OpenAttemptEntity(UUID.randomUUID(), "driver", "Driving", "abc", null, 0, 50,
+                "not a draw", 0, 0, T0, null);
+        Assertions.assertThrows(IllegalArgumentException.class, broken::toSaved);
     }
 
     private void insertBlock(ExamBlockEntity examBlock) {

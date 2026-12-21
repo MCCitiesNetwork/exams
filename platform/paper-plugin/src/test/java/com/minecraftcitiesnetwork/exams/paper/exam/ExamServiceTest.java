@@ -1,11 +1,15 @@
 package com.minecraftcitiesnetwork.exams.paper.exam;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
 import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
 import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
+import com.minecraftcitiesnetwork.exams.core.exam.DrawnQuestion;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
+import com.minecraftcitiesnetwork.exams.core.exam.ExamFingerprint;
 import com.minecraftcitiesnetwork.exams.core.exam.Question;
 import com.minecraftcitiesnetwork.exams.core.exam.Rewards;
+import com.minecraftcitiesnetwork.exams.core.exam.SavedAttempt;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
@@ -106,8 +110,26 @@ class ExamServiceTest {
         }
 
         @Override
-        public void conclude(@NotNull Attempt attempt, @NotNull AttemptOutcome outcome) {
+        public void conclude(@NotNull ExamAttempt attempt, @NotNull AttemptOutcome outcome) {
             this.concluded.add(outcome);
+        }
+    }
+
+    /** What would be in the OpenAttempt table, and every write in order. */
+    private static final class RecordingSaves implements SavedAttempts {
+        final Map<UUID, SavedAttempt> rows = new HashMap<>();
+        final List<String> writes = new ArrayList<>();
+
+        @Override
+        public void save(@NotNull SavedAttempt attempt) {
+            this.rows.put(attempt.playerId(), attempt);
+            this.writes.add("save " + attempt.examId() + " " + attempt.questionIndex());
+        }
+
+        @Override
+        public void delete(@NotNull UUID player) {
+            this.rows.remove(player);
+            this.writes.add("delete");
         }
     }
 
@@ -199,6 +221,8 @@ class ExamServiceTest {
     private final FakeEconomy economy = new FakeEconomy();
     private final FakeRewards rewards = new FakeRewards();
     private final Store store = new Store();
+    private final RecordingSaves saves = new RecordingSaves();
+    private Logger logger;
     private final List<Runnable> pendingIo = new ArrayList<>();
     private final AtomicReference<Instant> now = new AtomicReference<>(T0);
     private final Map<String, ExamDefinition> exams = new HashMap<>();
@@ -225,11 +249,17 @@ class ExamServiceTest {
             public void close() {
             }
         });
-        this.service = new ExamService(() -> this.exams, this.settings::get, TestMessages.shipped(), this.players,
-                this.events, this.delays, this.economy, new EconomyCalls(this.pendingIo::add, Runnable::run), this.rewards,
-                this.history, new AttemptFactory(new Random(1)), Runnable::run, this.now::get, logger);
+        this.logger = logger;
+        this.service = newService();
         this.history.load(PLAYER);
         exam(builder());
+    }
+
+    /** A service as a fresh start of the plugin makes it: nothing open, the same database. */
+    private ExamService newService() {
+        return new ExamService(() -> this.exams, this.settings::get, TestMessages.shipped(), this.players,
+                this.events, this.delays, this.economy, new EconomyCalls(this.pendingIo::add, Runnable::run), this.rewards,
+                this.history, new AttemptFactory(new Random(1)), this.saves, Runnable::run, this.now::get, this.logger);
     }
 
     private void runIo() {
@@ -242,6 +272,7 @@ class ExamServiceTest {
 
     private static final class Builder {
         String id = "driver";
+        String firstPrompt = "Q1";
         double cost = 50;
         List<String> need = List.of();
         boolean refundOnCancel;
@@ -252,7 +283,7 @@ class ExamServiceTest {
 
         ExamDefinition build() {
             List<Question> questions = List.of(
-                    new Question("Q1", List.of("right", "wrong"), 0, false),
+                    new Question(this.firstPrompt, List.of("right", "wrong"), 0, false),
                     new Question("Q2", List.of("right", "wrong"), 0, false));
             return new ExamDefinition(this.id, "Driving", this.cost, 100, this.need, List.of(), this.refundOnCancel, "GovEducation",
                     0, false, this.cooldown, this.timeLimit, Rewards.EMPTY, this.take, this.pass, questions);
@@ -522,9 +553,11 @@ class ExamServiceTest {
         start();
         answerAll(0);
         this.delays.fireAll();
-        this.service.abandonAll();
+        this.service.suspendAll();
         Assertions.assertEquals(List.of(AttemptOutcome.PASSED), recorded());
         Assertions.assertEquals(0, this.delays.live());
+        // Ended, so a stop has nothing left to save.
+        Assertions.assertTrue(this.saves.rows.isEmpty());
     }
 
     // ---- cancelling, leaving, stopping ----
@@ -592,12 +625,198 @@ class ExamServiceTest {
         Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
     }
 
+    // ---- saving, and carrying on after a restart ----
+
     @Test
-    void stoppingAbandonsEveryOpenAttemptAtOnce() {
+    void startingSavesTheAttemptAndEachAnswerSavesItAgain() {
         start();
-        this.service.abandonAll();
-        Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
+        SavedAttempt saved = this.saves.rows.get(PLAYER);
+        Assertions.assertEquals(0, saved.questionIndex());
+        Assertions.assertEquals(50, saved.fee());
+        Assertions.assertEquals("GovEducation", saved.feeAccount());
+        Assertions.assertEquals(ExamFingerprint.of(this.exams.get("driver")), saved.fingerprint());
+        this.service.answer(PLAYER, 0, 0);
+        Assertions.assertEquals(List.of("save driver 0", "save driver 1"), this.saves.writes);
+        Assertions.assertEquals(1, this.saves.rows.get(PLAYER).correctAnswers());
+    }
+
+    @Test
+    void everyEndingDeletesTheSavedAttempt() {
+        start();
+        answerAll(0);
+        Assertions.assertEquals("delete", this.saves.writes.getLast());
+        start();
+        this.service.cancel(PLAYER);
+        Assertions.assertEquals("delete", this.saves.writes.getLast());
+        start();
+        this.service.quit(PLAYER);
+        Assertions.assertEquals("delete", this.saves.writes.getLast());
+        Assertions.assertTrue(this.saves.rows.isEmpty());
+    }
+
+    @Test
+    void stoppingSavesOpenAttemptsWithTheirTimeLeftAndEndsNone() {
+        Builder timed = builder();
+        timed.timeLimit = 120;
+        exam(timed);
+        start();
+        this.service.answer(PLAYER, 0, 0);
+        this.now.set(T0.plusSeconds(30));
+
+        this.service.suspendAll();
+
+        SavedAttempt saved = this.saves.rows.get(PLAYER);
+        Assertions.assertEquals(1, saved.questionIndex());
+        Assertions.assertEquals(Duration.ofSeconds(90), saved.timeLeft());
+        Assertions.assertEquals(List.of(), recorded());
+        Assertions.assertEquals(List.of(), this.events.concluded);
+        Assertions.assertEquals(0, this.delays.live());
         Assertions.assertTrue(this.service.attemptOf(PLAYER).isEmpty());
+    }
+
+    @Test
+    void aPlayerAwayInTheirGraceTimeWhenTheServerStopsIsSavedToo() {
+        this.settings.set(new ExamsSettings(5, 300, 60, "Exams"));
+        start();
+        this.players.online.remove(PLAYER);
+        this.service.quit(PLAYER);
+        this.service.suspendAll();
+        Assertions.assertEquals(0, this.saves.rows.get(PLAYER).questionIndex());
+        Assertions.assertEquals(List.of(), recorded());
+    }
+
+    /** Starts the exam, answers its first question right, stops the server and starts it again. */
+    private ExamService restartedAfterOneAnswer() {
+        start();
+        this.service.answer(PLAYER, 0, 0);
+        this.service.suspendAll();
+        this.players.online.remove(PLAYER);
+        this.players.sent.clear();
+        this.players.shownQuestions.clear();
+        this.economy.calls.clear();
+        ExamService restarted = newService();
+        restarted.restore(List.copyOf(this.saves.rows.values()));
+        return restarted;
+    }
+
+    @Test
+    void aSavedAttemptWaitsForItsPlayerAndCarriesOnWhereTheyWere() {
+        ExamService restarted = restartedAfterOneAnswer();
+        // Days later: a saved attempt does not expire.
+        this.now.set(T0.plus(Duration.ofDays(3)));
+        Assertions.assertTrue(restarted.attemptOf(PLAYER).isEmpty());
+        this.players.online.add(PLAYER);
+
+        restarted.join(PLAYER);
+
+        Assertions.assertEquals(1, restarted.attemptOf(PLAYER).orElseThrow().questionIndex());
+        Assertions.assertEquals(List.of(1), this.players.shownQuestions);
+        Assertions.assertTrue(this.players.sent.contains(
+                "EXAMS » The server restarted during Driving. Carrying on at question 2 of 2."), this.players.sent.toString());
+        Assertions.assertEquals(List.of(), this.economy.calls);
+        restarted.answer(PLAYER, 1, 0);
+        // The answer from before the restart still counts.
+        Assertions.assertEquals(List.of(AttemptOutcome.PASSED), recorded());
+        Assertions.assertTrue(this.saves.rows.isEmpty());
+    }
+
+    @Test
+    void theTimeLimitIsPausedWhileTheServerIsDown() {
+        Builder timed = builder();
+        timed.timeLimit = 120;
+        exam(timed);
+        start();
+        this.now.set(T0.plusSeconds(30));
+        this.service.suspendAll();
+        ExamService restarted = newService();
+        restarted.restore(List.copyOf(this.saves.rows.values()));
+        this.delays.tasks.clear();
+        this.now.set(T0.plus(Duration.ofHours(2)));
+
+        restarted.join(PLAYER);
+
+        Assertions.assertEquals(Duration.ofSeconds(90), this.delays.tasks.getFirst().delay());
+        Assertions.assertEquals(Duration.ofSeconds(90),
+                restarted.attemptOf(PLAYER).orElseThrow().timeLeft(this.now.get()).orElseThrow());
+        this.delays.fireAll();
+        Assertions.assertEquals(List.of(AttemptOutcome.TIMED_OUT), recorded());
+    }
+
+    @Test
+    void anExamChangedWhileTheServerWasDownCancelsTheAttemptAndRefundsTheFee() {
+        ExamService restarted = restartedAfterOneAnswer();
+        Builder changed = builder();
+        changed.firstPrompt = "Q1, reworded";
+        // Refunded whatever refund-on-cancel says: the player could not finish what they paid for.
+        changed.refundOnCancel = false;
+        exam(changed);
+        this.players.online.add(PLAYER);
+
+        restarted.join(PLAYER);
+
+        Assertions.assertTrue(restarted.attemptOf(PLAYER).isEmpty());
+        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
+        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), this.events.concluded);
+        Assertions.assertEquals(50, this.store.rows.getFirst().percent());
+        Assertions.assertTrue(this.saves.rows.isEmpty());
+        runIo();
+        Assertions.assertEquals(List.of("refund GovEducation 50.0"), this.economy.calls);
+        Assertions.assertEquals(List.of(
+                "EXAMS » Driving was changed while the server was down, so your attempt was cancelled.",
+                "EXAMS » Your $50.00 fee was refunded."), this.players.sent);
+    }
+
+    @Test
+    void anExamRemovedWhileTheServerWasDownIsCancelledAndRefundedUnderItsSavedName() {
+        ExamService restarted = restartedAfterOneAnswer();
+        this.exams.remove("driver");
+        this.players.online.add(PLAYER);
+
+        restarted.join(PLAYER);
+        runIo();
+
+        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
+        Assertions.assertEquals(List.of("refund GovEducation 50.0"), this.economy.calls);
+        Assertions.assertEquals("EXAMS » Driving was changed while the server was down, so your attempt was cancelled.",
+                this.players.sent.getFirst());
+    }
+
+    @Test
+    void aSavedDrawThatNoLongerFitsIsCancelledAndWarnedAbout() {
+        start();
+        this.service.suspendAll();
+        SavedAttempt saved = this.saves.rows.get(PLAYER);
+        SavedAttempt misfit = new SavedAttempt(saved.playerId(), saved.examId(), saved.examName(), saved.fingerprint(),
+                saved.feeAccount(), saved.fee(), saved.passPercentage(), List.of(new DrawnQuestion(7, List.of(0, 1))), 0, 0,
+                saved.started(), null);
+        ExamService restarted = newService();
+        restarted.restore(List.of(misfit));
+
+        restarted.join(PLAYER);
+        runIo();
+
+        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
+        Assertions.assertTrue(this.logs.stream().anyMatch(log -> log.getLevel() == Level.WARNING
+                && log.getMessage().contains("does not fit")), this.logs.toString());
+    }
+
+    @Test
+    void aFreeExamThatChangedRefundsNothing() {
+        Builder free = builder();
+        free.cost = 0;
+        exam(free);
+        ExamService restarted = restartedAfterOneAnswer();
+        Builder changed = builder();
+        changed.cost = 0;
+        changed.firstPrompt = "changed";
+        exam(changed);
+        this.players.online.add(PLAYER);
+
+        restarted.join(PLAYER);
+        runIo();
+
+        Assertions.assertEquals(List.of(), this.economy.calls);
+        Assertions.assertEquals(1, this.players.sent.size());
     }
 
     // ---- answering by letter ----

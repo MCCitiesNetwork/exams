@@ -20,6 +20,10 @@ public final class SqlSessionWrapper implements AutoCloseable {
         return this.session.getMapper(SqliteExamAttemptMapper.class);
     }
 
+    public @NotNull OpenAttemptMapper openAttemptMapper() {
+        return this.session.getMapper(SqliteOpenAttemptMapper.class);
+    }
+
     /** Commits a session opened with {@code autoCommit} false. */
     public void commit() {
         this.session.commit();

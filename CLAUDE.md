@@ -39,6 +39,11 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 
 - **`ExamConcludeEvent` fires for every ending** (cancel and abandon too) and carries an `OfflinePlayer`: an attempt kept
   through the grace time ends while its player is away.
+- **A stop ends no attempt.** `ExamService.suspendAll` saves each open attempt to the `OpenAttempt` table (the drawn
+  questions and answer orders, the progress, the time left) and the player carries on when they next join, with no new
+  `ExamCommenceEvent`. The table holds every open attempt, written on start and on each answer and deleted in
+  `conclude`, so after a crash the player carries on from their last answer, with the time left at that answer. An exam whose `ExamFingerprint` no longer matches, or that
+  is gone, is cancelled and its fee refunded whatever `refund-on-cancel` says.
 - **The exam flow is `ExamService`, keyed by UUID behind small ports** (`ExamPlayers`, `ExamEvents`, `Delays`), so it is
   tested with fakes and no `Player`. The `Paper*`/`Bukkit*` classes, `ExamsPlugin`, `ExamsCommand`, `ExamListener` and
   `QuestionScreens` only run on a server and are verified by the live-server specs.
@@ -57,7 +62,7 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   `/find <item>`.
 - **Permissions** are constants on `ExamsPermissions`, declared in `paper-plugin.yml`; `PermissionsTest` compares them.
 - **Threads:** one IO thread (`ExamsPlugin.io`). SQLite takes one writer, and `HistoryService` relies on its tasks
-  running in order. `onDisable` abandons open attempts before it shuts that thread down.
+  running in order. `onDisable` saves open attempts (`suspendAll`) before it shuts that thread down.
 - **sqlite-jdbc is not bundled.** Paper ships it on the server classpath, and its native library binds to the
   `org.sqlite` class names, so a relocated copy cannot connect. Keep it `testRuntimeOnly` and keep the catalog version
   at the one Paper ships (`run/libraries/org/xerial/sqlite-jdbc`).

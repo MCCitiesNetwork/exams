@@ -70,6 +70,13 @@ cancel:
   not-refunded: '<prefix> <gray>The fee for this exam is not refunded.'
   refund-failed: '<prefix> <red>The refund did not go through. Please tell staff.'
 
+# An attempt that was open when the server stopped, when its player is back.
+resume:
+  # <exam>, <number>, <count>
+  resumed: '<prefix> <yellow>The server restarted during <gold><exam></gold>. Carrying on at question <white><number></white> of <white><count></white>.'
+  # <exam>. A paid exam's refund follows, in the cancel messages' words.
+  exam-changed: '<prefix> <red><gold><exam></gold> was changed while the server was down, so your attempt was cancelled.'
+
 list:
   header: '<prefix> <yellow>Exams:'
   # <exam>, <amount>

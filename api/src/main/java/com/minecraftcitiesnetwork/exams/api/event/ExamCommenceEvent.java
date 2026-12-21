@@ -9,7 +9,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fired after the fee is paid and before the first question is shown. Cancelling it refunds the
- * fee and the attempt never starts.
+ * fee and the attempt never starts. Fired once per attempt: not again when an attempt carries on
+ * after a restart.
  */
 public final class ExamCommenceEvent extends Event implements Cancellable {
 

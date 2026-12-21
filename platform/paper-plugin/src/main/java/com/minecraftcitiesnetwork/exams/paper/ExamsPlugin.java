@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.exams.paper;
 
 import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
+import com.minecraftcitiesnetwork.exams.core.exam.SavedAttempt;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamsDatabase;
 import com.minecraftcitiesnetwork.exams.paper.command.ExamsCommand;
 import com.minecraftcitiesnetwork.exams.paper.command.ReloadResult;
@@ -16,10 +17,12 @@ import com.minecraftcitiesnetwork.exams.paper.exam.BukkitDelays;
 import com.minecraftcitiesnetwork.exams.paper.exam.BukkitExamEvents;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamListener;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
+import com.minecraftcitiesnetwork.exams.paper.exam.IoSavedAttempts;
 import com.minecraftcitiesnetwork.exams.paper.exam.PaperExamPlayers;
 import com.minecraftcitiesnetwork.exams.paper.exam.PaperPlayerFacts;
 import com.minecraftcitiesnetwork.exams.paper.exam.PlaceholderApiText;
 import com.minecraftcitiesnetwork.exams.paper.exam.RequirementEvaluator;
+import com.minecraftcitiesnetwork.exams.paper.exam.SqlOpenAttemptStore;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamPlaceholders;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamsExpansion;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
@@ -43,6 +46,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -108,6 +112,8 @@ public final class ExamsPlugin extends JavaPlugin {
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
+        SqlOpenAttemptStore openAttempts = new SqlOpenAttemptStore(this.database, getLogger()::warning);
+        List<SavedAttempt> savedAttempts;
         ExamBlockService examBlocks = new ExamBlockService(blockStore, new BukkitExamBlockEvents(getServer()), this.io,
                 mainThread(), Instant::now);
         try {
@@ -117,6 +123,7 @@ public final class ExamsPlugin extends JavaPlugin {
                 getLogger().info("Imported " + imported + " exam blocks from 1.x");
             }
             examBlocks.load();
+            savedAttempts = openAttempts.all();
         } catch (SQLException | IOException | RuntimeException ex) {
             disable("Could not open the exam database: " + ex.getMessage(), ex);
             return;
@@ -140,14 +147,20 @@ public final class ExamsPlugin extends JavaPlugin {
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
                 new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, mainThread()),
-                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), mainThread(), Instant::now, getLogger());
+                rewards, history, new AttemptFactory(RandomGenerator.getDefault()),
+                new IoSavedAttempts(openAttempts, this.io, getLogger()::warning), mainThread(), Instant::now, getLogger());
         this.examService = service;
+        service.restore(savedAttempts);
+        if (!savedAttempts.isEmpty()) {
+            getLogger().info(savedAttempts.size() + " exam attempts open before the restart carry on when their players join");
+        }
 
         plugins.registerEvents(new ExamListener(service, examBlocks, history, getLogger()), this);
         plugins.registerEvents(new DialogClickListener(service), this);
-        // After a reload of the plugin, players already online have no record yet.
+        // After a reload of the plugin, players already online have no record yet, and may have an attempt to carry on.
         for (Player player : getServer().getOnlinePlayers()) {
             history.load(player.getUniqueId());
+            service.join(player.getUniqueId());
         }
         if (placeholders != null) {
             this.unregisterExpansion = ExamsExpansion.register(history, new ExamPlaceholders(
@@ -166,9 +179,9 @@ public final class ExamsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // First, while the IO executor still takes the attempts' history writes.
+        // First, while the IO executor still takes the saves: open attempts carry on after the restart.
         if (this.examService != null) {
-            this.examService.abandonAll();
+            this.examService.suspendAll();
         }
         if (this.unregisterExpansion != null) {
             this.unregisterExpansion.run();

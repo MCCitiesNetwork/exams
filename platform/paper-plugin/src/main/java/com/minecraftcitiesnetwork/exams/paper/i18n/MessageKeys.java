@@ -38,6 +38,8 @@ public final class MessageKeys {
     public static final String CANCEL_REFUNDED = "cancel.refunded";
     public static final String CANCEL_NOT_REFUNDED = "cancel.not-refunded";
     public static final String CANCEL_REFUND_FAILED = "cancel.refund-failed";
+    public static final String RESUME_RESUMED = "resume.resumed";
+    public static final String RESUME_EXAM_CHANGED = "resume.exam-changed";
     public static final String LIST_HEADER = "list.header";
     public static final String LIST_ROW = "list.row";
     public static final String LIST_EMPTY = "list.empty";

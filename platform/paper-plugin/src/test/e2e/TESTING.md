@@ -173,7 +173,12 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Grace time: away past it abandons, and the event fires for the offline player | lifecycle | V |
 | Grace time starts over on each leave | lifecycle | V |
 | A time limit runs out while away | lifecycle | V |
-| A stop abandons an open attempt and records it; history survives | lifecycle | V |
+| A stop ends nothing: the attempt carries on at the same question, earlier answers counted; history survives | lifecycle | V |
+| A time limit is paused while the server is down | lifecycle | V |
+| An exam changed while down: cancelled, the fee refunded though the exam does not refund cancels | lifecycle | V |
+| An attempt waits through two restarts for its player | lifecycle | V |
+| A crash (no `onDisable`) resumes from the last answer | unit only | |
+| A saved attempt that cannot be read is warned about, cancelled and refunded | unit only | |
 | Records that cannot load keep exams closed until the player rejoins | database | V |
 | An attempt that cannot be saved is warned about with what it was | database | V |
 

@@ -18,6 +18,8 @@ all:
   # database.spec.ts: the probe holds exams.db locked.
   - "\\[Exams\\] Could not store the exam block at "
   - "\\[Exams\\] Could not save an attempt at smoke by "
+  - "\\[Exams\\] Could not save the open attempt at smoke by "
+  - "\\[Exams\\] Could not delete the saved attempt of "
   - "\\[Exams\\] Could not read the exam history of "
   - "\\[Exams\\] Could not load the exam records of "
   # treasury.spec.ts: the same lock, to hold a payment up.

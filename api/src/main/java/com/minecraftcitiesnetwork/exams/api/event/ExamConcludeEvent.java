@@ -11,6 +11,9 @@ import org.jetbrains.annotations.NotNull;
  * Fired once whenever an attempt ends, whatever its {@link #outcome()}: the last question answered,
  * the time limit run out, cancelled, or abandoned. A pass fires it before rewards are granted.
  * Always on the main thread.
+ *
+ * <p>A server stop does not end an attempt: it is saved and carries on when its player is next back.
+ * If its exam changed or was removed meanwhile, it ends then as {@link AttemptOutcome#CANCELLED}.
  */
 public final class ExamConcludeEvent extends Event {
 

@@ -36,6 +36,7 @@ public final class ExamsDatabase implements AutoCloseable {
         // Every mapper is registered here, by hand.
         configuration.addMapper(SqliteExamBlockMapper.class);
         configuration.addMapper(SqliteExamAttemptMapper.class);
+        configuration.addMapper(SqliteOpenAttemptMapper.class);
         this.sessionFactory = new SqlSessionFactoryBuilder().build(configuration);
     }
 

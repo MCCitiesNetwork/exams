@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.exams.paper.exam;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
 import com.minecraftcitiesnetwork.exams.api.event.ExamCommenceEvent;
 import com.minecraftcitiesnetwork.exams.api.event.ExamConcludeEvent;
 import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
@@ -27,7 +28,7 @@ public final class BukkitExamEvents implements ExamEvents {
     }
 
     @Override
-    public void conclude(@NotNull Attempt attempt, @NotNull AttemptOutcome outcome) {
+    public void conclude(@NotNull ExamAttempt attempt, @NotNull AttemptOutcome outcome) {
         // Offline too: an attempt kept through the grace time ends while the player is away.
         new ExamConcludeEvent(attempt, this.server.getOfflinePlayer(attempt.playerId()), outcome).callEvent();
     }

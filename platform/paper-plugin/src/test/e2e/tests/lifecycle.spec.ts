@@ -1,14 +1,16 @@
 import { expect } from '@plugwright/runner';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import fs from 'node:fs';
-import { historyRow, message } from '../support/text.js';
-import { answerAndFollow, answerLast, click, examBlock, open, watchDialogsFromJoin } from '../support/exams.js';
+import { fragment, historyRow, message, pattern } from '../support/text.js';
+import { answerAndFollow, answerLast, click, examBlock, lines, open, watchDialogsFromJoin } from '../support/exams.js';
+import { balanceBecomes, setBalance } from '../support/money.js';
 import { probe } from '../support/console.js';
 import { examsFile, withFile } from '../support/files.js';
 import { loggedNow, notLoggedNow } from '../support/log.js';
 import { lot, placeStone, sleep } from '../support/world.js';
 import { forgetDialogs, nextDialog } from '../lib/dialogs.js';
 import { LOADED_EXAMS } from '../support/fixtures.js';
+import { restartWithPlayersOnline } from '../support/restart.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -69,6 +71,8 @@ test('with a grace time, a player who stays away past it has the exam abandoned'
         const back = await createPlayer({ username: name });
         back.chat('/exams show');
         await expect(back).toHaveReceivedMessage(message('answer.not-taking-exam'));
+        back.chat('/exams history');
+        await expect(back).toHaveReceivedMessage(historyRow('Smoke Test', 'abandoned', 0));
     });
 });
 
@@ -184,39 +188,99 @@ test('with no exam files there are no exams; with no exams folder the example co
     }
 });
 
-test('exam blocks, history and passes outlive a restart, and the stop abandons an attempt still open',
+test('exam blocks, history and passes outlive a restart, and an attempt still open carries on where it was',
     RESTART, async ({ player, server, env }) => {
+        watchDialogsFromJoin(player);
         const smoke = await examBlock(player, 'smoke', 'Smoke Test');
         const second = await examBlock(player, 'second', 'Second Exam');
         await answerLast(player, await open(player, second), 'Right');
         await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Second Exam' }));
-        // A grace time keeps the attempt open when the restart disconnects the bot first, so the
-        // stop itself has to end it.
-        const config = examsFile(env, 'config.yml');
-        const original = fs.readFileSync(config, 'utf8');
-        fs.writeFileSync(config, graceOf(600)(original));
-        let restarted = false;
-        try {
-            await reload(server);
-            await open(player, smoke);
-            await server.restart({ whileStopped: async () => fs.writeFileSync(config, original) });
-            restarted = true;
-        } finally {
-            // Whatever failed, the later specs must not inherit the grace time.
-            fs.writeFileSync(config, original);
-            if (!restarted) await reload(server);
-        }
-        // The probe is disabled before Exams on a stop, so the history is the proof.
+        // One question answered, one to go, when the server stops.
+        await answerAndFollow(player, await open(player, smoke), 'Right');
+        // No grace time is set: only a stop that saves before the player is gone keeps the attempt.
+        await restartWithPlayersOnline(server, env);
+        // A stop ends nothing: the attempt is saved, not abandoned.
+        await notLoggedNow(server, `PROBE event conclude ${player.username} smoke`, 200);
+        forgetDialogs(player.bot);
         await player.rejoin();
-        await sleep(1000);
+        const shown = await nextDialog(player.bot, 10_000);
+        expect(shown.title).toBe('Smoke Test - Question 2 / 2');
+        await expect(player).toHaveReceivedMessage(message('resume.resumed', { exam: 'Smoke Test', number: 2, count: 2 }));
+        // The answer from before the restart still counts: both right is a pass.
+        await answerLast(player, shown, 'Right');
+        await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
+        await sleep(500);
         player.chat('/exams history');
-        await expect(player).toHaveReceivedMessage(historyRow('Smoke Test', 'abandoned', 0));
+        await expect(player).toHaveReceivedMessage(historyRow('Smoke Test', 'passed', 100));
         await expect(player).toHaveReceivedMessage(historyRow('Second Exam', 'passed', 100));
         // The blocks are still exam blocks.
-        expect((await open(player, smoke)).title).toBe('Smoke Test - Question 1 / 2');
-        player.chat('/exams cancel');
         await click(player, second);
         expect((await nextDialog(player.bot, 5000)).title).toBe('Second Exam - Question 1 / 1');
+    });
+
+test('a time limit is paused while the server is down: the time left is what it was at the stop', RESTART,
+    async ({ player, server, env }) => {
+        watchDialogsFromJoin(player);
+        const at = await examBlock(player, 'long-timed', 'Long Timed');
+        await open(player, at);
+        await restartWithPlayersOnline(server, env, () => sleep(5000));
+        forgetDialogs(player.bot);
+        await player.rejoin();
+        const shown = await nextDialog(player.bot, 10_000);
+        // 125 seconds less the few before the stop. Had the clock run through the restart, well
+        // over ten seconds would be gone.
+        const left = lines(shown).find(line => pattern('dialog.time-left', {
+            time: fragment('duration.minutes', { minutes: 2, seconds: /[0-5]/ }),
+        }).test(line));
+        if (!left) throw new Error(`no time left of about two minutes in: ${lines(shown).join(' | ')}`);
+        player.chat('/exams cancel');
+        await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
+    });
+
+test('an exam changed while the server was down cancels the attempt and refunds the fee, refund or not',
+    RESTART, async ({ player, server, env }) => {
+        watchDialogsFromJoin(player);
+        // "paid" keeps its fee on a cancel; a change is not the player's doing, so it comes back anyway.
+        await setBalance(server, player.username!, 150);
+        const at = await examBlock(player, 'paid', 'Paid Exam');
+        await open(player, at);
+        await balanceBecomes(server, player.username!, 50);
+        const file = examsFile(env, 'exams', 'money.yml');
+        const original = fs.readFileSync(file, 'utf8');
+        const reworded = original.replace('question: "Paid question"', 'question: "Reworded while the server was down"');
+        expect(reworded).not.toBe(original);
+        try {
+            await restartWithPlayersOnline(server, env, async () => fs.writeFileSync(file, reworded));
+            await player.rejoin();
+            await expect(player).toHaveReceivedMessage(message('resume.exam-changed', { exam: 'Paid Exam' }));
+            await expect(player).toHaveReceivedMessage(message('cancel.refunded', { amount: '100.00' }));
+            await balanceBecomes(server, player.username!, 150);
+            await loggedNow(server, `PROBE event conclude ${player.username} paid CANCELLED`);
+            player.chat('/exams show');
+            await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+        } finally {
+            fs.writeFileSync(file, original);
+            await reload(server);
+        }
+    });
+
+test('an attempt waits through several restarts for its player', { ...RESTART, timeout: 240_000 },
+    async ({ player, server, env }) => {
+        watchDialogsFromJoin(player);
+        const at = await examBlock(player, 'smoke', 'Smoke Test');
+        await answerAndFollow(player, await open(player, at), 'Wrong A');
+        // The stop disconnects the player, who stays away through the next restart too.
+        await restartWithPlayersOnline(server, env);
+        await restartWithPlayersOnline(server, env);
+        // Other tests' players may have left attempts open too: they wait as well.
+        await loggedNow(server, /[1-9]\d* exam attempts open before the restart carry on when their players join/);
+        forgetDialogs(player.bot);
+        await player.rejoin();
+        const shown = await nextDialog(player.bot, 10_000);
+        expect(shown.title).toBe('Smoke Test - Question 2 / 2');
+        await answerLast(player, shown, 'Right');
+        // The wrong answer from before the restarts still counts.
+        await expect(player).toHaveReceivedMessage(message('result.failed', { exam: 'Smoke Test' }));
     });
 
 test('a 1.x triggers.json is imported once at start, bad entries skipped, and renamed', RESTART, async ({ player, server, env }) => {
