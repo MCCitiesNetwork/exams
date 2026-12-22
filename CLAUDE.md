@@ -42,8 +42,9 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **A stop ends no attempt.** `ExamService.suspendAll` saves each open attempt to the `OpenAttempt` table (the drawn
   questions and answer orders, the progress, the time left) and the player carries on when they next join, with no new
   `ExamCommenceEvent`. The table holds every open attempt, written on start and on each answer and deleted in
-  `conclude`, so after a crash the player carries on from their last answer, with the time left at that answer. An exam whose `ExamFingerprint` no longer matches, or that
-  is gone, is cancelled and its fee refunded whatever `refund-on-cancel` says.
+  `conclude`, so after a crash the player carries on from their last answer, with the time left at that answer. An
+  exam whose `ExamFingerprint` no longer matches, or that is gone, is cancelled and its fee refunded whatever
+  `refund-on-cancel` says. `AttemptFactory.restore` is the one place a saved attempt is checked.
 - **The exam flow is `ExamService`, keyed by UUID behind small ports** (`ExamPlayers`, `ExamEvents`, `Delays`), so it is
   tested with fakes and no `Player`. The `Paper*`/`Bukkit*` classes, `ExamsPlugin`, `ExamsCommand`, `ExamListener` and
   `QuestionScreens` only run on a server and are verified by the live-server specs.
@@ -53,7 +54,8 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **A pass is a recorded pass or the `exams.exam.<id>` permission** (`ExamPasses`): passes from 1.x exist only as the
   permission.
 - **An attempt is concluded once:** removing it from `ExamService.active` is the gate, and a timer acts only on the
-  attempt it was scheduled for. Keep every ending going through `conclude`.
+  attempt it was scheduled for. Every ending of an open attempt goes through `conclude`; a saved one that cannot carry
+  on ends in `cancelChanged`. What both must do is in `recordEnd`.
 - **Optional plugins** (Treasury, Vault, LuckPerms, PlaceholderAPI, Floodgate) are named only in their own classes and
   reached through static factories that return Exams' interfaces. `ExamsPlugin` must never name one of their types.
 - **Text anyone reads is in `messages.yml`**, with a constant in `MessageKeys`; `MessageKeysTest` checks both ways.

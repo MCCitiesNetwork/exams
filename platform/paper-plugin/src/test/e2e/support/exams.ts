@@ -1,9 +1,9 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
 import type { PlayerWrapper } from '@plugwright/runner';
 import type { Dialog } from '../lib/dialogs.js';
-import { forgetDialogs, nextDialog, press, pressAndFollow } from '../lib/dialogs.js';
+import { buttonOf, dialogAfter, forgetDialogs, nextDialog, press } from '../lib/dialogs.js';
 import { message } from './text.js';
-import { lot, placeStone, rightClick, sleep, standBefore } from './world.js';
+import { lot, placeStone, rightClick, standBefore } from './world.js';
 
 export interface Position {
     x: number;
@@ -14,7 +14,7 @@ export interface Position {
 /**
  * Watches every bot this session creates for dialogs from its first packet. A bot made by
  * {@code rejoin} is otherwise watched only once a spec asks about it, after the dialog Exams shows
- * on join has gone by.
+ * on join has gone by. {@code testIn} calls this for every test.
  */
 export function watchDialogsFromJoin(player: PlayerWrapper): void {
     const session = player.session as unknown as { createBot: (options: unknown) => PlayerWrapper['bot']; watched?: boolean };
@@ -45,21 +45,46 @@ export async function examBlock(player: PlayerWrapper, examId: string, examName:
 
 /** Right-clicks an exam block, after the click window of the last one has passed. */
 export async function click(player: PlayerWrapper, at: Position): Promise<void> {
-    const last = lastClick.get(player.bot) ?? 0;
-    const wait = last + CLICK_WINDOW_MS - Date.now();
-    if (wait > 0) await sleep(wait);
     await standBefore(player, at);
+    const wait = (lastClick.get(player.bot) ?? 0) + CLICK_WINDOW_MS - Date.now();
+    if (wait > 0) await sleep(wait);
     lastClick.set(player.bot, Date.now());
     await rightClick(player, at);
 }
 
 /** Right-clicks an exam block and returns the question dialog it opens. */
-export async function open(player: PlayerWrapper, at: Position): Promise<Dialog> {
+export function open(player: PlayerWrapper, at: Position): Promise<Dialog> {
+    return dialogAfter(player.bot, () => click(player, at), 8000);
+}
+
+/** How long ago the bot last clicked: after {@link open}, how long the server took to show the dialog. */
+export function sinceClick(player: PlayerWrapper): number {
+    return Date.now() - lastClick.get(player.bot)!;
+}
+
+/** Whether the bot is shown a dialog within {@code ms}. */
+export function dialogShown(player: PlayerWrapper, ms: number): Promise<boolean> {
+    return nextDialog(player.bot, ms).then(() => true, () => false);
+}
+
+/** Right-clicks a block and asserts that no question opens. */
+export async function opensNothing(player: PlayerWrapper, at: Position): Promise<void> {
     forgetDialogs(player.bot);
-    const shown = nextDialog(player.bot, 8000);
-    shown.catch(() => undefined);
     await click(player, at);
-    return shown;
+    expect(await dialogShown(player, 1500)).toBe(false);
+}
+
+/** Opens the exam and answers its questions in turn, by each answer's text; the last ends the attempt. */
+export async function take(player: PlayerWrapper, at: Position, ...picks: string[]): Promise<void> {
+    let dialog = await open(player, at);
+    for (const pick of picks.slice(0, -1)) dialog = await answerAndFollow(player, dialog, pick);
+    await answerLast(player, dialog, picks.at(-1)!);
+}
+
+/** Joins again, as a new bot, and returns the question Exams shows on the join. */
+export async function rejoinToQuestion(player: PlayerWrapper): Promise<Dialog> {
+    await player.rejoin();
+    return nextDialog(player.bot, 10_000);
 }
 
 /** The text of the dialog's body, every line. */
@@ -92,30 +117,10 @@ export function prompt(dialog: Dialog): string {
 
 /** Presses the answer with this text and returns the next question. */
 export function answerAndFollow(player: PlayerWrapper, dialog: Dialog, text: string): Promise<Dialog> {
-    return pressAndFollow(player.bot, dialog, letterOf(dialog, text));
+    return dialogAfter(player.bot, () => answerLast(player, dialog, text));
 }
 
 /** Presses the answer with this text when no question follows it. */
 export async function answerLast(player: PlayerWrapper, dialog: Dialog, text: string): Promise<void> {
-    const letter = letterOf(dialog, text);
-    const button = dialog.buttons.find(b => b.label === letter);
-    if (!button) throw new Error(`no button ${letter}`);
-    await press(player.bot, button);
-}
-
-/**
- * Answers every question of an attempt from its dialogs, by each question's text. {@code pick}
- * chooses the answer to press, as text; the last press is followed by no dialog.
- */
-export async function answerAll(player: PlayerWrapper, first: Dialog, pick: (question: string, offered: string[]) => string,
-                                count: number): Promise<void> {
-    let dialog = first;
-    for (let i = 0; i < count; i++) {
-        const choice = pick(prompt(dialog), [...answers(dialog).values()]);
-        if (i === count - 1) {
-            await answerLast(player, dialog, choice);
-        } else {
-            dialog = await answerAndFollow(player, dialog, choice);
-        }
-    }
+    await press(player.bot, buttonOf(dialog, letterOf(dialog, text)));
 }

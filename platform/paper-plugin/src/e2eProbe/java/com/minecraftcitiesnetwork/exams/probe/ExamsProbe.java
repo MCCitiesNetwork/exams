@@ -16,12 +16,15 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Bukkit;
 import org.bukkit.Statistic;
 import org.bukkit.World;
@@ -32,17 +35,20 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The live-server tests' hands where a bot and the console have none. Every answer starts with
  * "PROBE", is sent back to whoever ran the command and logged, so a spec reads it either way.
- * Compiled against exams-api alone, which also shows the API is enough for another plugin.
+ * Of Exams it compiles against exams-api alone, which also shows the API is enough for another plugin.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class ExamsProbe extends JavaPlugin implements Listener {
 
     /** Which of Exams' cancellable events the probe cancels: create, remove, commence. */
     private final Set<String> cancelling = ConcurrentHashMap.newKeySet();
+    /** Counted down to release the database lock. Main thread only. */
+    private CountDownLatch releaseDatabase = new CountDownLatch(0);
     private final TickTimes tickTimes = new TickTimes(getLogger());
 
     @Override
@@ -66,6 +72,7 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
                         .then(Commands.literal("world").executes(this::world))
                         .then(Commands.literal("lockdb")
                                 .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120)).executes(this::lockDatabase)))
+                        .then(Commands.literal("unlockdb").executes(this::unlockDatabase))
                         .then(Commands.literal("plugin")
                                 .then(Commands.argument("name", StringArgumentType.word()).executes(this::plugin)))
                         .then(Commands.literal("tick").executes(this::tick))
@@ -129,14 +136,13 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
 
     private int plugin(@NotNull CommandContext<CommandSourceStack> context) {
         String name = StringArgumentType.getString(context, "name");
-        var plugin = Bukkit.getPluginManager().getPlugin(name);
-        say(context, "plugin " + name + " " + (plugin == null ? "missing" : plugin.isEnabled() ? "enabled" : "disabled"));
+        say(context, "plugin " + name + " " + state(Bukkit.getPluginManager().getPlugin(name)));
         return Command.SINGLE_SUCCESS;
     }
 
     /**
      * Writes attempts straight into Exams' database, in one transaction, for the stress specs.
-     * {@code player} is a name, whose offline UUID is used, or {@code *} for a new random player
+     * {@code player} is a name, whose offline UUID is used, or {@code all} for a new random player
      * per 50 attempts. Timestamps go in through {@code setTimestamp}, as Exams' own writes do.
      */
     private int seed(@NotNull CommandContext<CommandSourceStack> context) {
@@ -144,10 +150,9 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
         String exam = StringArgumentType.getString(context, "exam");
         int count = IntegerArgumentType.getInteger(context, "count");
         UUID named = name.equals("all") ? null : Bukkit.getOfflinePlayer(name).getUniqueId();
-        Path file = getDataFolder().toPath().getParent().resolve("Exams").resolve("exams.db");
         Thread.ofPlatform().name("ExamsProbe seed").start(() -> {
             long began = System.nanoTime();
-            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+            try (Connection connection = openDatabase();
                  PreparedStatement insert = connection.prepareStatement("INSERT INTO ExamAttempt "
                          + "(playerUuid, examId, outcome, percent, startedTime, finishedTime) VALUES (?, ?, ?, ?, ?, ?)")) {
                 connection.createStatement().execute("PRAGMA busy_timeout = 30000");
@@ -227,24 +232,26 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
         if (plugin != null && plugin.isEnabled()) {
             Bukkit.getPluginManager().disablePlugin(plugin);
         }
-        say(context, "disable " + name + " " + (plugin == null ? "missing" : plugin.isEnabled() ? "enabled" : "disabled"));
+        say(context, "disable " + name + " " + state(plugin));
         return Command.SINGLE_SUCCESS;
     }
 
     /**
-     * Holds an exclusive lock on Exams' database for a while, from a thread of the probe's own.
+     * Holds an exclusive lock on Exams' database, from a thread of the probe's own, until
+     * {@code unlockdb} or, should a spec die before sending it, until {@code seconds} have passed.
      * SQLite then refuses Exams' reads and writes once its busy timeout runs out, which is how the
      * specs reach the paths a failing database takes.
      */
     private int lockDatabase(@NotNull CommandContext<CommandSourceStack> context) {
         int seconds = IntegerArgumentType.getInteger(context, "seconds");
-        Path file = getDataFolder().toPath().getParent().resolve("Exams").resolve("exams.db");
+        CountDownLatch release = new CountDownLatch(1);
+        this.releaseDatabase = release;
         Thread.ofPlatform().name("ExamsProbe lock").start(() -> {
-            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+            try (Connection connection = openDatabase();
                  Statement statement = connection.createStatement()) {
                 statement.execute("BEGIN EXCLUSIVE");
                 say(null, "lockdb held");
-                Thread.sleep(seconds * 1000L);
+                release.await(seconds, TimeUnit.SECONDS);
                 statement.execute("ROLLBACK");
                 say(null, "lockdb released");
             } catch (Exception ex) {
@@ -253,6 +260,21 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
         });
         say(context, "lockdb " + seconds);
         return Command.SINGLE_SUCCESS;
+    }
+
+    private int unlockDatabase(@NotNull CommandContext<CommandSourceStack> context) {
+        this.releaseDatabase.countDown();
+        say(context, "unlockdb");
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private @NotNull Connection openDatabase() throws SQLException {
+        Path file = getDataFolder().toPath().getParent().resolve("Exams").resolve("exams.db");
+        return DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+    }
+
+    private static @NotNull String state(@Nullable Plugin plugin) {
+        return plugin == null ? "missing" : plugin.isEnabled() ? "enabled" : "disabled";
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

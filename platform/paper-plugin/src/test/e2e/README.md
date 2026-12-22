@@ -36,7 +36,8 @@ Each environment is one server under `generated/<environment>/run`, on ports of 
 | `vaultonly` | Vault | 25970 / 25980 | Exams turns itself off |
 
 Paper is the build Exams compiles against (`e2e-paper-build` in the version catalog), pinned by
-checksum. Every plugin version is in the catalog under an `e2e-` name.
+checksum. So is every plugin: its version, the site's id for it and its SHA-256 are in the catalog under
+`e2e-` names. Each jar is downloaded once, into the Gradle cache.
 
 ## What runs after the specs
 
@@ -64,6 +65,8 @@ checksum. Every plugin version is in the catalog under an `e2e-` name.
 
 - **Take wording from `messages.yml`** with `message(key, values)`, or `pattern(...)` when part of
   it varies. That is also what the coverage check counts.
+- **Say "this did not happen" with `notLoggedNow` or `notReceived`**, never `expect(...).not`: the runner's
+  negated matcher passes on its first look, whatever its timeout.
 - **Bots are not operators** except to make or remove an exam block (`examBlock` does both). An
   operator has every `exams.exam.<id>` permission, which counts as a pass.
 - **Pick answers by their text** (`answerAndFollow(player, dialog, 'Right')`): shuffled exams move

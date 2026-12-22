@@ -1,17 +1,15 @@
-import { expect } from '@plugwright/runner';
-import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { message } from '../support/text.js';
-import { answerLast, examBlock, open } from '../support/exams.js';
+import { expect, sleep } from '@plugwright/runner';
+import type { ServerWrapper } from '@plugwright/runner';
 import { hasPermission, permissionBecomes } from '../support/console.js';
+import { ENVIRONMENTS, testIn } from '../support/envs.js';
+import { answerLast, examBlock, open, take } from '../support/exams.js';
 import { loggedNow, notLoggedNow } from '../support/log.js';
-import { sleep } from '../support/world.js';
+import { message } from '../support/text.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
-const FULL = { requires: { consoleOutput: 'full' as const } };
-
 /** Groups and a track for the rewards fixture; making them twice is harmless. */
-async function luckPermsSetup(server: Parameters<typeof hasPermission>[0]): Promise<void> {
+async function luckPermsSetup(server: ServerWrapper): Promise<void> {
     for (const group of ['e2e-rewarded', 'e2e-old', 'e2e-track-a', 'e2e-track-b', 'e2e-never']) {
         await server.execute(`lp creategroup ${group}`);
     }
@@ -21,7 +19,7 @@ async function luckPermsSetup(server: Parameters<typeof hasPermission>[0]): Prom
 }
 
 test('a pass grants groups and permissions, removes groups, clears a track, then runs the pass commands',
-    FULL, async ({ player, server }) => {
+    async ({ player, server }) => {
         await luckPermsSetup(server);
         const name = player.username!;
         await server.execute(`lp user ${name} parent add e2e-old`);
@@ -48,22 +46,21 @@ test('a pass grants groups and permissions, removes groups, clears a track, then
         await loggedNow(server, "LuckPerms has no track called 'e2e-no-such-track' to clear");
     });
 
-test('a failed attempt grants nothing and runs no pass commands', FULL, async ({ player, server }) => {
+test('a failed attempt grants nothing and runs no pass commands', async ({ player, server }) => {
     await luckPermsSetup(server);
     const at = await examBlock(player, 'rewarded-fail', 'Rewarded Fail');
-    await answerLast(player, await open(player, at), 'Wrong');
+    await take(player, at, 'Wrong');
     await expect(player).toHaveReceivedMessage(message('result.failed', { exam: 'Rewarded Fail' }));
-    await sleep(1000);
+    await notLoggedNow(server, `NEVER ${player.username}`, 1500);
     expect(await hasPermission(server, player, 'group.e2e-never')).toBe(false);
-    await notLoggedNow(server, `NEVER ${player.username}`);
     // A take_cmds of [""] runs nothing: no blank command reached the console.
-    await notLoggedNow(server, /Unknown or incomplete command|No command answered an exam command: $/, 200);
+    await notLoggedNow(server, /Unknown or incomplete command|No command answered an exam command: $/, 0);
 });
 
 test('rewards from a pass outlive a rejoin: LuckPerms saved them', async ({ player, server }) => {
     await luckPermsSetup(server);
     const at = await examBlock(player, 'rewarded', 'Rewarded');
-    await answerLast(player, await open(player, at), 'Right');
+    await take(player, at, 'Right');
     await permissionBecomes(server, player, 'group.e2e-rewarded', true);
     await player.rejoin();
     await sleep(1000);

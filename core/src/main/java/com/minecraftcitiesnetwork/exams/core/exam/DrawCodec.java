@@ -20,14 +20,11 @@ public final class DrawCodec {
 
     /** @throws IllegalArgumentException for anything {@link #encode} would not have written */
     public static @NotNull List<DrawnQuestion> decode(@NotNull String text) {
-        if (text.isEmpty()) {
-            throw new IllegalArgumentException("an empty draw");
-        }
         List<DrawnQuestion> draw = new ArrayList<>();
         // -1 keeps trailing empty parts, so "3:1;" is refused rather than read as one question.
         for (String part : text.split(";", -1)) {
             String[] halves = part.split(":", -1);
-            if (halves.length != 2 || halves[1].isEmpty()) {
+            if (halves.length != 2) {
                 throw new IllegalArgumentException("not a drawn question: " + part);
             }
             List<Integer> order = new ArrayList<>();
@@ -40,7 +37,8 @@ public final class DrawCodec {
     }
 
     private static int index(@NotNull String text) {
-        if (text.isEmpty() || !text.chars().allMatch(Character::isDigit)) {
+        // Digits only: parseInt alone would take a sign. It refuses an empty text itself.
+        if (!text.chars().allMatch(Character::isDigit)) {
             throw new IllegalArgumentException("not an index: " + text);
         }
         return Integer.parseInt(text);

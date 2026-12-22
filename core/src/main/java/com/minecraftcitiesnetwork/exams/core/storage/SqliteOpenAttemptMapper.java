@@ -16,15 +16,16 @@ public interface SqliteOpenAttemptMapper extends OpenAttemptMapper {
     @Override
     @Insert("""
             INSERT INTO OpenAttempt (playerUuid, examId, examName, fingerprint, feeAccount, fee, passPercentage, draw,
-                                     questionIndex, correctAnswers, startedTime, timeLeftMillis)
+                                     questionCount, questionIndex, correctAnswers, startedTime, timeLeftMillis)
             VALUES (#{attempt.playerUuid}, #{attempt.examId}, #{attempt.examName}, #{attempt.fingerprint},
                     #{attempt.feeAccount}, #{attempt.fee}, #{attempt.passPercentage}, #{attempt.draw},
-                    #{attempt.questionIndex}, #{attempt.correctAnswers}, #{attempt.startedTime}, #{attempt.timeLeftMillis})
+                    #{attempt.questionCount}, #{attempt.questionIndex}, #{attempt.correctAnswers},
+                    #{attempt.startedTime}, #{attempt.timeLeftMillis})
             ON CONFLICT (playerUuid) DO UPDATE SET
                 examId = excluded.examId, examName = excluded.examName, fingerprint = excluded.fingerprint,
                 feeAccount = excluded.feeAccount, fee = excluded.fee, passPercentage = excluded.passPercentage,
-                draw = excluded.draw, questionIndex = excluded.questionIndex, correctAnswers = excluded.correctAnswers,
-                startedTime = excluded.startedTime, timeLeftMillis = excluded.timeLeftMillis
+                draw = excluded.draw, questionCount = excluded.questionCount, questionIndex = excluded.questionIndex,
+                correctAnswers = excluded.correctAnswers, startedTime = excluded.startedTime, timeLeftMillis = excluded.timeLeftMillis
             """)
     int upsert(@Param("attempt") @NotNull OpenAttemptEntity attempt);
 
@@ -34,8 +35,8 @@ public interface SqliteOpenAttemptMapper extends OpenAttemptMapper {
 
     @Override
     @Select("""
-            SELECT playerUuid, examId, examName, fingerprint, feeAccount, fee, passPercentage, draw, questionIndex,
-                   correctAnswers, startedTime, timeLeftMillis
+            SELECT playerUuid, examId, examName, fingerprint, feeAccount, fee, passPercentage, draw, questionCount,
+                   questionIndex, correctAnswers, startedTime, timeLeftMillis
             FROM OpenAttempt
             """)
     @ConstructorArgs({
@@ -47,6 +48,7 @@ public interface SqliteOpenAttemptMapper extends OpenAttemptMapper {
             @Arg(column = "fee", javaType = double.class),
             @Arg(column = "passPercentage", javaType = double.class),
             @Arg(column = "draw", javaType = String.class),
+            @Arg(column = "questionCount", javaType = int.class),
             @Arg(column = "questionIndex", javaType = int.class),
             @Arg(column = "correctAnswers", javaType = int.class),
             @Arg(column = "startedTime", javaType = Instant.class),

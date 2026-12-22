@@ -4,7 +4,6 @@ import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
 import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
 import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
 import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
-import com.minecraftcitiesnetwork.exams.core.exam.DrawnQuestion;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamFingerprint;
 import com.minecraftcitiesnetwork.exams.core.exam.Question;
@@ -358,6 +357,9 @@ class ExamServiceTest {
     void recordsThatHaveNotLoadedRefuse() {
         this.history.forget(PLAYER);
         Assertions.assertEquals(ExamService.StartResult.RECORDS_LOADING, start());
+        // The click asked for them again, so a load that failed at join does not shut the player out.
+        runIo();
+        Assertions.assertEquals(ExamService.StartResult.STARTED, start());
     }
 
     @Test
@@ -782,12 +784,12 @@ class ExamServiceTest {
     }
 
     @Test
-    void aSavedDrawThatNoLongerFitsIsCancelledAndWarnedAbout() {
+    void aSavedAttemptThatCannotBeReadIsCancelledRefundedAndWarnedAbout() {
         start();
         this.service.suspendAll();
         SavedAttempt saved = this.saves.rows.get(PLAYER);
         SavedAttempt misfit = new SavedAttempt(saved.playerId(), saved.examId(), saved.examName(), saved.fingerprint(),
-                saved.feeAccount(), saved.fee(), saved.passPercentage(), List.of(new DrawnQuestion(7, List.of(0, 1))), 0, 0,
+                saved.feeAccount(), saved.fee(), saved.passPercentage(), "not a draw", 2, 1, 1,
                 saved.started(), null);
         ExamService restarted = newService();
         restarted.restore(List.of(misfit));
@@ -797,7 +799,10 @@ class ExamServiceTest {
 
         Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
         Assertions.assertTrue(this.logs.stream().anyMatch(log -> log.getLevel() == Level.WARNING
-                && log.getMessage().contains("does not fit")), this.logs.toString());
+                && log.getMessage().contains("cannot carry on")), this.logs.toString());
+        // Its history still says how far the player had got.
+        Assertions.assertEquals(50, this.store.rows.getFirst().percent());
+        Assertions.assertTrue(this.economy.calls.contains("refund GovEducation 50.0"), this.economy.calls.toString());
     }
 
     @Test

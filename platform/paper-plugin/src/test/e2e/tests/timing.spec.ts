@@ -1,14 +1,12 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
+import { press } from '../lib/dialogs.js';
+import { grantPermission } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { fragment, message, pattern } from '../support/text.js';
-import { answerAndFollow, answerLast, click, examBlock, lines, open } from '../support/exams.js';
+import { answerAndFollow, answerLast, answers, click, examBlock, letterOf, lines, open, prompt, take } from '../support/exams.js';
 import { loggedNow } from '../support/log.js';
-import { sleep } from '../support/world.js';
-import { nextDialog, press } from '../lib/dialogs.js';
+import { fragment, message, pattern, title } from '../support/text.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
-
-const FULL = { requires: { consoleOutput: 'full' as const } };
 
 test('a timed exam says how long there is and shows the time left on every question', async ({ player }) => {
     const at = await examBlock(player, 'timed', 'Timed');
@@ -23,7 +21,7 @@ test('a timed exam says how long there is and shows the time left on every quest
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Timed' }));
 });
 
-test('when the time is up the exam ends timed out, scored on what was answered', FULL, async ({ player, server }) => {
+test('when the time is up the exam ends timed out, scored on what was answered', async ({ player, server }) => {
     const at = await examBlock(player, 'timed', 'Timed');
     const first = await open(player, at);
     const second = await answerAndFollow(player, first, 'Right');
@@ -44,13 +42,13 @@ test('a time limit over a minute reads in minutes and seconds', async ({ player 
 
 test('after an attempt that does not pass, a retake waits for the cooldown', async ({ player }) => {
     const at = await examBlock(player, 'cooldown', 'Cooldown');
-    await answerLast(player, await open(player, at), 'Wrong');
+    await take(player, at, 'Wrong');
     await expect(player).toHaveReceivedMessage(message('result.failed', { exam: 'Cooldown' }));
     await click(player, at);
     await expect(player).toHaveReceivedMessage(pattern('start.cooldown', { exam: 'Cooldown', time: fragment('duration.seconds', { seconds: /[45]/ }) }));
     await sleep(5000);
     const again = await open(player, at);
-    expect(again.title).toBe('Cooldown - Question 1 / 1');
+    expect(again.title).toBe(title('Cooldown', 1, 1));
 });
 
 test('a cancelled attempt starts the cooldown too, so cancelling is no free look', async ({ player }) => {
@@ -64,15 +62,15 @@ test('a cancelled attempt starts the cooldown too, so cancelling is no free look
 
 test('a pass starts no cooldown', async ({ player }) => {
     const at = await examBlock(player, 'cooldown', 'Cooldown');
-    await answerLast(player, await open(player, at), 'Right');
+    await take(player, at, 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Cooldown' }));
     const again = await open(player, at);
-    expect(again.title).toBe('Cooldown - Question 1 / 1');
+    expect(again.title).toBe(title('Cooldown', 1, 1));
 });
 
 test('a cooldown of days reads in days, hours and minutes', async ({ player }) => {
     const at = await examBlock(player, 'long-cooldown', 'Long Cooldown');
-    await answerLast(player, await open(player, at), 'Wrong');
+    await take(player, at, 'Wrong');
     await click(player, at);
     // 200000 seconds is 2 days, 7 hours and 33 minutes and 20 seconds.
     await expect(player).toHaveReceivedMessage(pattern('start.cooldown', { exam: 'Long Cooldown', time: fragment('duration.days', { days: 2, hours: 7, minutes: /3[23]/ }) }));
@@ -90,19 +88,19 @@ test('prerequisites are listed by name until each is passed', async ({ player })
     await click(player, advanced);
     await expect(player).toHaveReceivedMessage(message('start.missing-prerequisites', { exams: needed('Base Exam', 'Other Base') }));
     // A failed attempt is not a pass.
-    await answerLast(player, await open(player, base), 'Wrong');
+    await take(player, base, 'Wrong');
     await expect(player).toHaveReceivedMessage(message('result.failed', { exam: 'Base Exam' }));
     player.clearMessages();
     await click(player, advanced);
     await expect(player).toHaveReceivedMessage(message('start.missing-prerequisites', { exams: needed('Base Exam', 'Other Base') }));
-    await answerLast(player, await open(player, base), 'Right');
+    await take(player, base, 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Base Exam' }));
     player.clearMessages();
     await click(player, advanced);
     await expect(player).toHaveReceivedMessage(message('start.missing-prerequisites', { exams: needed('Other Base') }));
-    await answerLast(player, await open(player, other), 'Right');
+    await take(player, other, 'Right');
     const opened = await open(player, advanced);
-    expect(opened.title).toBe('Advanced Exam - Question 1 / 1');
+    expect(opened.title).toBe(title('Advanced Exam', 1, 1));
 });
 
 test("a prerequisite's permission counts as its pass, as passes from 1.x do", async ({ player, server }) => {
@@ -110,10 +108,9 @@ test("a prerequisite's permission counts as its pass, as passes from 1.x do", as
     await click(player, ghost);
     // No exam is called ghost-exam, so its id stands in for its name.
     await expect(player).toHaveReceivedMessage(message('start.missing-prerequisites', { exams: 'ghost-exam' }));
-    await server.execute(`lp user ${player.username} permission set exams.exam.ghost-exam true`);
-    await sleep(500);
+    await grantPermission(server, player, 'exams.exam.ghost-exam');
     const opened = await open(player, ghost);
-    expect(opened.title).toBe('Ghost Prerequisite - Question 1 / 1');
+    expect(opened.title).toBe(title('Ghost Prerequisite', 1, 1));
 });
 
 test('a pooled exam asks three different questions from its pool, numbered of three', async ({ player }) => {
@@ -121,12 +118,12 @@ test('a pooled exam asks three different questions from its pool, numbered of th
     let dialog = await open(player, at);
     const asked: string[] = [];
     for (let i = 1; i <= 3; i++) {
-        expect(dialog.title).toBe(`Pooled - Question ${i} / 3`);
-        asked.push(lines(dialog)[0]);
-        if (i < 3) dialog = await answerAndFollow(player, dialog, [...dialog.body.join('\n').matchAll(/» (Right|All of the above)/g)][0][1]);
+        expect(dialog.title).toBe(title('Pooled', i, 3));
+        asked.push(prompt(dialog));
+        if (i < 3) dialog = await answerAndFollow(player, dialog, [...answers(dialog).values()].find(answer => /^(Right|All of the above)$/.test(answer))!);
     }
     expect(new Set(asked).size).toBe(3);
-    for (const prompt of asked) expect(prompt).toMatch(/^Pool [1-6]/);
+    for (const question of asked) expect(question).toMatch(/^Pool [1-6]/);
 });
 
 test('shuffled answers move between attempts, and a pinned question keeps its order', async ({ player }) => {
@@ -136,15 +133,15 @@ test('shuffled answers move between attempts, and a pinned question keeps its or
     for (let attempt = 0; attempt < 8; attempt++) {
         let dialog = await open(player, at);
         for (let i = 0; i < 3; i++) {
-            const shown = lines(dialog);
-            if (shown[0] === 'Pool 6 pinned') {
+            const pinned = prompt(dialog) === 'Pool 6 pinned';
+            if (pinned) {
                 pinnedSeen++;
-                expect(shown.filter(line => / » /.test(line))).toEqual(
-                    ['A » Wrong a', 'B » Wrong b', 'C » Wrong c', 'D » All of the above']);
+                expect([...answers(dialog)]).toEqual([['A', 'Wrong a'], ['B', 'Wrong b'], ['C', 'Wrong c'],
+                    ['D', 'All of the above']]);
             } else {
-                rightLetters.add(shown.find(line => line.endsWith('» Right'))!.charAt(0));
+                rightLetters.add(letterOf(dialog, 'Right'));
             }
-            const choice = shown[0] === 'Pool 6 pinned' ? 'All of the above' : 'Right';
+            const choice = pinned ? 'All of the above' : 'Right';
             if (i < 2) dialog = await answerAndFollow(player, dialog, choice);
             else await answerLast(player, dialog, choice);
         }
@@ -162,10 +159,9 @@ test('an exam that is not shuffled shows its answers in file order every time', 
     const at = await examBlock(player, 'smoke', 'Smoke Test');
     for (let attempt = 0; attempt < 3; attempt++) {
         const dialog = await open(player, at);
-        expect(lines(dialog).slice(3, 5)).toEqual(['A » Wrong A', 'B » Right']);
+        expect([...answers(dialog)]).toEqual([['A', 'Wrong A'], ['B', 'Right']]);
         player.chat('/exams cancel');
         await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
         player.clearMessages();
     }
-    void nextDialog;
 });

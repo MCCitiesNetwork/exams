@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  * placeholders never wait on the database. A finished attempt updates memory at once and is
  * written on the IO executor.
  *
- * <p>Call {@link #load}, {@link #record} and {@link #forget} on the main thread. The IO executor
+ * <p>Call {@link #load}, {@link #loadIfMissing}, {@link #record} and {@link #forget} on the main thread. The IO executor
  * must run tasks one at a time, in order: an attempt recorded while a load is running is then
  * missing from what the load read, and is added when the load completes.
  */
@@ -62,6 +62,13 @@ public final class HistoryService {
                     }
                     this.records.put(player, record);
                 }, this.mainThread);
+    }
+
+    /** Loads the player's record unless it is there or on its way: a load that failed is tried again. */
+    public void loadIfMissing(@NotNull UUID player) {
+        if (!this.records.containsKey(player) && !this.loading.containsKey(player)) {
+            load(player);
+        }
     }
 
     /** @return empty until the player's record has loaded */

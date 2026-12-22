@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.exams.core.exam;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -13,5 +14,10 @@ public record DrawnQuestion(int position, @NotNull List<Integer> order) {
 
     public DrawnQuestion {
         order = List.copyOf(order);
+    }
+
+    /** Whether the order holds each of {@code answers} answers exactly once. */
+    boolean reorders(int answers) {
+        return this.order.stream().sorted().toList().equals(IntStream.range(0, answers).boxed().toList());
     }
 }

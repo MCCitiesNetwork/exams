@@ -17,12 +17,11 @@ import com.minecraftcitiesnetwork.exams.paper.exam.BukkitDelays;
 import com.minecraftcitiesnetwork.exams.paper.exam.BukkitExamEvents;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamListener;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
-import com.minecraftcitiesnetwork.exams.paper.exam.IoSavedAttempts;
 import com.minecraftcitiesnetwork.exams.paper.exam.PaperExamPlayers;
 import com.minecraftcitiesnetwork.exams.paper.exam.PaperPlayerFacts;
 import com.minecraftcitiesnetwork.exams.paper.exam.PlaceholderApiText;
 import com.minecraftcitiesnetwork.exams.paper.exam.RequirementEvaluator;
-import com.minecraftcitiesnetwork.exams.paper.exam.SqlOpenAttemptStore;
+import com.minecraftcitiesnetwork.exams.paper.exam.SqlSavedAttempts;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamPlaceholders;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamsExpansion;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
@@ -112,7 +111,7 @@ public final class ExamsPlugin extends JavaPlugin {
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
-        SqlOpenAttemptStore openAttempts = new SqlOpenAttemptStore(this.database, getLogger()::warning);
+        SqlSavedAttempts openAttempts = new SqlSavedAttempts(this.database, this.io, getLogger()::warning);
         List<SavedAttempt> savedAttempts;
         ExamBlockService examBlocks = new ExamBlockService(blockStore, new BukkitExamBlockEvents(getServer()), this.io,
                 mainThread(), Instant::now);
@@ -124,7 +123,10 @@ public final class ExamsPlugin extends JavaPlugin {
             }
             examBlocks.load();
             savedAttempts = openAttempts.all();
-        } catch (SQLException | IOException | RuntimeException ex) {
+        } catch (IOException ex) {
+            disable("Could not import the exam blocks from 1.x: " + ex.getMessage(), ex);
+            return;
+        } catch (SQLException | RuntimeException ex) {
             disable("Could not open the exam database: " + ex.getMessage(), ex);
             return;
         }
@@ -147,8 +149,8 @@ public final class ExamsPlugin extends JavaPlugin {
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
                 new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, mainThread()),
-                rewards, history, new AttemptFactory(RandomGenerator.getDefault()),
-                new IoSavedAttempts(openAttempts, this.io, getLogger()::warning), mainThread(), Instant::now, getLogger());
+                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), openAttempts, mainThread(), Instant::now,
+                getLogger());
         this.examService = service;
         service.restore(savedAttempts);
         if (!savedAttempts.isEmpty()) {

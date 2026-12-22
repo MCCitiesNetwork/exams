@@ -49,7 +49,7 @@ export function message(key: string, values: Record<string, string | number> = {
 }
 
 /** Escapes text for a RegExp. */
-function literal(text: string): string {
+export function literal(text: string): string {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
@@ -79,26 +79,17 @@ export function fragment(key: string, values: Record<string, string | number | R
     return new RegExp(source);
 }
 
+/** The title of an exam's question dialog. */
+export function title(exam: string, index: number, count: number): string {
+    return message('dialog.title', { exam, index, count });
+}
+
 export type Outcome = 'passed' | 'failed' | 'timed-out' | 'cancelled' | 'abandoned';
 
 /** One row of /exams history, any date. */
 export function historyRow(exam: string, outcome: Outcome | RegExp, score: number | RegExp): RegExp {
     const shown = outcome instanceof RegExp ? outcome : message(`history.outcome.${outcome}`);
     return pattern('history.row', { exam, date: /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, outcome: shown, score });
-}
-
-/** The keys of messages.yml, dotted: what the coverage ledger is checked against. */
-export function messageKeys(): string[] {
-    const keys: string[] = [];
-    const walk = (node: unknown, prefix: string) => {
-        for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-            const dotted = prefix ? `${prefix}.${key}` : key;
-            if (typeof value === 'string') keys.push(dotted);
-            else walk(value, dotted);
-        }
-    };
-    walk(shipped, '');
-    return keys;
 }
 
 /** A console reply as text: RCON sends colours as section-sign codes. */

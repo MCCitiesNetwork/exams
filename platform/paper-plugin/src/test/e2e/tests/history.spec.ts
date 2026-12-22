@@ -1,8 +1,8 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
+import { answerAndFollow, examBlock, open, take } from '../support/exams.js';
+import { withSurvivorRenamed } from '../support/files.js';
 import { historyRow, message } from '../support/text.js';
-import { answerAndFollow, answerLast, examBlock, open } from '../support/exams.js';
-import { sleep } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -19,9 +19,9 @@ test('a player with no attempts is told so', async ({ player }) => {
 
 test('history lists attempts newest first with their outcome and score', async ({ player }) => {
     const smoke = await examBlock(player, 'smoke', 'Smoke Test');
-    await answerLast(player, await answerAndFollow(player, await open(player, smoke), 'Right'), 'Right');
+    await take(player, smoke, 'Right', 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
-    await answerLast(player, await answerAndFollow(player, await open(player, smoke), 'Wrong A'), 'Right');
+    await take(player, smoke, 'Wrong A', 'Right');
     await expect(player).toHaveReceivedMessage(message('result.failed', { exam: 'Smoke Test' }));
     await answerAndFollow(player, await open(player, smoke), 'Right');
     player.chat('/exams cancel');
@@ -45,7 +45,7 @@ test('history lists attempts newest first with their outcome and score', async (
 test('history shows the last ten attempts only', async ({ player }) => {
     const at = await examBlock(player, 'anything-goes', 'Anything Goes');
     for (let i = 0; i < 11; i++) {
-        await answerLast(player, await open(player, at), i === 0 ? 'Wrong' : 'Right');
+        await take(player, at, i === 0 ? 'Wrong' : 'Right');
         await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Anything Goes' }));
         player.clearMessages();
     }
@@ -62,7 +62,7 @@ test('history shows the last ten attempts only', async ({ player }) => {
 test('an operator can read another player\'s history; an unknown name is said to be unknown', async ({ player, createPlayer }) => {
     const other = await createPlayer();
     const at = await examBlock(other, 'anything-goes', 'Anything Goes');
-    await answerLast(other, await open(other, at), 'Right');
+    await take(other, at, 'Right');
     await expect(other).toHaveReceivedMessage(message('result.passed', { exam: 'Anything Goes' }));
     await sleep(500);
     await player.makeOp();
@@ -77,7 +77,7 @@ test('an operator can read the history of a player who has left', async ({ playe
     const other = await createPlayer();
     const name = other.username!;
     const at = await examBlock(other, 'anything-goes', 'Anything Goes');
-    await answerLast(other, await open(other, at), 'Right');
+    await take(other, at, 'Right');
     await expect(other).toHaveReceivedMessage(message('result.passed', { exam: 'Anything Goes' }));
     await sleep(500);
     other.bot.quit();
@@ -89,22 +89,12 @@ test('an operator can read the history of a player who has left', async ({ playe
 });
 
 test('an attempt at an exam since removed shows its id', async ({ player, server, env }) => {
-    const fs = await import('node:fs');
-    const path = await import('node:path');
-    const { examsFolder } = await import('../support/paths.js');
     const at = await examBlock(player, 'survivor', 'Survivor');
-    await answerLast(player, await answerAndFollow(player, await open(player, at), 'Right'), 'Right');
+    await take(player, at, 'Right', 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Survivor' }));
-    const file = path.join(examsFolder(env), 'exams', 'zz-broken.yml');
-    const original = fs.readFileSync(file, 'utf8');
-    fs.writeFileSync(file, original.replace(/^survivor:/m, 'survivor-renamed:'));
-    try {
-        await server.execute('exams reload');
+    await withSurvivorRenamed(server, env, async () => {
         player.clearMessages();
         player.chat('/exams history');
         await expect(player).toHaveReceivedMessage(historyRow('survivor', 'passed', 100));
-    } finally {
-        fs.writeFileSync(file, original);
-        await server.execute('exams reload');
-    }
+    });
 });

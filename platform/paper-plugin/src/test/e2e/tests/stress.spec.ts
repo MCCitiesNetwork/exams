@@ -1,16 +1,16 @@
-import { expect } from '@plugwright/runner';
-import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import type { PlayerWrapper, ServerWrapper } from '@plugwright/runner';
 import fs from 'node:fs';
-import { historyRow, message } from '../support/text.js';
-import { answerAndFollow, answerLast, click, examBlock, open, type Position } from '../support/exams.js';
-import { probe } from '../support/console.js';
+import { expect, poll, sleep } from '@plugwright/runner';
+import type { PlayerWrapper } from '@plugwright/runner';
+import { forgetDialogs } from '../lib/dialogs.js';
+import { papi, probe, worldId } from '../support/console.js';
+import { ENVIRONMENTS, testIn } from '../support/envs.js';
+import { type Position, answerAndFollow, answerLast, click, examBlock, open, sinceClick, take } from '../support/exams.js';
 import { examsFile } from '../support/files.js';
 import { linesNow, loggedNow } from '../support/log.js';
-import { percentile, report, sampleTicks, worst, type TickSample } from '../support/stress.js';
-import { setBalance, balanceBecomes } from '../support/money.js';
-import { placeStone, rightClick, sleep } from '../support/world.js';
-import { forgetDialogs, nextDialog } from '../lib/dialogs.js';
+import { balanceBecomes, setBalance } from '../support/money.js';
+import { type TickSample, type TickSampler, percentile, report, sampleTicks, worst } from '../support/stress.js';
+import { historyRow, message, title } from '../support/text.js';
+import { placeStone, rightClick } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -24,8 +24,6 @@ const TICK_MS = 50;
  * on IO: a database wait is 3 seconds of SQLite's busy timeout, a network call hundreds of ms.
  */
 const STALL_MS = 250;
-
-const FULL = { requires: { consoleOutput: 'full' as const } };
 
 /** One exam block every bot of a concurrent test uses, made once by whichever bot gets there first. */
 const shared = new Map<string, Promise<Position>>();
@@ -60,7 +58,7 @@ async function allJoined(name: string, before: () => Promise<void>): Promise<voi
         gate.release();
     }
     // A bot that never arrives (kicked, say) must not hold the rest until the test times out: they
-    // go on without it, and the counts the summary tests check then come up short.
+    // fail here, saying how many came.
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error(`only ${gate.arrived} of ${CROWD} players reached the ${name} gate`)),
@@ -73,35 +71,30 @@ async function allJoined(name: string, before: () => Promise<void>): Promise<voi
     }
 }
 
-async function papi(server: ServerWrapper, name: string, text: string): Promise<string> {
-    return (await server.execute(`papi parse ${name} ${text}`)).replace(/§./g, '').trim();
-}
-
-test('one player takes the exam first, so the crowd meets a warmed-up server', FULL, async ({ player }) => {
+test('one player takes the exam first, so the crowd meets a warmed-up server', async ({ player }) => {
     const at = await sharedBlock(player, 'smoke', 'Smoke Test');
-    await answerLast(player, await answerAndFollow(player, await open(player, at), 'Right'), 'Right');
+    await take(player, at, 'Right', 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
 });
 
 const crowdLatencies: number[] = [];
-let crowdTicks: { stop: () => Promise<TickSample[]> } | undefined;
+let crowdTicks: TickSampler | undefined;
 let crowdLogStart = -1;
 
-test(`${CROWD} players take one exam at one block at the same time`, { ...FULL, concurrency: CROWD, timeout: 180_000 },
+test(`${CROWD} players take one exam at one block at the same time`, { concurrency: CROWD, timeout: 180_000 },
     async ({ player, server }) => {
         const at = await sharedBlock(player, 'smoke', 'Smoke Test');
         await allJoined('crowd', async () => {
             crowdTicks = await sampleTicks(server);
             crowdLogStart = server.session.consoleLog.length;
         });
-        const began = Date.now();
         const first = await open(player, at);
-        crowdLatencies.push(Date.now() - began);
+        crowdLatencies.push(sinceClick(player));
         await answerLast(player, await answerAndFollow(player, first, 'Right'), 'Right');
         await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }), { timeout: 15_000 });
     });
 
-test('the crowd: every attempt concluded once, and the server kept up', FULL, async ({ server }) => {
+test('the crowd: every attempt concluded once, and the server kept up', async ({ server }) => {
     const ticks = worst(await crowdTicks!.stop());
     const concluded = server.session.consoleLog.slice(crowdLogStart).filter(line => /PROBE event conclude pw_\w+ smoke PASSED/.test(line));
     report('crowd', {
@@ -118,23 +111,22 @@ test('the crowd: every attempt concluded once, and the server kept up', FULL, as
 });
 
 const paidLatencies: number[] = [];
-let paidTicks: { stop: () => Promise<TickSample[]> } | undefined;
+let paidTicks: TickSampler | undefined;
 
-test(`${CROWD} players pay for one exam at once: Vault runs on the main thread`, { ...FULL, concurrency: CROWD, timeout: 180_000 },
+test(`${CROWD} players pay for one exam at once: Vault runs on the main thread`, { concurrency: CROWD, timeout: 180_000 },
     async ({ player, server }) => {
         await setBalance(server, player.username!, 150);
         const at = await sharedBlock(player, 'paid', 'Paid Exam');
         await allJoined('paid', async () => { paidTicks = await sampleTicks(server); });
-        const began = Date.now();
         const dialog = await open(player, at);
-        paidLatencies.push(Date.now() - began);
+        paidLatencies.push(sinceClick(player));
         await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Paid Exam', amount: '100.00' }));
         await answerLast(player, dialog, 'Right');
         await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Paid Exam' }), { timeout: 15_000 });
         await balanceBecomes(server, player.username!, 50);
     });
 
-test('the paying crowd: each charged once, and the server kept up', FULL, async () => {
+test('the paying crowd: each charged once, and the server kept up', async () => {
     const ticks = worst(await paidTicks!.stop());
     report('paying-crowd', {
         bots: CROWD, openDialogMs: { p50: percentile(paidLatencies, 50), p95: percentile(paidLatencies, 95) }, ...ticks,
@@ -145,14 +137,14 @@ test('the paying crowd: each charged once, and the server kept up', FULL, async 
 });
 
 const ROUNDS = 5;
-let throughputTicks: { stop: () => Promise<TickSample[]> } | undefined;
+let throughputTicks: TickSampler | undefined;
 let throughputStarted = 0;
 let throughputLogStart = -1;
 let throughputSamples: TickSample[] = [];
 let throughputEnded = 0;
 
 test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt reaches the database`,
-    { ...FULL, concurrency: CROWD, timeout: 300_000 }, async ({ player, server }) => {
+    { concurrency: CROWD, timeout: 300_000 }, async ({ player, server }) => {
         const at = await sharedBlock(player, 'anything-goes', 'Anything Goes');
         await allJoined('throughput', async () => {
             throughputTicks = await sampleTicks(server);
@@ -160,7 +152,7 @@ test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt
             throughputLogStart = server.session.consoleLog.length;
         });
         for (let i = 0; i < ROUNDS; i++) {
-            await answerLast(player, await open(player, at), 'Right');
+            await take(player, at, 'Right');
             await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Anything Goes' }), { timeout: 15_000 });
             player.clearMessages();
         }
@@ -172,11 +164,12 @@ test(`${CROWD} players take ${ROUNDS} exams each back to back, and every attempt
         // On a new join the record is read from the database, not memory.
         await sleep(2000);
         await player.rejoin();
-        await sleep(2000);
-        expect(await papi(server, player.username!, '[%exams_attempts_anything-goes%]')).toBe(`[${ROUNDS}]`);
+        let read = '';
+        await poll(async () => (read = await papi(server, player.username!, '[%exams_attempts_anything-goes%]')) === `[${ROUNDS}]` || undefined,
+            { interval: 250, message: () => `${player.username} has ${read} attempts on record, not ${ROUNDS}` });
     });
 
-test('the throughput run: attempts per second, and the server kept up', FULL, async ({ server }) => {
+test('the throughput run: attempts per second, and the server kept up', async ({ server }) => {
     const ticks = worst(throughputSamples);
     const seconds = (throughputEnded - throughputStarted) / 1000;
     report('throughput', { attempts: CROWD * ROUNDS, seconds, perSecond: (CROWD * ROUNDS) / seconds, ...ticks });
@@ -187,7 +180,7 @@ test('the throughput run: attempts per second, and the server kept up', FULL, as
     expect(ticks.maxTickMs).toBeLessThan(STALL_MS);
 });
 
-test('a storm of clicks from one player opens one exam, and costs the server nothing', FULL, async ({ player, server }) => {
+test('a storm of clicks from one player opens one exam, and costs the server nothing', async ({ player, server }) => {
     const at = await examBlock(player, 'second', 'Second Exam');
     forgetDialogs(player.bot);
     await click(player, at);
@@ -201,11 +194,10 @@ test('a storm of clicks from one player opens one exam, and costs the server not
     expect(linesNow(server, new RegExp(`PROBE event commence ${player.username} `))).toHaveLength(1);
     report('click-storm', { clicks: 200, ...samples });
     expect(samples.maxTickMs).toBeLessThan(STALL_MS);
-    void nextDialog;
 });
 
 test('a player with 10,000 attempts among 200,000 joins, takes exams and reads history quickly',
-    { ...FULL, timeout: 240_000 }, async ({ server, createPlayer }) => {
+    { timeout: 240_000 }, async ({ server, createPlayer }) => {
         const name = 'pw_heavy';
         await probe(server, 'seed all smoke 200000');
         await loggedNow(server, /PROBE seed all smoke 200000 done in \d+ ms/, 120_000);
@@ -215,15 +207,9 @@ test('a player with 10,000 attempts among 200,000 joins, takes exams and reads h
         const joined = Date.now();
         const heavy = await createPlayer({ username: name });
         // Loaded once the placeholder reads the count.
-        let loadedMs = -1;
-        while (Date.now() - joined < 30_000) {
-            if (await papi(server, name, '[%exams_attempts_quarters%]') === '[10000]') {
-                loadedMs = Date.now() - joined;
-                break;
-            }
-            await sleep(100);
-        }
-        expect(loadedMs).toBeGreaterThan(-1);
+        await poll(async () => await papi(server, name, '[%exams_attempts_quarters%]') === '[10000]' || undefined,
+            { timeout: 30_000, interval: 100, message: `the records of ${name} did not load` });
+        const loadedMs = Date.now() - joined;
         expect(await papi(server, name, '[%exams_best_quarters%|%exams_passed_quarters%]')).toBe('[100|true]');
         const asked = Date.now();
         heavy.chat('/exams history');
@@ -231,9 +217,8 @@ test('a player with 10,000 attempts among 200,000 joins, takes exams and reads h
         await expect(heavy).toHaveReceivedMessage(historyRow('Quarters', /passed|failed/, /100|50/));
         const historyMs = Date.now() - asked;
         const at = await examBlock(heavy, 'quarters', 'Quarters');
-        const began = Date.now();
         await open(heavy, at);
-        const openMs = Date.now() - began;
+        const openMs = sinceClick(heavy);
         const samples = worst(await ticks.stop());
         report('large-history', {
             rows: 210000, playerRows: 10000, recordsLoadedMs: loadedMs, historyMs, openDialogMs: openMs, ...samples,
@@ -244,8 +229,8 @@ test('a player with 10,000 attempts among 200,000 joins, takes exams and reads h
     });
 
 test('5,000 exam blocks from 1.x import at start, and a click finds one among them at once',
-    { requires: { consoleOutput: 'full' as const, restart: true }, timeout: 300_000 }, async ({ player, server, env }) => {
-        const world = (await probe(server, 'world')).split(' ')[1];
+    { requires: { restart: true }, timeout: 300_000 }, async ({ player, server, env }) => {
+        const world = await worldId(server);
         const legacy = examsFile(env, 'triggers.json');
         const entries = Array.from({ length: 5000 }, (_, i) => ({
             position: { world, x: 20_000 + (i % 100) * 2, y: -60, z: 20_000 + Math.floor(i / 100) * 2 },
@@ -261,10 +246,9 @@ test('5,000 exam blocks from 1.x import at start, and a click finds one among th
         const target = entries[4999].position;
         await placeStone(player, target);
         await player.deOp();
-        const began = Date.now();
         const dialog = await open(player, target);
-        const openMs = Date.now() - began;
-        expect(dialog.title).toBe('Second Exam - Question 1 / 1');
+        const openMs = sinceClick(player);
+        expect(dialog.title).toBe(title('Second Exam', 1, 1));
         report('legacy-import', { blocks: 5000, restartMs, openDialogMs: openMs });
     });
 
@@ -278,33 +262,33 @@ async function crowdJoins(name: string): Promise<void> {
     await sleep(3000);
 }
 
-let joinTicks: { stop: () => Promise<TickSample[]> } | undefined;
+let joinTicks: TickSampler | undefined;
 
 // Unmeasured: without it the first measured batch pays for warming the login path, and the
 // second, Exams off, would look cheaper for that alone.
-test(`${CROWD} players join at once, to warm the login path`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+test(`${CROWD} players join at once, to warm the login path`, { concurrency: CROWD, timeout: 120_000 },
     () => crowdJoins('joins-warm'));
 
-test('before a crowd joins with Exams on, the tick measuring starts', FULL, async ({ server }) => {
+test('before a crowd joins with Exams on, the tick measuring starts', async ({ server }) => {
     joinTicks = await sampleTicks(server, 250);
 });
 
-test(`${CROWD} players join at once with Exams on`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+test(`${CROWD} players join at once with Exams on`, { concurrency: CROWD, timeout: 120_000 },
     () => crowdJoins('joins-on'));
 
 let joinsWithExams: ReturnType<typeof worst> | undefined;
 
-test('with Exams on the joins are measured, then Exams is disabled for the control', FULL, async ({ server }) => {
+test('with Exams on the joins are measured, then Exams is disabled for the control', async ({ server }) => {
     joinsWithExams = worst(await joinTicks!.stop());
     report('joins-exams-on', { bots: CROWD, ...joinsWithExams });
     expect(await probe(server, 'disable Exams')).toBe('disable Exams disabled');
     joinTicks = await sampleTicks(server, 250);
 });
 
-test(`${CROWD} players join at once with Exams off`, { ...FULL, concurrency: CROWD, timeout: 120_000 },
+test(`${CROWD} players join at once with Exams off`, { concurrency: CROWD, timeout: 120_000 },
     () => crowdJoins('joins-off'));
 
-test('the joins: Exams adds no stall of its own to a crowd logging in', { requires: { consoleOutput: 'full', restart: true } },
+test('the joins: Exams adds no stall of its own to a crowd logging in', { requires: { restart: true } },
     async ({ server }) => {
     const without = worst(await joinTicks!.stop());
     report('joins-exams-off', { bots: CROWD, ...without });

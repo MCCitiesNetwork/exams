@@ -1,15 +1,12 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
+import { withCancelled } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { message } from '../support/text.js';
-import { answerLast, click, examBlock, open } from '../support/exams.js';
+import { answerLast, click, examBlock, open, opensNothing } from '../support/exams.js';
+import { loggedNow, notReceived } from '../support/log.js';
 import { balance, balanceBecomes, setBalance } from '../support/money.js';
-import { loggedNow } from '../support/log.js';
-import { sleep } from '../support/world.js';
-import { forgetDialogs, nextDialog } from '../lib/dialogs.js';
+import { message, title } from '../support/text.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
-
-const FULL = { requires: { consoleOutput: 'full' as const } };
 
 /**
  * Essentials pays a name only when it has an account for it: one a player of that name made by
@@ -25,15 +22,12 @@ async function openBank(createPlayer: (options?: { username?: string }) => Promi
 test('a player who cannot pay the fee is told what it is and the exam does not start', async ({ player, server }) => {
     await setBalance(server, player.username!, 99.99);
     const at = await examBlock(player, 'paid', 'Paid Exam');
-    forgetDialogs(player.bot);
-    const shown = nextDialog(player.bot, 2000).then(() => true, () => false);
-    await click(player, at);
+    await opensNothing(player, at);
     await expect(player).toHaveReceivedMessage(message('start.not-enough-money', { amount: '100.00' }));
-    expect(await shown).toBe(false);
     expect(await balance(server, player.username!)).toBe(99.99);
 });
 
-test('exactly the fee is enough, and it is taken once', FULL, async ({ player, server }) => {
+test('exactly the fee is enough, and it is taken once', async ({ player, server }) => {
     await setBalance(server, player.username!, 100);
     const at = await examBlock(player, 'paid', 'Paid Exam');
     const dialog = await open(player, at);
@@ -60,8 +54,8 @@ test('a fee that rounds to nothing is free: no charge, no paid message', async (
     await setBalance(server, player.username!, 0);
     const at = await examBlock(player, 'tiny', 'Tiny Fee');
     const dialog = await open(player, at);
-    expect(dialog.title).toBe('Tiny Fee - Question 1 / 1');
-    await expect(player).not.toHaveReceivedMessage('You paid', { timeout: 500 });
+    expect(dialog.title).toBe(title('Tiny Fee', 1, 1));
+    await notReceived(player, 'You paid', 500);
 });
 
 test('a fee with thousands separators reads that way', async ({ player, server }) => {
@@ -71,7 +65,7 @@ test('a fee with thousands separators reads that way', async ({ player, server }
     await expect(player).toHaveReceivedMessage(message('start.not-enough-money', { amount: '1,234,567.89' }));
 });
 
-test('a fee paid to a named account reaches it, and a refund on cancel takes it back', FULL, async ({ player, server, createPlayer }) => {
+test('a fee paid to a named account reaches it, and a refund on cancel takes it back', async ({ player, server, createPlayer }) => {
     await openBank(createPlayer);
     await setBalance(server, player.username!, 30);
     const bankBefore = await balance(server, 'e2e_bank').catch(() => 0);
@@ -103,32 +97,28 @@ test("1.x's administrator key names the account, and a fee not refunded on cance
     expect(await balance(server, player.username!)).toBe(0);
 });
 
-test('a time-out keeps the fee, even on an exam refunded on cancel', FULL, async ({ player, server }) => {
+test('a time-out keeps the fee, even on an exam refunded on cancel', async ({ player, server }) => {
     await setBalance(server, player.username!, 5);
     const at = await examBlock(player, 'paid-timed', 'Paid Timed');
     await click(player, at);
     await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Paid Timed', amount: '5.00' }));
     await expect(player).toHaveReceivedMessage(message('result.timed-out', { exam: 'Paid Timed' }), { timeout: 6000 });
     await loggedNow(server, `PROBE event conclude ${player.username} paid-timed TIMED_OUT`);
-    await sleep(500);
+    await notReceived(player, 'refunded');
     expect(await balance(server, player.username!)).toBe(0);
-    await expect(player).not.toHaveReceivedMessage('refunded', { timeout: 200 });
 });
 
-test('a paid exam stopped by another plugin gives the fee back', FULL, async ({ player, server }) => {
+test('a paid exam stopped by another plugin gives the fee back', async ({ player, server }) => {
     await setBalance(server, player.username!, 100);
     const at = await examBlock(player, 'paid', 'Paid Exam');
-    await server.execute('examsprobe cancel commence on');
-    try {
+    await withCancelled(server, 'commence', async () => {
         await click(player, at);
         await expect(player).toHaveReceivedMessage(message('start.cancelled-by-plugin'));
         await balanceBecomes(server, player.username!, 100);
-    } finally {
-        await server.execute('examsprobe cancel commence off');
-    }
+    });
 });
 
-test('leaving a paid exam abandons it and keeps the fee', FULL, async ({ player, server }) => {
+test('leaving a paid exam abandons it and keeps the fee', async ({ player, server }) => {
     await setBalance(server, player.username!, 100);
     const at = await examBlock(player, 'paid', 'Paid Exam');
     await open(player, at);
@@ -148,20 +138,17 @@ test('requirements and prerequisites are checked before any fee is taken', async
     expect(await balance(server, player.username!)).toBe(100);
 });
 
-test('a fee for an account the economy does not have is not taken, and the operator is told why', FULL, async ({ player, server }) => {
+test('a fee for an account the economy does not have is not taken, and the operator is told why', async ({ player, server }) => {
     await setBalance(server, player.username!, 5);
     const at = await examBlock(player, 'ghost-account', 'Ghost Account');
-    forgetDialogs(player.bot);
-    const shown = nextDialog(player.bot, 2000).then(() => true, () => false);
-    await click(player, at);
+    await opensNothing(player, at);
     await expect(player).toHaveReceivedMessage(message('start.payment-failed'));
-    expect(await shown).toBe(false);
     await loggedNow(server, /Could not charge [0-9a-f-]{36} the 5\.0 fee for ghost-account through Vault \(EssentialsX Economy\): Vault refused the deposit to e2e_ghost_bank/);
     // The withdrawal was put back.
     await balanceBecomes(server, player.username!, 5);
 });
 
-test('a refund the account can no longer pay is reported to the player and logged for staff', FULL, async ({ player, server, createPlayer }) => {
+test('a refund the account can no longer pay is reported to the player and logged for staff', async ({ player, server, createPlayer }) => {
     await openBank(createPlayer);
     await setBalance(server, player.username!, 30);
     const at = await examBlock(player, 'refundable', 'Refundable');

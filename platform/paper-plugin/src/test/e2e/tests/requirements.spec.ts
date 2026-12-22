@@ -1,35 +1,29 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
+import { grantPermission, probe } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { message } from '../support/text.js';
-import { answerAndFollow, answerLast, click, examBlock, open } from '../support/exams.js';
-import { probe } from '../support/console.js';
-import { sleep } from '../support/world.js';
+import { answerLast, click, examBlock, open, take } from '../support/exams.js';
+import { PREFIX, message, title } from '../support/text.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
-
-async function permission(server: Parameters<typeof probe>[0], name: string, node: string, value: boolean): Promise<void> {
-    await server.execute(`lp user ${name} permission ${value ? 'set' : 'unset'} ${node}`);
-    await sleep(400);
-}
 
 test("a permission requirement needing every node fails with the exam's own message until both are held", async ({ player, server }) => {
     const at = await examBlock(player, 'perm-all', 'Permission All');
     await click(player, at);
-    await expect(player).toHaveReceivedMessage('EXAMS » You need both e2e nodes.', { strict: true });
-    await permission(server, player.username!, 'e2e.req.one', true);
+    await expect(player).toHaveReceivedMessage(`${PREFIX} You need both e2e nodes.`, { strict: true });
+    await grantPermission(server, player, 'e2e.req.one');
     player.clearMessages();
     await click(player, at);
-    await expect(player).toHaveReceivedMessage('EXAMS » You need both e2e nodes.', { strict: true });
-    await permission(server, player.username!, 'e2e.req.two', true);
-    expect((await open(player, at)).title).toBe('Permission All - Question 1 / 1');
+    await expect(player).toHaveReceivedMessage(`${PREFIX} You need both e2e nodes.`, { strict: true });
+    await grantPermission(server, player, 'e2e.req.two');
+    expect((await open(player, at)).title).toBe(title('Permission All', 1, 1));
 });
 
 test('a permission requirement needing any node passes with one, and has the shipped message without one', async ({ player, server }) => {
     const at = await examBlock(player, 'perm-any', 'Permission Any');
     await click(player, at);
     await expect(player).toHaveReceivedMessage(message('requirement.not-met'));
-    await permission(server, player.username!, 'e2e.req.two', true);
-    expect((await open(player, at)).title).toBe('Permission Any - Question 1 / 1');
+    await grantPermission(server, player, 'e2e.req.two');
+    expect((await open(player, at)).title).toBe(title('Permission Any', 1, 1));
 });
 
 test("a statistic requirement compares strictly, and 1.x's %placeholders% fill in", async ({ player, server }) => {
@@ -42,7 +36,7 @@ test("a statistic requirement compares strictly, and 1.x's %placeholders% fill i
     await click(player, at);
     await expect(player).toHaveReceivedMessage(`Jumps must be ${message('requirement.operator.greater-than')} 10; you have 10.`, { strict: true });
     await probe(server, `stat ${player.username} JUMP 11`);
-    expect((await open(player, at)).title).toBe('Jumper - Question 1 / 1');
+    expect((await open(player, at)).title).toBe(title('Jumper', 1, 1));
 });
 
 test('a play-time requirement words the time to play', async ({ player, server }) => {
@@ -53,7 +47,7 @@ test('a play-time requirement words the time to play', async ({ player, server }
     await expect(player).toHaveReceivedMessage(
         new RegExp(`^Play for ${message('duration.hours', { hours: 1, minutes: 0 })} first \\(you have 1\\d\\d ticks\\)\\.$`));
     await probe(server, `stat ${player.username} PLAY_ONE_MINUTE 72001`);
-    expect((await open(player, at)).title).toBe('Veteran - Question 1 / 1');
+    expect((await open(player, at)).title).toBe(title('Veteran', 1, 1));
 });
 
 test('a requirement the file got wrong stops the exam with one message each, never lets it through', async ({ player }) => {
@@ -74,10 +68,10 @@ test("a placeholder requirement reads Exams' own placeholders through Placeholde
     const gated = await examBlock(player, 'placeholder-name', 'Placeholder Name');
     // No attempts at smoke yet: 0 equals 0.
     const first = await open(player, gated);
-    expect(first.title).toBe('Placeholder Name - Question 1 / 1');
+    expect(first.title).toBe(title('Placeholder Name', 1, 1));
     await answerLast(player, first, 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Placeholder Name' }));
-    await answerLast(player, await answerAndFollow(player, await open(player, smoke), 'Right'), 'Right');
+    await take(player, smoke, 'Right', 'Right');
     await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
     player.clearMessages();
     await click(player, gated);
@@ -106,7 +100,7 @@ test('every requirement that fails is listed, in file order', async ({ player })
 test('an operator meets a permission requirement: undeclared nodes default to op', async ({ player }) => {
     const at = await examBlock(player, 'perm-all', 'Permission All');
     await player.makeOp();
-    expect((await open(player, at)).title).toBe('Permission All - Question 1 / 1');
+    expect((await open(player, at)).title).toBe(title('Permission All', 1, 1));
 });
 
 test('a statistic below a value passes under it and fails at it, with the operator worded', async ({ player, server }) => {
@@ -116,5 +110,5 @@ test('a statistic below a value passes under it and fails at it, with the operat
     await expect(player).toHaveReceivedMessage(
         `Deaths must be ${message('requirement.operator.less-than')} 3; you have 3.`, { strict: true });
     await probe(server, `stat ${player.username} DEATHS 2`);
-    expect((await open(player, at)).title).toBe('Careful - Question 1 / 1');
+    expect((await open(player, at)).title).toBe(title('Careful', 1, 1));
 });

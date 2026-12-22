@@ -1,5 +1,5 @@
+import { sleep } from '@plugwright/runner';
 import type { Bot } from 'mineflayer';
-import type { PlayerWrapper } from '@plugwright/runner';
 import nbt from 'prismarine-nbt';
 import type { Compound } from 'prismarine-nbt';
 
@@ -9,43 +9,19 @@ export interface Dialog {
     body: string[];
     buttons: DialogButton[];
     exit: DialogButton | null;
-    /** The key of each input, in order. */
-    inputs: string[];
-    /** Each input in full: what kind it is, what it starts as, and what a choice offers. */
-    fields: DialogField[];
-}
-
-/** What an input holds: a text box and a choice a string, a tick box true or false, a slider a number. */
-export type InputValue = string | boolean | number;
-
-export interface DialogField {
-    key: string;
-    /** `minecraft:text`, `minecraft:boolean`, `minecraft:single_option` or `minecraft:number_range`. */
-    type: string;
-    label: string;
-    /** What it holds before anybody touches it: text, true or false, a number, or the chosen option's id. */
-    initial: InputValue | null;
-    /** For a choice: the id of each option, in order. */
-    options: string[];
 }
 
 /** What a button sends when it is pressed, as the server wrote it. */
 export interface ClickAction {
     /** The action's identifier, such as {@code minecraft:custom}. */
     id: string;
-    /** The action's payload: the tags it carries, which typed inputs are added to. */
+    /** The action's payload: the tags it carries. */
     additions: Compound['value'];
 }
 
 export interface DialogButton {
     label: string;
     tooltip: string;
-    /** The colours the label is written in, in order, as the server named them. */
-    colours: string[];
-    /** Whether any part of the label is bold. */
-    bold: boolean;
-    /** Whether any part of the label is obfuscated: how a locked feature is drawn. */
-    obfuscated: boolean;
     /** The click action as the server sent it, or null for a button that only closes. */
     action: ClickAction | null;
 }
@@ -84,21 +60,6 @@ function plain(node: unknown): string {
     return plain(node['']) + plain(node.text) + plain(node.extra);
 }
 
-/** Every value of one style key in a text component and everything appended to it. */
-function styles(node: unknown, key: string): unknown[] {
-    if (Array.isArray(node)) return node.flatMap(child => styles(child, key));
-    if (!isLoose(node)) return [];
-    if (node.type === 'list') return styles(dig(node, 'value', 'value'), key);
-    if (node.type === 'compound') return styles(node.value, key);
-    const own = node[key] === undefined ? [] : [dig(node, key, 'value') ?? node[key]];
-    return [...own, ...styles(node.extra, key), ...styles(node[''], key)];
-}
-
-/** Whether any part of a label sets this style on. */
-function anyOn(label: unknown, key: string): boolean {
-    return styles(label, key).some(value => value === 1 || value === true);
-}
-
 function actionOf(node: unknown): ClickAction | null {
     const id = dig(node, 'id', 'value');
     if (typeof id !== 'string') return null;
@@ -108,47 +69,15 @@ function actionOf(node: unknown): ClickAction | null {
 
 function button(node: unknown): DialogButton {
     const value = dig(node, 'value') ?? node;
-    const label = dig(value, 'label');
     return {
-        label: plain(label),
+        label: plain(dig(value, 'label')),
         tooltip: plain(dig(value, 'tooltip')),
-        colours: styles(label, 'color').map(String),
-        bold: anyOn(label, 'bold'),
-        obfuscated: anyOn(label, 'obfuscated'),
         action: actionOf(dig(value, 'action', 'value')),
     };
 }
 
-/** What an input holds before anybody touches it. A choice holds the option marked as chosen, or its first. */
-function initialOf(input: unknown, type: string, options: unknown[]): InputValue | null {
-    if (type.endsWith('boolean')) return dig(input, 'initial', 'value') === 1;
-    if (type.endsWith('single_option')) {
-        const chosen = options.find(option => dig(option, 'initial', 'value') === 1) ?? options[0];
-        return chosen === undefined ? null : plain(dig(chosen, 'id'));
-    }
-    const initial = dig(input, 'initial');
-    if (initial === undefined) return null;
-    const value = dig(initial, 'value');
-    return typeof value === 'number' ? value : plain(initial);
-}
-
-function field(input: unknown): DialogField {
-    const options = listOf(dig(input, 'options', 'value', 'value'));
-    const type = plain(dig(input, 'type'));
-    return {
-        key: plain(dig(input, 'key')),
-        type,
-        label: plain(dig(input, 'label')),
-        initial: initialOf(input, type, options),
-        options: options.map(option => plain(dig(option, 'id'))),
-    };
-}
-
-/** Exams shows no loading screens; kept so the wait below reads as the original. */
-const LOADING_TITLE = '\u0000no loading screen';
-
 /** Reads a show_dialog packet. */
-export function readDialog(packet: unknown): Dialog {
+function readDialog(packet: unknown): Dialog {
     const root = dig(packet, 'dialog', 'data', 'value') ?? dig(packet, 'dialog', 'value') ?? {};
     const body = dig(root, 'body');
     const bodyEntries = dig(body, 'value', 'value') ?? (body ? [dig(body, 'value')] : []);
@@ -161,24 +90,18 @@ export function readDialog(packet: unknown): Dialog {
         body: listOf(bodyEntries).map(entry => plain(dig(entry, 'contents') ?? entry)),
         buttons: actions,
         exit: exit ? button(exit) : notice,
-        inputs: listOf(dig(root, 'inputs', 'value', 'value')).map(input => plain(dig(input, 'key'))),
-        fields: listOf(dig(root, 'inputs', 'value', 'value')).map(field),
     };
 }
-
-/** Hands one dialog to whoever waits for it, and says whether it was the one they waited for. */
-type Waiter = (dialog: Dialog) => boolean;
 
 /** The dialogs one bot has been shown that nobody has read yet, and who is waiting for the next. */
 interface Inbox {
     queue: Dialog[];
-    waiters: Waiter[];
+    waiters: ((dialog: Dialog) => void)[];
 }
 
 /**
- * Every dialog a bot has been shown and nobody has read yet. Dialogs can arrive a few milliseconds
- * apart - a loading screen and then what it loaded - so they are kept from the moment the bot is
- * first asked about, not from the moment somebody starts waiting.
+ * Kept from the moment a bot is first asked about, not from the moment somebody starts waiting:
+ * dialogs can arrive a few milliseconds apart.
  */
 const unread = new WeakMap<object, Inbox>();
 
@@ -188,9 +111,9 @@ function inbox(bot: Bot): Inbox {
     const created: Inbox = { queue: [], waiters: [] };
     bot._client.on('show_dialog', (packet: unknown) => {
         const dialog = readDialog(packet);
-        const waiter = created.waiters[0];
-        if (!waiter) created.queue.push(dialog);
-        else if (waiter(dialog)) created.waiters.shift();
+        const waiter = created.waiters.shift();
+        if (waiter) waiter(dialog);
+        else created.queue.push(dialog);
     });
     unread.set(bot._client, created);
     return created;
@@ -201,34 +124,19 @@ export function forgetDialogs(bot: Bot): void {
     inbox(bot).queue.length = 0;
 }
 
-/**
- * Waits for the next dialog the server shows this bot, or takes the first one it was shown that
- * nobody has read. A loading screen is not the answer to anything, so it is waited past: the screen
- * it loads follows it. If nothing follows before the deadline, the loading screen is the answer,
- * since a load that fails stays on it with the reason.
- */
+/** Waits for the next dialog the server shows this bot, or takes the first one nobody has read. */
 export function nextDialog(bot: Bot, timeoutMs = 5000): Promise<Dialog> {
     const box = inbox(bot);
-    const read = box.queue.splice(0, box.queue.findIndex(dialog => dialog.title !== LOADING_TITLE) + 1);
-    const answer = read.find(dialog => dialog.title !== LOADING_TITLE);
-    if (answer) return Promise.resolve(answer);
-    // Every unread dialog was a loading screen, and splice took none of them: they are passed over.
-    let loading: Dialog | undefined = box.queue.at(-1);
-    box.queue.length = 0;
+    const read = box.queue.shift();
+    if (read) return Promise.resolve(read);
     return new Promise((resolve, reject) => {
-        const waiter: Waiter = dialog => {
-            if (dialog.title === LOADING_TITLE) {
-                loading = dialog;
-                return false;
-            }
+        const waiter = (dialog: Dialog) => {
             clearTimeout(timer);
             resolve(dialog);
-            return true;
         };
         const timer = setTimeout(() => {
             box.waiters.splice(box.waiters.indexOf(waiter), 1);
-            if (loading) resolve(loading);
-            else reject(new Error(`no dialog was shown within ${timeoutMs}ms`));
+            reject(new Error(`no dialog was shown within ${timeoutMs}ms`));
         }, timeoutMs);
         box.waiters.push(waiter);
     });
@@ -253,7 +161,7 @@ const isIndexable = (value: unknown): value is Record<string, unknown> => typeof
  * A value inside the protocol data a bot speaks by, found by its path, or undefined when the path
  * leads nowhere. Mineflayer types none of it.
  */
-export function protocolAt(bot: Bot, ...path: (string | number)[]): unknown {
+function protocolAt(bot: Bot, ...path: (string | number)[]): unknown {
     const registry: unknown = bot.registry;
     return path.reduce<unknown>((at, step) => (isIndexable(at) ? at[String(step)] : undefined),
         isIndexable(registry) ? registry.protocol : undefined);
@@ -303,62 +211,31 @@ const ONE_TICK_MS = 150;
  * the dialog; a bot answers within the same tick, which no person can, and a press that early is
  * dropped without a word.
  */
-export async function press(bot: Bot, pressed: DialogButton, typed: Record<string, InputValue> = {}): Promise<void> {
+export async function press(bot: Bot, pressed: DialogButton): Promise<void> {
     if (!pressed.action) {
         throw new Error(`"${pressed.label}" has no click action to send`);
     }
-    await new Promise(resolve => setTimeout(resolve, ONE_TICK_MS));
-    const payload: Compound['value'] = { ...pressed.action.additions };
-    // A text box and a choice send a string, a tick box a byte, a slider a float: as the client does.
-    for (const [key, value] of Object.entries(typed)) {
-        payload[key] = typeof value === 'boolean' ? { type: 'byte', value: value ? 1 : 0 }
-            : typeof value === 'number' ? { type: 'float', value }
-            : { type: 'string', value };
-    }
-    sendClick(bot, pressed.action.id, payload);
-}
-
-/** What a client sends for a dialog nobody typed in: every input, holding what it started as. */
-export function untouched(dialog: Dialog): Record<string, InputValue> {
-    return Object.fromEntries(dialog.fields.map(f => [f.key, f.initial ?? '']));
+    await sleep(ONE_TICK_MS);
+    sendClick(bot, pressed.action.id, pressed.action.additions);
 }
 
 /**
- * Starts waiting for a dialog, runs {@code act}, and returns what was waited for. The wait starts
- * first, since the dialog can arrive before {@code act} has finished. If {@code act} fails, the wait
- * is left to run out unobserved: its rejection is handled here so that it cannot end the process, and
- * the failure of {@code act} is what the caller sees.
+ * Runs {@code act} and returns the dialog that follows it. The wait starts first, since the dialog
+ * can arrive before {@code act} has finished. If {@code act} fails, the wait is left to run out
+ * unobserved: its rejection is handled here so that it cannot end the process, and the failure of
+ * {@code act} is what the caller sees.
  */
-async function followed(bot: Bot, act: () => void | Promise<void>): Promise<Dialog> {
+export async function dialogAfter(bot: Bot, act: () => void | Promise<void>, timeoutMs?: number): Promise<Dialog> {
     forgetDialogs(bot);
-    const following = nextDialog(bot);
+    const following = nextDialog(bot, timeoutMs);
     following.catch(() => undefined);
     await act();
     return following;
 }
 
-/** Presses the button with this label and returns the dialog that follows. */
-export function pressAndFollow(bot: Bot, dialog: Dialog, label: string, typed: Record<string, InputValue> = {}): Promise<Dialog> {
-    const pressed = [...dialog.buttons, ...(dialog.exit ? [dialog.exit] : [])].find(b => b.label === label);
-    if (!pressed) {
-        return Promise.reject(new Error(`"${dialog.title}" has no button "${label}". It has: ${dialog.buttons.map(b => b.label).join(', ')}`));
-    }
-    return pressButtonAndFollow(bot, dialog, pressed, typed);
-}
-
-/** Presses this very button, for rows that share a label, and returns the dialog that follows. */
-export function pressButtonAndFollow(bot: Bot, dialog: Dialog, pressed: DialogButton, typed: Record<string, InputValue> = {}): Promise<Dialog> {
-    return followed(bot, () => press(bot, pressed, { ...untouched(dialog), ...typed }));
-}
-
-/** A screen that has to load shows Loading first; this returns what it loaded. */
-export async function loaded(bot: Bot, dialog: Dialog): Promise<Dialog> {
-    let current = dialog;
-    for (let i = 0; i < 3 && current.title === LOADING_TITLE; i++) current = await nextDialog(bot, 6000);
-    return current;
-}
-
-/** Runs a command and returns the dialog it opens. */
-export function openWith(player: PlayerWrapper, command: string): Promise<Dialog> {
-    return followed(player.bot, () => player.chat(command));
+/** The dialog's button with this label. */
+export function buttonOf(dialog: Dialog, label: string): DialogButton {
+    const found = dialog.buttons.find(button => button.label === label);
+    if (!found) throw new Error(`"${dialog.title}" has no button "${label}". It has: ${dialog.buttons.map(b => b.label).join(', ')}`);
+    return found;
 }

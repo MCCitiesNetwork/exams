@@ -1,4 +1,5 @@
-import type { PlayerWrapper, ServerWrapper } from '@plugwright/runner';
+import { poll } from '@plugwright/runner';
+import type { ServerWrapper } from '@plugwright/runner';
 
 /** Sets a player's balance through Essentials on the console. */
 export async function setBalance(server: ServerWrapper, name: string, amount: number): Promise<void> {
@@ -13,18 +14,15 @@ export async function balance(server: ServerWrapper, name: string): Promise<numb
     return Number(match[1].replace(/,/g, ''));
 }
 
-/** Waits for a balance to read as expected: Vault calls finish a moment after the message. */
-export async function balanceBecomes(server: ServerWrapper, name: string, expected: number, timeoutMs = 5000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
+/** Waits for an amount to read as expected: a payment finishes a moment after its message. */
+export async function amountBecomes(read: () => Promise<number>, expected: number, what: string, timeout = 8000): Promise<void> {
     let seen = NaN;
-    while (Date.now() < deadline) {
-        seen = await balance(server, name);
-        if (Math.abs(seen - expected) < 0.001) return;
-        await new Promise(resolve => setTimeout(resolve, 200));
-    }
-    throw new Error(`${name} has ${seen}, not ${expected}`);
+    await poll(async () => {
+        seen = await read().catch(() => NaN);
+        return Math.abs(seen - expected) < 0.001 || undefined;
+    }, { timeout, interval: 200, message: () => `${what} is ${seen}, not ${expected}` });
 }
 
-export function nameOf(player: PlayerWrapper): string {
-    return player.username!;
+export function balanceBecomes(server: ServerWrapper, name: string, expected: number): Promise<void> {
+    return amountBecomes(() => balance(server, name), expected, `the balance of ${name}`);
 }

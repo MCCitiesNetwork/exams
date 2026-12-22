@@ -35,11 +35,12 @@ const unexpected = [];
 for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const fromExams = /(WARN|ERROR)\]: \[Exams\]/.test(line);
-    const traceThroughExams = /^\s+at com\.minecraftcitiesnetwork\.exams\.(?!probe)/.test(line);
+    // Paper names the jar first: "at exams-paper-2.0.0.jar//com.minecraftcitiesnetwork.exams...".
+    const traceThroughExams = /^\s+at (?:\S+\/\/)?com\.minecraftcitiesnetwork\.exams\.(?!probe)/.test(line);
     if (traceThroughExams) {
-        // Report the line that started the trace, once.
+        // Report the logged line the trace is under, once. The exception's own text can take many lines.
         let start = i;
-        while (start > 0 && /^\s+at |^Caused by|^\s+\.\.\. \d+ more/.test(lines[start])) start--;
+        while (start > 0 && !/^\[\d\d:\d\d:\d\d\]/.test(lines[start])) start--;
         const head = lines[start];
         if (!patterns.some(pattern => pattern.test(head)) && !unexpected.includes(head)) unexpected.push(head);
         continue;

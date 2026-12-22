@@ -9,12 +9,18 @@ all:
   - "\\[Exams\\] Skipped exams/zz-syntax\\.yml: zz-syntax\\.yml cannot be read"
   - "\\[Exams\\] Exam '(stat-typed|bad-operator)' in exams/requirements\\.yml cannot be started until "
   - "\\[Exams\\] Exam 'prereq-ghost' requires a pass of 'ghost-exam', which no loaded exam has as its id"
+  # money.spec.ts, treasury.spec.ts: an account that was spent before a refund.
+  - "\\[Exams\\] Could not refund 25\\.5 from e2e_bank to [0-9a-f-]{36} for refundable"
+  # rewards.spec.ts, environments.spec.ts: a pass command no plugin has.
+  - "\\[Exams\\] No command answered an exam command: e2enosuchcommand "
+
+vault:
   # lifecycle.spec.ts: a config without a setting, and one that is not YAML.
   - "\\[Exams\\] config\\.yml lacks these settings, so their defaults are used: block-max-distance"
   - "\\[Exams\\] Reload failed, so nothing has changed: java\\.io\\.IOException: config\\.yml cannot be read"
   # lifecycle.spec.ts: a 1.x triggers.json with bad entries, and one that is not JSON.
   - "\\[Exams\\] Skipped entry [34] of triggers\\.json: it is not a block position and exam name"
-  - "\\[Exams\\] Could not open the exam database: triggers\\.json is not valid JSON"
+  - "\\[Exams\\] Could not import the exam blocks from 1\\.x: triggers\\.json is not valid JSON"
   # database.spec.ts: the probe holds exams.db locked.
   - "\\[Exams\\] Could not store the exam block at "
   - "\\[Exams\\] Could not save an attempt at smoke by "
@@ -22,14 +28,6 @@ all:
   - "\\[Exams\\] Could not delete the saved attempt of "
   - "\\[Exams\\] Could not read the exam history of "
   - "\\[Exams\\] Could not load the exam records of "
-  # treasury.spec.ts: the same lock, to hold a payment up.
-  - "\\[Exams\\] Could not read the exam history of "
-  # money.spec.ts, treasury.spec.ts: an account that was spent before a refund.
-  - "\\[Exams\\] Could not refund 25\\.5 from e2e_bank to [0-9a-f-]{36} for refundable"
-  # rewards.spec.ts, environments.spec.ts: a pass command no plugin has.
-  - "\\[Exams\\] No command answered an exam command: e2enosuchcommand "
-
-vault:
   # money.spec.ts: an account Essentials does not have.
   - "\\[Exams\\] Could not charge [0-9a-f-]{36} the 5\\.0 fee for ghost-account through Vault \\(EssentialsX Economy\\): Vault refused the deposit to e2e_ghost_bank"
   # rewards.spec.ts: a group and a track LuckPerms does not have.
@@ -45,16 +43,12 @@ floodgate:
   - "\\[Exams\\] Exam 'rewarded(-fail)?' has rewards, but LuckPerms is not"
 
 treasury:
+  # treasury.spec.ts: the same lock, to hold a payment up.
+  - "\\[Exams\\] Could not read the exam history of "
   - "\\[Exams\\] Treasury has no government account or player called 'e2e_ghost_bank'"
-  - "\\[Exams\\] LuckPerms has no group called 'e2e-missing-group'"
-  - "\\[Exams\\] LuckPerms has no track called 'e2e-no-such-track' to clear"
 
 noeconomy:
   - "\\[Exams\\] Neither Treasury nor Vault with an economy plugin is installed"
-  - "\\[Exams\\] Without LuckPerms"
-  - "\\[Exams\\] Exam 'rewarded(-fail)?' has rewards, but LuckPerms is not"
 
 vaultonly:
   - "\\[Exams\\] Neither Treasury nor Vault with an economy plugin is installed"
-  - "\\[Exams\\] Without LuckPerms"
-  - "\\[Exams\\] Exam 'rewarded(-fail)?' has rewards, but LuckPerms is not"

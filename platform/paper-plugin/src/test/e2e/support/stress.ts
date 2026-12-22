@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { sleep } from '@plugwright/runner';
 import type { ServerWrapper } from '@plugwright/runner';
 import { probe } from './console.js';
 import { E2E_ROOT } from './paths.js';
@@ -13,6 +14,11 @@ export interface TickSample {
     tps: number;
 }
 
+/** Samples until stopped. */
+export interface TickSampler {
+    stop: () => Promise<TickSample[]>;
+}
+
 /** The slowest tick any sample saw, and the worst average. */
 export function worst(samples: TickSample[]): { maxTickMs: number; maxAverageMs: number; minTps: number; samples: number } {
     return {
@@ -24,7 +30,7 @@ export function worst(samples: TickSample[]): { maxTickMs: number; maxAverageMs:
 }
 
 /** Reads the server's tick time every {@code everyMs} until stopped, from the moment it resolves. */
-export async function sampleTicks(server: ServerWrapper, everyMs = 500): Promise<{ stop: () => Promise<TickSample[]> }> {
+export async function sampleTicks(server: ServerWrapper, everyMs = 500): Promise<TickSampler> {
     // The first answer's slowest tick covers everything since the last read; it only resets.
     await probe(server, 'tick');
     const samples: TickSample[] = [];
@@ -36,7 +42,7 @@ export async function sampleTicks(server: ServerWrapper, everyMs = 500): Promise
     };
     const loop = (async () => {
         while (running) {
-            await new Promise(resolve => setTimeout(resolve, everyMs));
+            await sleep(everyMs);
             if (running) await read();
         }
     })();

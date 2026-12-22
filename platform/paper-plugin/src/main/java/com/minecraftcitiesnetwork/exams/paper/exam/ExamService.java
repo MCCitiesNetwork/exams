@@ -1,12 +1,12 @@
 package com.minecraftcitiesnetwork.exams.paper.exam;
 
 import com.minecraftcitiesnetwork.exams.api.AttemptOutcome;
+import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
 import com.minecraftcitiesnetwork.exams.core.exam.AnswerLetters;
 import com.minecraftcitiesnetwork.exams.core.exam.AnswerResult;
 import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
 import com.minecraftcitiesnetwork.exams.core.exam.AttemptFactory;
 import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
-import com.minecraftcitiesnetwork.exams.core.exam.ExamFingerprint;
 import com.minecraftcitiesnetwork.exams.core.exam.SavedAttempt;
 import com.minecraftcitiesnetwork.exams.core.exam.ShownQuestion;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
@@ -49,9 +49,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The exam flow: start, pay, answer, conclude. Everything here runs on the main thread; economy
- * calls hop off it through {@link EconomyCalls} and back. An attempt is concluded once: taking it
- * out of {@link #active} is the gate every ending goes through, and a timer acts only on the
- * attempt it was scheduled for.
+ * calls hop off it through {@link EconomyCalls} and back. An open attempt is concluded once: taking
+ * it out of {@link #active} is the gate its ending goes through, and a timer acts only on the
+ * attempt it was scheduled for. A saved attempt that cannot carry on was never open; it ends in
+ * {@link #cancelChanged}. Both leave their traces through {@link #recordEnd}.
  */
 public final class ExamService implements AnswerHandler {
 
@@ -85,6 +86,20 @@ public final class ExamService implements AnswerHandler {
         Active(@NotNull Attempt attempt, double fee) {
             this.attempt = attempt;
             this.fee = fee;
+        }
+
+        void stopTimers() {
+            if (this.deadline != null) {
+                this.deadline.cancel();
+            }
+            stopGrace();
+        }
+
+        void stopGrace() {
+            if (this.grace != null) {
+                this.grace.cancel();
+                this.grace = null;
+            }
         }
     }
 
@@ -159,6 +174,8 @@ public final class ExamService implements AnswerHandler {
         }
         Optional<PlayerRecord> record = this.history.recordOf(player);
         if (record.isEmpty()) {
+            // A load that failed at join is tried again here, so the next click can work.
+            this.history.loadIfMissing(player);
             send(player, MessageKeys.START_RECORDS_LOADING);
             return done(StartResult.RECORDS_LOADING);
         }
@@ -237,7 +254,7 @@ public final class ExamService implements AnswerHandler {
             }
             return refund(player, exam.feeAccount(), exam.id(), fee).thenApply(refunded -> StartResult.CANCELLED_BY_PLUGIN);
         }
-        Active open = open(attempt, fee);
+        open(attempt, fee, now);
         this.saved.save(SavedAttempt.of(attempt, fee, now));
         attempt.timeLeft(now).ifPresent(left -> send(player, MessageKeys.START_TIME_LIMIT, ExamText.name(exam),
                 MessageContainer.markup("time", Durations.format(this.messages, left))));
@@ -247,10 +264,10 @@ public final class ExamService implements AnswerHandler {
     }
 
     /** Makes the attempt the player's open one, with a timer for its time limit. */
-    private @NotNull Active open(@NotNull Attempt attempt, double fee) {
+    private @NotNull Active open(@NotNull Attempt attempt, double fee, @NotNull Instant now) {
         Active open = new Active(attempt, fee);
         this.active.put(attempt.playerId(), open);
-        attempt.timeLeft(this.clock.get()).ifPresent(left ->
+        attempt.timeLeft(now).ifPresent(left ->
                 open.deadline = this.delays.schedule(left, () -> conclude(open, AttemptOutcome.TIMED_OUT)));
         return open;
     }
@@ -363,9 +380,7 @@ public final class ExamService implements AnswerHandler {
             return;
         }
         // Both run on the main thread, so a cancelled timer never runs: only the latest one can act.
-        if (open.grace != null) {
-            open.grace.cancel();
-        }
+        open.stopGrace();
         open.grace = this.delays.schedule(Duration.ofSeconds(grace), () -> {
             if (!this.players.online(player)) {
                 conclude(open, AttemptOutcome.ABANDONED);
@@ -384,10 +399,7 @@ public final class ExamService implements AnswerHandler {
         if (open == null) {
             return;
         }
-        if (open.grace != null) {
-            open.grace.cancel();
-            open.grace = null;
-        }
+        open.stopGrace();
         showCurrent(player, open);
     }
 
@@ -400,11 +412,7 @@ public final class ExamService implements AnswerHandler {
     public void suspendAll() {
         Instant now = this.clock.get();
         for (Active open : this.active.values()) {
-            for (Delays.Scheduled timer : new Delays.Scheduled[] {open.deadline, open.grace}) {
-                if (timer != null) {
-                    timer.cancel();
-                }
-            }
+            open.stopTimers();
             this.saved.save(SavedAttempt.of(open.attempt, open.fee, now));
         }
         this.active.clear();
@@ -424,36 +432,28 @@ public final class ExamService implements AnswerHandler {
         Instant now = this.clock.get();
         ExamDefinition exam = this.exams.get().get(saved.examId());
         Attempt attempt = null;
-        if (exam != null && ExamFingerprint.of(exam).equals(saved.fingerprint())) {
+        if (exam != null && saved.fits(exam)) {
             try {
-                attempt = this.attempts.restore(exam, player, saved.draw(), saved.questionIndex(), saved.correctAnswers(),
-                        saved.started(), saved.timeLeft() == null ? null : now.plus(saved.timeLeft()));
+                attempt = this.attempts.restore(exam, saved, now);
             } catch (IllegalArgumentException ex) {
                 this.logger.warning("The saved attempt at " + saved.examId() + " by " + player
-                        + " does not fit the exam, so it is cancelled: " + ex.getMessage());
+                        + " cannot carry on, so it is cancelled: " + ex.getMessage());
             }
         }
         if (attempt == null) {
-            cancelChanged(player, saved, now);
+            cancelChanged(player, saved);
             return;
         }
-        Active open = open(attempt, saved.fee());
+        Active open = open(attempt, saved.fee(), now);
         send(player, MessageKeys.RESUME_RESUMED, ExamText.name(exam),
                 MessageContainer.value("number", String.valueOf(attempt.questionIndex() + 1)),
                 MessageContainer.value("count", String.valueOf(attempt.questionCount())));
-        if (attempt.finished()) {
-            conclude(open, attempt.passed() ? AttemptOutcome.PASSED : AttemptOutcome.FAILED);
-            return;
-        }
         showCurrent(player, open);
     }
 
     /** A saved attempt whose exam changed or went: never opened, so it ends here rather than in {@link #conclude}. */
-    private void cancelChanged(@NotNull UUID player, @NotNull SavedAttempt saved, @NotNull Instant now) {
-        this.saved.delete(player);
-        this.history.record(new AttemptRecord(player, saved.examId(), AttemptOutcome.CANCELLED, saved.score() * 100,
-                saved.started(), now));
-        this.events.conclude(saved, AttemptOutcome.CANCELLED);
+    private void cancelChanged(@NotNull UUID player, @NotNull SavedAttempt saved) {
+        recordEnd(saved, saved.started(), AttemptOutcome.CANCELLED);
         send(player, MessageKeys.RESUME_EXAM_CHANGED, MessageContainer.markup("exam", ExamText.of(saved.examName())));
         if (saved.fee() > 0) {
             refundAndTell(player, saved.feeAccount(), saved.examId(), saved.fee());
@@ -466,19 +466,11 @@ public final class ExamService implements AnswerHandler {
         if (!this.active.remove(player, open)) {
             return;
         }
-        this.saved.delete(player);
-        if (open.deadline != null) {
-            open.deadline.cancel();
-        }
-        if (open.grace != null) {
-            open.grace.cancel();
-        }
-        double percent = attempt.score() * 100;
-        this.history.record(new AttemptRecord(player, attempt.examId(), outcome, percent, attempt.started(), this.clock.get()));
-        this.events.conclude(attempt, outcome);
+        open.stopTimers();
+        recordEnd(attempt, attempt.started(), outcome);
         ExamDefinition exam = attempt.exam();
         if (outcome.scored()) {
-            send(player, MessageKeys.RESULT_SCORE, MessageContainer.value("score", String.valueOf(Math.round(percent))));
+            send(player, MessageKeys.RESULT_SCORE, MessageContainer.value("score", String.valueOf(Math.round(attempt.score() * 100))));
             // Exhaustive, so a new outcome does not compile until it has its wording.
             send(player, switch (outcome) {
                 case PASSED -> MessageKeys.RESULT_PASSED;
@@ -490,6 +482,14 @@ public final class ExamService implements AnswerHandler {
         if (outcome == AttemptOutcome.PASSED) {
             grantThenRunPassCommands(player, exam);
         }
+    }
+
+    /** What every ending leaves behind: no saved attempt, a line of history, and the event. */
+    private void recordEnd(@NotNull ExamAttempt attempt, @NotNull Instant started, @NotNull AttemptOutcome outcome) {
+        this.saved.delete(attempt.playerId());
+        this.history.record(new AttemptRecord(attempt.playerId(), attempt.examId(), outcome, attempt.score() * 100, started,
+                this.clock.get()));
+        this.events.conclude(attempt, outcome);
     }
 
     /** Pass commands such as a Discord role sync must see the new groups, so they wait for the rewards. */

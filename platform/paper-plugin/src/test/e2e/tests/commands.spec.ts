@@ -1,9 +1,10 @@
-import { expect } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { PREFIX, consoleText, message } from '../support/text.js';
 import { examBlock, open } from '../support/exams.js';
-import { GROUND, blockIs, lot, placeStone, standBefore } from '../support/world.js';
 import { LOADED_EXAMS } from '../support/fixtures.js';
+import { notReceived } from '../support/log.js';
+import { PREFIX, consoleText, message, title } from '../support/text.js';
+import { GROUND, blockIs, lot, placeStone, teleport } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -27,9 +28,7 @@ test('/exams list shows every exam by id with its fee, MiniMessage names rendere
         await expect(player).toHaveReceivedMessage(message('list.row', { exam: name, amount }), { strict: true });
     }
     // Skipped exams are not listed, nor is the copy of smoke, nor a .yaml file.
-    await expect(player).not.toHaveReceivedMessage('Duplicate Smoke', { timeout: 500 });
-    await expect(player).not.toHaveReceivedMessage('No Questions', { timeout: 500 });
-    await expect(player).not.toHaveReceivedMessage('Not A yml File', { timeout: 500 });
+    await notReceived(player, /Duplicate Smoke|No Questions|Not A yml File/);
 });
 
 test('/exams list is ordered by exam id', async ({ player }) => {
@@ -67,7 +66,7 @@ test('a player cannot use the staff commands', async ({ player }) => {
         await expect(player).toHaveReceivedMessage('Incorrect argument for command');
         player.clearMessages();
     }
-    await expect(player).not.toHaveReceivedMessage('EXAMS', { timeout: 500 });
+    await notReceived(player, PREFIX);
 });
 
 test('/exams create names an exam that does not exist', async ({ player }) => {
@@ -79,10 +78,10 @@ test('/exams create names an exam that does not exist', async ({ player }) => {
 test('/exams create and /exams remove need a block in reach', async ({ player }) => {
     await player.makeOp();
     const at = lot();
-    await standBefore(player, at);
+    await teleport(player, at.x, at.y, at.z);
     // Straight up there is only sky.
     await player.bot.look(0, Math.PI / 2, true);
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await sleep(300);
     player.chat('/exams create smoke');
     await expect(player).toHaveReceivedMessage(message('block.no-block', { distance: 5 }));
     player.chat('/exams remove');
@@ -93,12 +92,11 @@ test('a block out of reach does not count', async ({ player }) => {
     await player.makeOp();
     const at = lot();
     // At eye height, so a level look meets it and nothing nearer.
-    await player.teleport(at.x - 7.5, GROUND, at.z + 0.5);
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await teleport(player, at.x - 7.5, GROUND, at.z + 0.5);
     player.chat(`/setblock ${at.x} ${GROUND + 1} ${at.z} minecraft:stone`);
     await blockIs(player, { x: at.x, y: GROUND + 1, z: at.z }, 'stone');
     await player.bot.lookAt(player.bot.entity.position.offset(10, 1.62, 0), true);
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await sleep(300);
     player.chat('/exams create smoke');
     await expect(player).toHaveReceivedMessage(message('block.no-block', { distance: 5 }));
 });
@@ -132,7 +130,7 @@ test('/exams create suggests exam ids', async ({ player }) => {
 test('an exam opened by a block still works after its text was taken by /exams reload', async ({ player }) => {
     const at = await examBlock(player, 'second', 'Second Exam');
     const dialog = await open(player, at);
-    expect(dialog.title).toBe('Second Exam - Question 1 / 1');
+    expect(dialog.title).toBe(title('Second Exam', 1, 1));
     await player.makeOp();
     player.chat('/exams reload');
     await expect(player).toHaveReceivedMessage(message('reload.done', { count: LOADED_EXAMS }));

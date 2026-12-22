@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.exams.core.exam;
 import com.minecraftcitiesnetwork.exams.api.ExamAttempt;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,22 +17,42 @@ public final class Attempt implements ExamAttempt {
     private final UUID playerId;
     private final List<ShownQuestion> questions;
     private final List<DrawnQuestion> draw;
+    private final String fingerprint;
     private final Instant started;
     private final @Nullable Instant deadline;
     private int index;
     private int correct;
 
-    /** {@code questions} are {@code draw} as shown; {@link AttemptFactory} builds both. */
-    Attempt(@NotNull ExamDefinition exam, @NotNull UUID playerId, @NotNull List<ShownQuestion> questions,
-            @NotNull List<DrawnQuestion> draw, @NotNull Instant started, @Nullable Instant deadline, int index, int correct) {
+    /** @throws IllegalArgumentException when {@code draw} names a question or an answer order the exam does not have */
+    Attempt(@NotNull ExamDefinition exam, @NotNull UUID playerId, @NotNull List<DrawnQuestion> draw,
+            @NotNull Instant started, @Nullable Instant deadline, int index, int correct) {
         this.exam = exam;
         this.playerId = playerId;
-        this.questions = List.copyOf(questions);
+        this.questions = shown(exam, draw);
         this.draw = List.copyOf(draw);
+        this.fingerprint = ExamFingerprint.of(exam);
         this.started = started;
         this.deadline = deadline;
         this.index = index;
         this.correct = correct;
+    }
+
+    private static @NotNull List<ShownQuestion> shown(@NotNull ExamDefinition exam, @NotNull List<DrawnQuestion> draw) {
+        List<ShownQuestion> shown = new ArrayList<>(draw.size());
+        for (DrawnQuestion drawn : draw) {
+            if (drawn.position() < 0 || drawn.position() >= exam.questions().size()) {
+                throw new IllegalArgumentException("Question " + drawn.position() + " is not one of the exam's "
+                        + exam.questions().size());
+            }
+            Question question = exam.questions().get(drawn.position());
+            if (!drawn.reorders(question.answers().size())) {
+                throw new IllegalArgumentException("Answer order " + drawn.order() + " does not fit question "
+                        + drawn.position() + "'s " + question.answers().size() + " answers");
+            }
+            List<String> answers = drawn.order().stream().map(question.answers()::get).toList();
+            shown.add(new ShownQuestion(shown.size(), question.prompt(), answers, drawn.order().indexOf(question.correct())));
+        }
+        return List.copyOf(shown);
     }
 
     public @NotNull ExamDefinition exam() {
@@ -66,6 +87,11 @@ public final class Attempt implements ExamAttempt {
     /** Which questions were drawn and the order their answers are shown in, to save the attempt. */
     public @NotNull List<DrawnQuestion> draw() {
         return this.draw;
+    }
+
+    /** {@link ExamFingerprint} of the exam, which stays the same for the whole attempt. */
+    public @NotNull String fingerprint() {
+        return this.fingerprint;
     }
 
     /** How many of the questions answered so far were right. */

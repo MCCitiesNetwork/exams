@@ -12,6 +12,7 @@ final class MemoryAttemptStore implements AttemptStore {
 
     final List<AttemptRecord> rows = new ArrayList<>();
     boolean failWrites;
+    boolean failReads;
 
     @Override
     public synchronized @NotNull List<AttemptRecord> byPlayer(@NotNull UUID player, int limit) {
@@ -24,6 +25,9 @@ final class MemoryAttemptStore implements AttemptStore {
 
     @Override
     public synchronized @NotNull PlayerRecord recordOf(@NotNull UUID player) {
+        if (this.failReads) {
+            throw new IllegalStateException("database is down");
+        }
         return PlayerRecord.of(this.rows.stream().filter(row -> row.player().equals(player)).toList());
     }
 

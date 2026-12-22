@@ -2,7 +2,6 @@ package com.minecraftcitiesnetwork.exams.core.exam;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -89,8 +88,9 @@ class SavedAttemptTest {
         answerWrong(original);
         Instant deadline = NOW.plusSeconds(90);
 
-        Attempt restored = new AttemptFactory(new Random(99)).restore(exam, PLAYER, original.draw(),
-                original.questionIndex(), original.correctAnswers(), original.started(), deadline);
+        SavedAttempt saved = new SavedAttempt(PLAYER, exam.id(), exam.name(), original.fingerprint(), null, 0, 79,
+                DrawCodec.encode(original.draw()), 4, 2, 1, NOW, Duration.ofSeconds(60));
+        Attempt restored = new AttemptFactory(new Random(99)).restore(exam, saved, NOW.plusSeconds(30));
 
         Assertions.assertEquals(original.draw(), restored.draw());
         Assertions.assertEquals(2, restored.questionIndex());
@@ -103,23 +103,33 @@ class SavedAttemptTest {
         Assertions.assertEquals(original.score(), restored.score(), 1e-9);
     }
 
+    /** Saved at a two-question exam, four answers each. */
+    private static SavedAttempt savedAs(String draw, int count, int index, int correct) {
+        return new SavedAttempt(PLAYER, "driver", "D", "f", null, 0, 50, draw, count, index, correct, NOW, null);
+    }
+
     @Test
-    void aDrawThatDoesNotFitTheExamIsRefused() {
+    void whatCannotBeReadOrDoesNotFitTheExamIsRefused() {
         ExamDefinition exam = Exams.exam(Exams.questions(2), 50);
-        List<List<DrawnQuestion>> misfits = List.of(
-                List.of(new DrawnQuestion(2, List.of(0, 1, 2, 3))),
-                List.of(new DrawnQuestion(0, List.of(0, 1, 2))),
-                List.of(new DrawnQuestion(0, List.of(0, 1, 2, 2))),
-                List.of(new DrawnQuestion(0, List.of(0, 1, 2, 4))),
-                List.of());
+        String both = "0:0,1,2,3;1:3,2,1,0";
+        List<SavedAttempt> misfits = List.of(
+                savedAs("not a draw", 1, 0, 0),
+                savedAs("2:0,1,2,3", 1, 0, 0),
+                savedAs("0:0,1,2", 1, 0, 0),
+                savedAs("0:0,1,2,2", 1, 0, 0),
+                savedAs("0:0,1,2,4", 1, 0, 0),
+                savedAs("0:0,1,2,2,3", 1, 0, 0),
+                savedAs(both, 3, 0, 0),
+                savedAs(both, 2, -1, 0),
+                savedAs(both, 2, 1, 2),
+                savedAs(both, 2, 1, -1),
+                // Every question answered: such an attempt has ended, so it is never saved.
+                savedAs(both, 2, 2, 1));
         AttemptFactory factory = new AttemptFactory(new Random(1));
-        for (List<DrawnQuestion> draw : misfits) {
-            Assertions.assertThrows(IllegalArgumentException.class,
-                    () -> factory.restore(exam, PLAYER, draw, 0, 0, NOW, null), draw.toString());
+        for (SavedAttempt misfit : misfits) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> factory.restore(exam, misfit, NOW), misfit.toString());
         }
-        List<DrawnQuestion> fits = List.of(new DrawnQuestion(0, List.of(0, 1, 2, 3)));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> factory.restore(exam, PLAYER, fits, 2, 0, NOW, null));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> factory.restore(exam, PLAYER, fits, 1, 2, NOW, null));
+        Assertions.assertEquals(1, factory.restore(exam, savedAs(both, 2, 1, 1), NOW).questionIndex());
     }
 
     // ---- the saved snapshot ----
@@ -136,10 +146,11 @@ class SavedAttemptTest {
         Assertions.assertEquals(PLAYER, saved.playerId());
         Assertions.assertEquals("driver", saved.examId());
         Assertions.assertEquals("Drivers Licence", saved.examName());
-        Assertions.assertEquals(ExamFingerprint.of(exam), saved.fingerprint());
+        Assertions.assertTrue(saved.fits(exam));
+        Assertions.assertFalse(saved.fits(Exams.exam(Exams.questions(3), 50)));
         Assertions.assertEquals("Gov", saved.feeAccount());
         Assertions.assertEquals(50, saved.fee());
-        Assertions.assertEquals(attempt.draw(), saved.draw());
+        Assertions.assertEquals(DrawCodec.encode(attempt.draw()), saved.draw());
         Assertions.assertEquals(1, saved.questionIndex());
         Assertions.assertEquals(1, saved.correctAnswers());
         Assertions.assertEquals(2, saved.questionCount());
@@ -148,14 +159,5 @@ class SavedAttemptTest {
         Assertions.assertEquals(NOW, saved.started());
         Assertions.assertEquals(Duration.ofSeconds(90), saved.timeLeft());
         Assertions.assertNull(SavedAttempt.of(started(Exams.exam(Exams.questions(2), 50)), 0, NOW).timeLeft());
-    }
-
-    @Test
-    void aSavedAttemptRefusesProgressItsDrawCannotHold() {
-        List<DrawnQuestion> draw = new ArrayList<>(List.of(new DrawnQuestion(0, List.of(0, 1))));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new SavedAttempt(PLAYER, "driver", "D", "f", null, 0,
-                50, draw, 2, 0, NOW, null));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new SavedAttempt(PLAYER, "driver", "D", "f", null, 0,
-                50, draw, 1, 2, NOW, null));
     }
 }

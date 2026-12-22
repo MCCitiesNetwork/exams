@@ -1,5 +1,6 @@
 import java.net.URI
 import java.security.MessageDigest
+import java.util.HexFormat
 import me.drownek.plugwright.local.LocalEnvironmentSpec
 import me.drownek.plugwright.local.LocalMode
 import java.util.concurrent.TimeUnit
@@ -100,21 +101,31 @@ val acceptMinecraftEula = providers.gradleProperty("acceptMinecraftEula").map(St
 val e2eDirectory = layout.projectDirectory.dir("src/test/e2e")
 val e2eFixtures = e2eDirectory.dir("fixtures")
 
-/** A plugin jar the test servers download. */
-object E2ePlugins {
-    fun modrinth(project: String, version: String, file: String) = "https://cdn.modrinth.com/data/$project/versions/$version/$file"
-}
+/** A jar the test servers need, fetched once and checked against its checksum. {@code file} is its name on the server. */
+class E2eDownload(val file: String, val url: String, val sha256: String)
 
-val vaultJar = "https://mediafilez.forgecdn.net/files/3007/470/Vault.jar"
-val essentialsJar = E2ePlugins.modrinth("hXiIvTyT", "nY6VN1XH", "EssentialsX-${libs.versions.e2e.essentials.get()}.jar")
-val luckPermsJar = E2ePlugins.modrinth("Vebnzrzj", "b0mk8uS6", "LuckPerms-Bukkit-${libs.versions.e2e.luckperms.get()}.jar")
-val placeholderApiJar = E2ePlugins.modrinth("lKEzGugV", "pIvQcXW8", "PlaceholderAPI-${libs.versions.e2e.placeholderapi.get()}.jar")
+fun modrinth(project: String, version: String, file: String, sha256: String) =
+    E2eDownload(file, "https://cdn.modrinth.com/data/$project/versions/$version/$file", sha256)
+
+val e2ePluginJars = layout.buildDirectory.dir("e2e/plugins")
+val vaultPlugin = E2eDownload("Vault.jar", "https://mediafilez.forgecdn.net/files/${libs.versions.e2e.vault.file.get()}/Vault.jar",
+    libs.versions.e2e.vault.sha256.get())
+val essentialsPlugin = modrinth("hXiIvTyT", libs.versions.e2e.essentials.file.get(),
+    "EssentialsX-${libs.versions.e2e.essentials.asProvider().get()}.jar", libs.versions.e2e.essentials.sha256.get())
+val luckPermsPlugin = modrinth("Vebnzrzj", libs.versions.e2e.luckperms.file.get(),
+    "LuckPerms-Bukkit-${libs.versions.e2e.luckperms.asProvider().get()}.jar", libs.versions.e2e.luckperms.sha256.get())
+val placeholderApiPlugin = modrinth("lKEzGugV", libs.versions.e2e.placeholderapi.file.get(),
+    "PlaceholderAPI-${libs.versions.e2e.placeholderapi.asProvider().get()}.jar", libs.versions.e2e.placeholderapi.sha256.get())
+val floodgatePlugin = E2eDownload("floodgate-spigot.jar", "https://download.geysermc.org/v2/projects/floodgate/versions/" +
+    "${libs.versions.e2e.floodgate.asProvider().get()}/builds/${libs.versions.e2e.floodgate.build.get()}/downloads/spigot",
+    libs.versions.e2e.floodgate.sha256.get())
 
 /**
  * What every environment's server has: the EULA as the runner gave it, its settings, the probe and
- * the fixture exams, and {@code extra} files of its own. In one call: each writeFiles replaces the last.
+ * the fixture exams, then the {@code plugins} and {@code extra} files of its own. In one call: each
+ * writeFiles replaces the last.
  */
-fun LocalEnvironmentSpec.e2eFiles(extra: LocalEnvironmentSpec.RunDirFileSpec.() -> Unit = {}) {
+fun LocalEnvironmentSpec.e2eFiles(vararg plugins: E2eDownload, extra: LocalEnvironmentSpec.RunDirFileSpec.() -> Unit = {}) {
     acceptEula.set(acceptMinecraftEula)
     minecraftVersion.set(libs.versions.minecraft.get())
     writeFiles {
@@ -122,6 +133,9 @@ fun LocalEnvironmentSpec.e2eFiles(extra: LocalEnvironmentSpec.RunDirFileSpec.() 
         file("plugins/ExamsProbe.jar", layout.buildDirectory.file("e2e/probe/ExamsProbe.jar").get().asFile)
         e2eFixtures.dir("exams").asFile.listFiles().orEmpty().sorted().forEach { exam ->
             file("plugins/Exams/exams/${exam.name}", exam)
+        }
+        for (plugin in plugins) {
+            file("plugins/${plugin.file}", e2ePluginJars.get().file(plugin.file).asFile)
         }
         extra()
     }
@@ -133,65 +147,56 @@ fun LocalEnvironmentSpec.e2eFiles(extra: LocalEnvironmentSpec.RunDirFileSpec.() 
 // A relative path is from the repository root, where the command is run.
 val treasuryRelease = providers.gradleProperty("treasuryRelease").map { rootProject.file(it) }
 
-/** The plugins of an economy release: the server's plugin name, the checkout's module and its jar's name. */
+/** The plugins of an economy release: the server's plugin name, and the checkout's module, which also names the jar. */
 val economyPlugins = listOf(
-    Triple("Treasury", "treasury", "treasury"),
-    Triple("Business", "business", "business"),
-    Triple("ChestShop", "chestshop", "chestshop"),
-    Triple("TreasuryAPI", "treasury-api-plugin", "treasury-api-plugin"),
+    "Treasury" to "treasury",
+    "Business" to "business",
+    "ChestShop" to "chestshop",
+    "TreasuryAPI" to "treasury-api-plugin",
 )
 
 /** One plugin's built jar in the checkout: the plain one, not the thin, sources or test-fixtures jars. */
-fun economyJar(release: File, module: String, artifact: String): File {
+fun economyJar(release: File, module: String): File {
     val jars = release.resolve("$module/build/libs").listFiles().orEmpty().filter {
-        it.name.matches(Regex("${Regex.escape(artifact)}-\\d[^-]*(-SNAPSHOT)?\\.jar"))
+        it.name.matches(Regex("${Regex.escape(module)}-\\d[^-]*(-SNAPSHOT)?\\.jar"))
     }
     return jars.singleOrNull() ?: throw GradleException(
-        "Expected one $artifact jar in ${release.resolve("$module/build/libs")}, found ${jars.map { it.name }}. " +
+        "Expected one $module jar in ${release.resolve("$module/build/libs")}, found ${jars.map { it.name }}. " +
             "Build hibernia-economy first.")
 }
 val e2eDatabasePort = 33967
 val e2eDatabasePassword = "e2e-only"
 val e2eDatabaseContainer = "exams-e2e-treasury-db"
-val floodgateJar = layout.buildDirectory.file("e2e/plugins/floodgate-spigot.jar")
 val economyConfigs = layout.buildDirectory.dir("e2e/economy")
 
 plugwright {
     testsDir.set(e2eDirectory)
     primaryEnvironment.set("vault")
+    // vault takes longer than all the others together, so they run beside it. It measures ticks in
+    // stress.spec.ts, late in its run, when they are done: two servers at once, not more.
+    matrix {
+        parallel.set(true)
+        maxParallel.set(2)
+    }
     // Each environment is one server, on ports of its own, apart from other projects' test servers.
     environments {
         // Vault through EssentialsX, with LuckPerms and PlaceholderAPI: the usual server.
         create("vault", LocalMode) {
-            e2eFiles()
+            e2eFiles(vaultPlugin, essentialsPlugin, luckPermsPlugin, placeholderApiPlugin)
             port.set(25965)
             rconPort.set(25975)
-            downloadPlugins {
-                url(vaultJar)
-                url(essentialsJar)
-                url(luckPermsJar)
-                url(placeholderApiJar)
-            }
         }
         // Only an economy: no LuckPerms, no PlaceholderAPI.
         create("bare", LocalMode) {
-            e2eFiles()
+            e2eFiles(vaultPlugin, essentialsPlugin)
             port.set(25966)
             rconPort.set(25976)
-            downloadPlugins {
-                url(vaultJar)
-                url(essentialsJar)
-            }
         }
         // Floodgate installed: Java players still get the dialog.
         create("floodgate", LocalMode) {
-            e2eFiles { file("plugins/floodgate-spigot.jar", floodgateJar.get().asFile) }
+            e2eFiles(vaultPlugin, essentialsPlugin, floodgatePlugin)
             port.set(25968)
             rconPort.set(25978)
-            downloadPlugins {
-                url(vaultJar)
-                url(essentialsJar)
-            }
         }
         // No economy at all: Exams turns itself off.
         create("noeconomy", LocalMode) {
@@ -201,18 +206,17 @@ plugwright {
         }
         // Vault, but nothing behind it: Exams turns itself off too.
         create("vaultonly", LocalMode) {
-            e2eFiles()
+            e2eFiles(vaultPlugin)
             port.set(25970)
             rconPort.set(25980)
-            downloadPlugins { url(vaultJar) }
         }
         if (treasuryRelease.isPresent) {
             // Treasury beside Vault through EssentialsX, with LuckPerms and PlaceholderAPI: Treasury takes
             // the fees, and replaces EssentialsX as Vault's economy too.
             create("treasury", LocalMode) {
-                e2eFiles {
-                    for ((name, module, artifact) in economyPlugins) {
-                        file("plugins/$name.jar", economyJar(treasuryRelease.get(), module, artifact))
+                e2eFiles(vaultPlugin, essentialsPlugin, luckPermsPlugin, placeholderApiPlugin) {
+                    for ((name, module) in economyPlugins) {
+                        file("plugins/$name.jar", economyJar(treasuryRelease.get(), module))
                     }
                     for (name in listOf("Treasury", "Business", "TreasuryAPI")) {
                         file("plugins/$name/config.yml", economyConfigs.get().file("$name/config.yml").asFile)
@@ -220,19 +224,13 @@ plugwright {
                 }
                 port.set(25967)
                 rconPort.set(25977)
-                downloadPlugins {
-                    url(vaultJar)
-                    url(essentialsJar)
-                    url(luckPermsJar)
-                    url(placeholderApiJar)
-                }
             }
         }
     }
 }
 
-// A test-only plugin that steers and reports what neither a bot nor the console can. Never shipped. It
-// compiles against exams-api alone, as another plugin would.
+// A test-only plugin that steers and reports what neither a bot nor the console can. Never shipped. Of
+// Exams it compiles against exams-api alone, as another plugin would.
 val e2eProbe: SourceSet by sourceSets.creating
 dependencies {
     "e2eProbeCompileOnly"(libs.paper.api)
@@ -246,62 +244,39 @@ val e2eProbeJar = tasks.register<Jar>("e2eProbeJar") {
     from(e2eProbe.output)
 }
 
-// Plugwright takes the newest build Paper lists for a version, which is not always the one Exams
-// compiles against. This puts the pinned build where plugwright looks, in every environment.
-val e2eServerJars = tasks.register("e2eServerJars") {
-    description = "Downloads the Paper build the live-server tests run on into each test server."
-    group = "verification"
-    val minecraft = libs.versions.minecraft.get()
-    val build = libs.versions.e2e.paper.build.get()
-    val paperApi = libs.versions.paper.api.get()
-    val sha256 = libs.versions.e2e.paper.sha256.get()
-    val runDirs = plugwright.environments.names.map { e2eDirectory.dir("generated/$it/run").asFile }
-    val cache = gradle.gradleUserHomeDir.resolve("caches/exams-e2e/paper-$minecraft-$build.jar")
-    doLast {
-        check(paperApi.contains(".build.$build")) {
-            "The live-server tests run on Paper $minecraft build $build, but paper-api = $paperApi. Update e2e-paper-build " +
-                "and e2e-paper-sha256 in gradle/libs.versions.toml to the build Exams compiles against."
-        }
-        fun digest(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        if (!cache.exists() || digest(cache) != sha256) {
-            cache.parentFile.mkdirs()
-            URI("https://fill-data.papermc.io/v1/objects/$sha256/paper-$minecraft-$build.jar").toURL().openStream()
-                .use { input -> cache.outputStream().use { input.copyTo(it) } }
-            check(digest(cache) == sha256) { "the downloaded Paper jar does not match its checksum" }
-        }
-        for (runDir in runDirs) {
-            runDir.mkdirs()
-            cache.copyTo(runDir.resolve("server.jar"), overwrite = true)
-            runDir.resolve(".minecraft-version").writeText(minecraft)
-            // Bots are opped by the specs that need it; the list is not carried from run to run.
-            runDir.resolve("ops.json").delete()
-        }
-    }
-}
-
-/** Downloads a file to the Gradle cache unless it is there with this checksum, and copies it to {@code target}. */
-fun pinnedDownload(url: String, sha256: String, cacheName: String, target: File) {
-    fun digest(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-    val cache = gradle.gradleUserHomeDir.resolve("caches/exams-e2e/$cacheName")
-    if (!cache.exists() || digest(cache) != sha256) {
+/** Copies a download to {@code target}, fetching it into the Gradle cache unless it is there with its checksum. */
+fun pinnedDownload(download: E2eDownload, target: File) {
+    fun digest(file: File) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(file.readBytes()))
+    val cache = gradle.gradleUserHomeDir.resolve("caches/exams-e2e/${download.file}")
+    if (!cache.exists() || digest(cache) != download.sha256) {
         cache.parentFile.mkdirs()
-        URI(url).toURL().openStream().use { input -> cache.outputStream().use { input.copyTo(it) } }
-        check(digest(cache) == sha256) { "$url does not match its checksum" }
+        URI(download.url).toURL().openStream().use { input -> cache.outputStream().use { input.copyTo(it) } }
+        check(digest(cache) == download.sha256) { "${download.url} does not match its checksum in gradle/libs.versions.toml" }
     }
     target.parentFile.mkdirs()
     cache.copyTo(target, overwrite = true)
 }
 
-// GeyserMC's download address does not end in .jar, which plugwright's downloads need.
-val e2eFloodgateJar = tasks.register("e2eFloodgateJar") {
-    description = "Downloads the Floodgate build the live-server tests install."
-    val version = libs.versions.e2e.floodgate.asProvider().get()
-    val build = libs.versions.e2e.floodgate.build.get()
-    val sha256 = libs.versions.e2e.floodgate.sha256.get()
-    val target = floodgateJar.get().asFile
+// The Paper build Exams compiles against, which is not always the newest that plugwright would take, and
+// the plugins the servers install.
+val e2eServerJar = layout.buildDirectory.file("e2e/server.jar")
+val e2eDownloads = tasks.register("e2eDownloads") {
+    description = "Downloads the Paper build and the plugins the live-server tests run on."
+    group = "verification"
+    val minecraft = libs.versions.minecraft.get()
+    val build = libs.versions.e2e.paper.build.get()
+    val paperApi = libs.versions.paper.api.get()
+    val sha256 = libs.versions.e2e.paper.sha256.get()
     doLast {
-        pinnedDownload("https://download.geysermc.org/v2/projects/floodgate/versions/$version/builds/$build/downloads/spigot",
-            sha256, "floodgate-$version-$build.jar", target)
+        check(paperApi.contains(".build.$build")) {
+            "The live-server tests run on Paper $minecraft build $build, but paper-api = $paperApi. Update e2e-paper-build " +
+                "and e2e-paper-sha256 in gradle/libs.versions.toml to the build Exams compiles against."
+        }
+        val jar = "paper-$minecraft-$build.jar"
+        pinnedDownload(E2eDownload(jar, "https://fill-data.papermc.io/v1/objects/$sha256/$jar", sha256), e2eServerJar.get().asFile)
+        for (plugin in listOf(vaultPlugin, essentialsPlugin, luckPermsPlugin, placeholderApiPlugin, floodgatePlugin)) {
+            pinnedDownload(plugin, e2ePluginJars.get().file(plugin.file).asFile)
+        }
     }
 }
 
@@ -318,8 +293,8 @@ val e2eEconomyConfigs = tasks.register("e2eEconomyConfigs") {
             "username" to "root", "password" to e2eDatabasePassword,
         )
         val section = Regex("(?ms)^database:\\n.*?(?=^\\S)")
-        for ((name, module, artifact) in economyPlugins.filter { it.first != "ChestShop" }) {
-            val shipped = zipTree(economyJar(release!!, module, artifact)).matching { include("config.yml") }.singleFile.readText()
+        for ((name, module) in economyPlugins.filter { it.first != "ChestShop" }) {
+            val shipped = zipTree(economyJar(release!!, module)).matching { include("config.yml") }.singleFile.readText()
             val database = section.find(shipped) ?: throw GradleException("$name's config.yml has no database section")
             // The section's own keys only: two spaces in, so a nested username (Treasury's migrations) stays.
             val pointed = connection.entries.fold(database.value) { text, (key, value) ->
@@ -431,6 +406,7 @@ val checkE2eCoverage = tasks.register<Exec>("checkE2eCoverage") {
 
 // Plugwright registers its tasks after this script has run.
 afterEvaluate {
+    // After its own environment's task, and after the matrix, which runs every environment itself.
     tasks.named("plugwrightTest") { finalizedBy(checkE2eCoverage) }
     plugwright.environments.names.forEach { environment ->
         val suffix = environment.replaceFirstChar(Char::titlecase)
@@ -440,28 +416,29 @@ afterEvaluate {
             group = "verification"
             e2eScript("check-log.mjs", environment)
         }
-        // After its own environment's task, and after the matrix, which runs every environment itself.
         tasks.named("plugwrightTest$suffix") { finalizedBy(checkLog) }
         tasks.named("plugwrightTest") { finalizedBy(checkLog) }
-        e2eServerJars.configure { mustRunAfter("plugwrightClean$suffix") }
         tasks.named("plugwrightProvision$suffix") {
-            dependsOn(e2eServerJars, e2eProbeJar)
-            when (environment) {
-                "floodgate" -> dependsOn(e2eFloodgateJar)
-                "treasury" -> dependsOn(e2eEconomyConfigs)
+            dependsOn(e2eDownloads, e2eProbeJar)
+            if (environment == "treasury") {
+                // Treasury connects to its database as it starts, so the database is up before the server is.
+                dependsOn(e2eEconomyConfigs, e2eStartDatabase)
             }
             mustRunAfter("plugwrightClean$suffix")
-            // Paper rolls the last run's latest.log into an archive as it starts.
-            val logs = e2eDirectory.dir("generated/$environment/run/logs").asFile
-            doFirst { logs.deleteRecursively() }
+            val run = e2eDirectory.dir("generated/$environment/run").asFile
+            val server = e2eServerJar.get().asFile
+            val minecraft = libs.versions.minecraft.get()
+            doFirst {
+                // Plugwright takes the newest build Paper lists unless a server.jar for this version is there.
+                server.copyTo(run.resolve("server.jar"), overwrite = true)
+                run.resolve(".minecraft-version").writeText(minecraft)
+                // Bots are opped by the specs that need it; the list is not carried from run to run.
+                run.resolve("ops.json").delete()
+                // Paper rolls the last run's latest.log into an archive as it starts.
+                run.resolve("logs").deleteRecursively()
+            }
         }
     }
-}
-
-// Treasury connects to its database as it starts, so the database is up before the server is.
-afterEvaluate {
-    tasks.matching { it.name == "plugwrightTestTreasury" || (it.name == "plugwrightTest" && treasuryRelease.isPresent) }
-        .configureEach { dependsOn(e2eStartDatabase) }
 }
 
 // Checked once the task graph is known, so a run that cannot work stops before anything downloads.

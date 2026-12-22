@@ -179,7 +179,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | An attempt waits through two restarts for its player | lifecycle | V |
 | A crash (no `onDisable`) resumes from the last answer | unit only | |
 | A saved attempt that cannot be read is warned about, cancelled and refunded | unit only | |
-| Records that cannot load keep exams closed until the player rejoins | database | V |
+| Records that could not load at the join are asked for again by a click | database | V |
 | An attempt that cannot be saved is warned about with what it was | database | V |
 
 ## Load
@@ -208,10 +208,6 @@ pays for warming the login path, and Exams looked three times as costly as it is
 
 Behaviour the specs pin as it is today, which is worth changing:
 
-- **A records load that fails at a join is not retried.** The player is told their records are
-  still loading at every exam block until they join again (database.spec.ts).
-- **A `triggers.json` that is not JSON stops Exams** with "Could not open the exam database", which
-  points at the wrong file's kind of problem (lifecycle.spec.ts).
 - **"Imported 1 exam blocks from 1.x"**: no singular form.
 - **Vault through EssentialsX pays a named fee account only once that player has joined.** Until
   then a paid exam fails with "payment did not go through" and the player keeps their money
@@ -221,7 +217,8 @@ Behaviour the specs pin as it is today, which is worth changing:
 - **Console commands whose reply is asynchronous** (`/exams history`, `/exams reload`) answer an
   RCON console with nothing; the in-game reply is unaffected.
 
-Fixed because of these tests: the conclude event never fired for an attempt that ended while its
+Fixed because of these tests: a records load that failed at a join was never tried again; a
+`triggers.json` that is not JSON was reported as a database problem; the conclude event never fired for an attempt that ended while its
 player was away (it now carries an `OfflinePlayer`), and a misleading "Vault has not registered its
 API" warning when Vault had no economy plugin behind it.
 

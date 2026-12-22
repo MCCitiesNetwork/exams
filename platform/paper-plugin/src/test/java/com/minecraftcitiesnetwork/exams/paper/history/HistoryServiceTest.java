@@ -85,6 +85,31 @@ class HistoryServiceTest {
     }
 
     @Test
+    void aLoadThatFailedIsTriedAgain() {
+        this.store.insert(attempt(AttemptOutcome.PASSED, 90, 1));
+        this.store.failReads = true;
+        this.service.load(PLAYER);
+        runIo();
+        Assertions.assertTrue(this.service.recordOf(PLAYER).isEmpty());
+        Assertions.assertEquals(1, this.warnings.size());
+
+        this.store.failReads = false;
+        this.service.loadIfMissing(PLAYER);
+        runIo();
+        Assertions.assertTrue(this.service.recordOf(PLAYER).orElseThrow().exam("driver").passed());
+    }
+
+    @Test
+    void aRecordThatIsThereOrOnItsWayIsNotLoadedAgain() {
+        this.service.load(PLAYER);
+        this.service.loadIfMissing(PLAYER);
+        Assertions.assertEquals(1, this.pendingIo.size());
+        runIo();
+        this.service.loadIfMissing(PLAYER);
+        Assertions.assertTrue(this.pendingIo.isEmpty());
+    }
+
+    @Test
     void aFailedWriteIsLoggedAndKeptInMemory() {
         this.service.load(PLAYER);
         runIo();

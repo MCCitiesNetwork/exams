@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS OpenAttempt (
     fee REAL NOT NULL,
     passPercentage REAL NOT NULL,
     draw TEXT NOT NULL,
+    questionCount INTEGER NOT NULL,
     questionIndex INTEGER NOT NULL,
     correctAnswers INTEGER NOT NULL,
     startedTime INTEGER NOT NULL,
