@@ -2,6 +2,7 @@ import { expect } from '@plugwright/runner';
 import type { PlayerWrapper } from '@plugwright/runner';
 import { withLockedDatabase } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
+import { restartWithPlayersOnline } from '../support/restart.js';
 import { answerAndFollow, answerLast, click, examBlock, open, opensNothing } from '../support/exams.js';
 import { loggedNow } from '../support/log.js';
 import { message, title } from '../support/text.js';
@@ -39,10 +40,25 @@ test('an attempt that cannot be saved is warned about with what it was', LOCKED,
         await expect(player).toHaveReceivedMessage(message('result.passed', { exam: 'Smoke Test' }));
         // The attempt saved on the first answer, its deletion when it ended, and its line of history.
         await loggedNow(server, /Could not save the open attempt at smoke by [0-9a-f-]{36} \(question 2\), so a restart would lose it/, 10_000);
-        await loggedNow(server, /Could not delete the saved attempt of [0-9a-f-]{36}, so it may come back after a restart/, 10_000);
+        await loggedNow(server, /Could not delete the saved attempt of [0-9a-f-]{36}, so it is tried again/, 10_000);
         await loggedNow(server, /Could not save an attempt at smoke by [0-9a-f-]{36} \(PASSED, 100\.0%\)/, 10_000);
     });
 });
+
+test('an attempt that ended while the database refused to delete it does not come back after a restart',
+    { requires: { restart: true }, timeout: 180_000 }, async ({ player, server }) => {
+        const at = await examBlock(player, 'smoke', 'Smoke Test');
+        await open(player, at);
+        await withLockedDatabase(server, async () => {
+            player.chat('/exams cancel');
+            await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
+            await loggedNow(server, /Could not delete the saved attempt of [0-9a-f-]{36}, so it is tried again/, 10_000);
+        });
+        await restartWithPlayersOnline(server);
+        await player.rejoin();
+        player.chat('/exams show');
+        await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+    });
 
 test('a history that cannot be read says something went wrong', LOCKED, async ({ player, server }) => {
     await withLockedDatabase(server, async () => {

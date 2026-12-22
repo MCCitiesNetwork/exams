@@ -51,6 +51,9 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **Work that leaves the main thread and must finish on it goes through `UnfinishedWork.track`** (payments, refunds,
   rewards before pass commands): the scheduler drops a disabled plugin's tasks. `onDisable` finishes that work after
   `suspendAll` and before the IO thread shuts down; a fee paid by then is refunded.
+- **Timers go through `WallClockDelays`**: ticks can pass faster than 20 a second, and a time limit is in real seconds.
+- **A delete from `OpenAttempt` that fails is tried again** (`SqlSavedAttempts`), and once more on a stop: a row left
+  behind brings back an attempt that has ended, to be refunded or rewarded twice.
 - **A refund names the account `PaymentResult.Success.account()` gave for the charge**, never the exam's `fee-account`:
   the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port

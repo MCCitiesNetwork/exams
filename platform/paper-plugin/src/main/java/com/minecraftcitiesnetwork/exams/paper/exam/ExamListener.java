@@ -50,15 +50,19 @@ public final class ExamListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onClick(@NotNull PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
-        // The off hand fires a second event for the same click.
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND || block == null) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null) {
             return;
         }
         Optional<String> examId = this.examBlocks.examAt(Positions.of(block));
         if (examId.isEmpty()) {
             return;
         }
+        // For either hand, so what is in it is not used on the block. The off hand fires an event of its
+        // own for the same click, which starts nothing.
         event.setCancelled(true);
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
         UUID player = event.getPlayer().getUniqueId();
         if (!this.clicks.accept(player)) {
             return;

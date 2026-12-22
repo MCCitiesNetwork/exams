@@ -82,6 +82,10 @@ class EconomyCallsTest {
             throw new IllegalStateException("broken");
         });
         Assertions.assertTrue(inline.isCompletedExceptionally());
+        CompletableFuture<String> mismatched = calls.run(provider(false), "paying", () -> {
+            throw new NoSuchMethodError("built against another Vault");
+        });
+        Assertions.assertTrue(mismatched.isCompletedExceptionally());
         CompletableFuture<String> async = calls.run(provider(true), "paying", () -> {
             throw new IllegalStateException("broken");
         });

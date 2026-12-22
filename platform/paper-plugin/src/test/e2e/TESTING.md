@@ -31,6 +31,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Treasury beside a Vault economy takes the fees; its account made once | treasury | T |
 | A 1.x `triggers.json` imported once, bad entries skipped, renamed | lifecycle | V |
 | A 1.x `signs.json` imported the same way | lifecycle | V |
+| A `signs.json` left beside `triggers.json` is never imported | unit only | |
 | A `triggers.json` that is not JSON stops Exams and is left in place | lifecycle | V |
 | 5,000 imported blocks: start time, and a click among them | stress | V |
 
@@ -61,7 +62,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Remove by command removes the block and its row | blocks | V |
 | Another plugin cancels remove, by command and by breaking | blocks | V |
 | An operator breaking it removes it; a player cannot break it | blocks | V |
-| A click does not place what is in hand | blocks | V |
+| A click does not place what is in either hand | blocks | V |
 | A block whose exam is gone says so | blocks | V |
 | Another plugin refuses the click: no exam, no fee | blocks | V |
 | An id with an apostrophe, an accent and a space | blocks | V |
@@ -99,6 +100,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Time limit announced, shown on each question, counting down | timing | V |
 | Time-out scores what was answered; the open dialog then answers nothing | timing | V |
 | Minutes and seconds; days, hours and minutes | timing | V |
+| A limit keeps to real time while the server ticks faster | timing | V |
 | Cooldown after a fail; after a cancel; none after a pass | timing | V |
 | Prerequisites listed by name, a fail is not a pass, met one by one | timing | V |
 | A prerequisite's permission counts, as 1.x passes do | timing | V |
@@ -140,6 +142,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | A time-out keeps the fee even when cancel would refund | money | V |
 | Cancelling after the limit, before a late timer: a time-out | unit only | |
 | Vault fails half way through a payment: put back, or logged with who and how much | unit only | |
+| Vault built for another version: the click fails, the next is not stuck on "still going through" | unit only | |
+| Paid through Treasury, refunded after a fall back to Vault: the player is paid, staff told | unit only | |
 | Treasury: a refund comes from the account paid, though its name now leads elsewhere | unit only | |
 | Cancelled by another plugin: refunded | money | V |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
@@ -193,6 +197,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | A crash (no `onDisable`) resumes from the last answer | unit only | |
 | A saved attempt that cannot be read is warned about, cancelled and refunded | unit only | |
 | Records that could not load at the join are asked for again by a click | database | V |
+| An ended attempt that could not be deleted is deleted later, and does not come back after a restart | database | V |
 | An attempt that cannot be saved is warned about with what it was | database | V |
 
 ## Load

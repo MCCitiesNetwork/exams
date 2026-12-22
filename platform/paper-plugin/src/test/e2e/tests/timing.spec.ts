@@ -3,7 +3,7 @@ import { press } from '../lib/dialogs.js';
 import { grantPermission } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { answerAndFollow, answerLast, answers, click, examBlock, letterOf, lines, open, prompt, take } from '../support/exams.js';
-import { loggedNow } from '../support/log.js';
+import { loggedNow, notLoggedNow } from '../support/log.js';
 import { fragment, message, pattern, title } from '../support/text.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
@@ -32,6 +32,19 @@ test('when the time is up the exam ends timed out, scored on what was answered',
     player.clearMessages();
     await press(player.bot, second.buttons[0]);
     await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+});
+
+test('a time limit is kept in real time while the server ticks faster', async ({ player, server }) => {
+    const at = await examBlock(player, 'timed', 'Timed');
+    await server.execute('tick rate 100');
+    try {
+        await open(player, at);
+        // Its 4 seconds are 80 ticks, which at this rate are over in less than one.
+        await notLoggedNow(server, `PROBE event conclude ${player.username} timed`, 2000);
+        await loggedNow(server, `PROBE event conclude ${player.username} timed TIMED_OUT`, 4000);
+    } finally {
+        await server.execute('tick rate 20');
+    }
 });
 
 test('a time limit over a minute reads in minutes and seconds', async ({ player }) => {

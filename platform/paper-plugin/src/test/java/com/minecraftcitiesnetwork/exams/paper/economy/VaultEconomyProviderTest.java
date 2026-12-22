@@ -102,4 +102,24 @@ class VaultEconomyProviderTest {
         this.provider.refund(PLAYER, "bank", 50, "refund");
         Assertions.assertTrue(this.logs.getFirst().getMessage().contains("bank"), this.logs.getFirst().getMessage());
     }
+
+    @Test
+    void aFeePaidThroughTreasuryIsGivenBackWithoutAskingVaultForItsAccount() {
+        Assertions.assertEquals(new PaymentResult.Success(null), this.provider.refund(PLAYER, "#12", 50, "refund"));
+        Assertions.assertEquals(List.of("deposit player"), this.moves);
+        Assertions.assertEquals(Level.WARNING, this.logs.getFirst().getLevel());
+        Assertions.assertTrue(this.logs.getFirst().getMessage().contains("#12"), this.logs.getFirst().getMessage());
+    }
+
+    @Test
+    void anEconomyBuiltAgainstAnotherVaultStillGivesTheFeeBack() {
+        this.answer = move -> {
+            if (move.equals("deposit bank")) {
+                throw new AbstractMethodError("depositPlayer");
+            }
+            return true;
+        };
+        Assertions.assertInstanceOf(PaymentResult.Failed.class, this.provider.charge(PLAYER, "bank", 50, "fee"));
+        Assertions.assertEquals("deposit player", this.moves.getLast());
+    }
 }

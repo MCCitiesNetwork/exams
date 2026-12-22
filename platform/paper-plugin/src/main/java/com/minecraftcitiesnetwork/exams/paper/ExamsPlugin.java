@@ -22,6 +22,7 @@ import com.minecraftcitiesnetwork.exams.paper.exam.PaperPlayerFacts;
 import com.minecraftcitiesnetwork.exams.paper.exam.PlaceholderApiText;
 import com.minecraftcitiesnetwork.exams.paper.exam.RequirementEvaluator;
 import com.minecraftcitiesnetwork.exams.paper.exam.SqlSavedAttempts;
+import com.minecraftcitiesnetwork.exams.paper.exam.WallClockDelays;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamPlaceholders;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamsExpansion;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
@@ -74,6 +75,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ExamsPlugin extends JavaPlugin {
 
     private static final long IO_SHUTDOWN_SECONDS = 10;
+    private static final long RETRY_SECONDS = 30;
     private static final Duration UNFINISHED_WORK_LIMIT = Duration.ofSeconds(10);
 
     /** What the three kinds of file hold. */
@@ -88,6 +90,7 @@ public final class ExamsPlugin extends JavaPlugin {
     private @Nullable ExamsDatabase database;
     private @Nullable ExamService examService;
     private @Nullable UnfinishedWork unfinished;
+    private @Nullable SqlSavedAttempts openAttempts;
     private @Nullable Runnable unregisterExpansion;
     private boolean rewardsWithoutLuckPerms;
 
@@ -114,7 +117,9 @@ public final class ExamsPlugin extends JavaPlugin {
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
-        SqlSavedAttempts openAttempts = new SqlSavedAttempts(this.database, this.io, getLogger()::warning);
+        SqlSavedAttempts openAttempts = new SqlSavedAttempts(this.database, this.io,
+                CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS, this.io), getLogger()::warning);
+        this.openAttempts = openAttempts;
         List<SavedAttempt> savedAttempts;
         ExamBlockService examBlocks = new ExamBlockService(blockStore, new BukkitExamBlockEvents(getServer()), this.io,
                 mainThread(), Instant::now);
@@ -152,7 +157,7 @@ public final class ExamsPlugin extends JavaPlugin {
         this.unfinished = new UnfinishedWork(mainThread());
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
-                new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, this.unfinished),
+                new BukkitExamEvents(getServer()), new WallClockDelays(new BukkitDelays(this), Instant::now), economy, new EconomyCalls(this.io, this.unfinished),
                 rewards, history, new AttemptFactory(RandomGenerator.getDefault()), openAttempts, this.unfinished, Instant::now,
                 getLogger());
         this.examService = service;
@@ -193,6 +198,9 @@ public final class ExamsPlugin extends JavaPlugin {
         if (this.unfinished != null) {
             this.unfinished.finish(UNFINISHED_WORK_LIMIT).forEach(what -> getLogger().severe("Stopped before this was done, "
                     + "so check it by hand: " + what));
+        }
+        if (this.openAttempts != null) {
+            this.openAttempts.finish();
         }
         if (this.unregisterExpansion != null) {
             this.unregisterExpansion.run();

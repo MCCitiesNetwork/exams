@@ -5,7 +5,7 @@ import { click, examBlock, open, opensNothing } from '../support/exams.js';
 import { withSurvivorRenamed } from '../support/files.js';
 import { loggedNow, notLoggedNow } from '../support/log.js';
 import { message, title } from '../support/text.js';
-import { dig, lot, placeStone } from '../support/world.js';
+import { dig, lot, placeStone, rightClickOffHand, standBefore } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -91,9 +91,33 @@ test('right-clicking an exam block does not place or use what is in hand', async
     await player.giveItem('stone');
     const dialog = await open(player, at);
     expect(dialog.title).toBe(title('Smoke Test', 1, 2));
-    // The click was cancelled, so the stone is still in hand and nowhere beside the block.
+    // The click was cancelled, so the stone is still in hand and nowhere on the block.
     expect(player.bot.inventory.items().some(item => item.name === 'stone')).toBe(true);
-    expect(await serverBlock(server, { x: at.x - 1, y: at.y, z: at.z })).toBe('AIR');
+    expect(await serverBlock(server, { x: at.x, y: at.y + 1, z: at.z })).toBe('AIR');
+});
+
+test('right-clicking an exam block does not use what is in the off hand either', async ({ player, server }) => {
+    const above = (block: { x: number; y: number; z: number }) => ({ ...block, y: block.y + 1 });
+    const offHandClick = async (at: { x: number; y: number; z: number }) => {
+        await standBefore(player, at);
+        // EssentialsX has an /item of its own.
+        await server.execute(`minecraft:item replace entity ${player.username} weapon.offhand with minecraft:stone`);
+        await rightClickOffHand(player, at);
+        await sleep(300);
+    };
+    // On any other stone the same click places the block, so it would show here too.
+    const plain = lot();
+    await player.makeOp();
+    await placeStone(player, plain);
+    await player.deOp();
+    await offHandClick(plain);
+    expect(await serverBlock(server, above(plain))).toBe('STONE');
+
+    const at = await examBlock(player, 'smoke', 'Smoke Test');
+    await offHandClick(at);
+    expect(await serverBlock(server, above(at))).toBe('AIR');
+    // Nor does the off hand start the exam: the main hand's click does.
+    await notLoggedNow(server, `PROBE event commence ${player.username}`, 0);
 });
 
 test('a click another plugin refuses starts no exam', async ({ player, server }) => {

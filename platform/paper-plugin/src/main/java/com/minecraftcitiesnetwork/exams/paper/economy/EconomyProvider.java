@@ -1,11 +1,18 @@
 package com.minecraftcitiesnetwork.exams.paper.economy;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Where exam fees are paid: Treasury when installed, Vault otherwise. Amounts are already rounded. */
 public interface EconomyProvider {
+
+    /**
+     * How Treasury names an account it paid: by id. Kept here, apart from Treasury's own types, so
+     * Vault knows one when a server has fallen back to it.
+     */
+    Pattern TREASURY_ACCOUNT = Pattern.compile("#(\\d+)");
 
     @NotNull String name();
 

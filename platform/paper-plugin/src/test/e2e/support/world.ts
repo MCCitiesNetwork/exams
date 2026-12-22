@@ -64,6 +64,17 @@ export async function rightClick(player: PlayerWrapper, at: { x: number; y: numb
     await player.bot.activateBlock(block);
 }
 
+/** Uses what is in the off hand on a block's top, as the client does when the main hand did nothing. */
+export async function rightClickOffHand(player: PlayerWrapper, at: { x: number; y: number; z: number }): Promise<void> {
+    const bot = player.bot as PlayerWrapper['bot'] & { _nextSequence(): number };
+    await bot.lookAt(new Vec3(at.x + 0.5, at.y + 1, at.z + 0.5), true);
+    await bot.waitForTicks(2);
+    bot._client.write('block_place', {
+        location: new Vec3(at.x, at.y, at.z), direction: 1, hand: 1, cursorX: 0.5, cursorY: 1, cursorZ: 0.5,
+        insideBlock: false, sequence: bot._nextSequence(), worldBorderHit: false,
+    });
+}
+
 /** Breaks a block as the player, in whatever game mode they are in; a refused break is not an error. */
 export async function dig(player: PlayerWrapper, at: { x: number; y: number; z: number }): Promise<void> {
     const block = player.bot.blockAt(new Vec3(at.x, at.y, at.z));

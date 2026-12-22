@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,8 +27,6 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     /** Treasury cannot look SYSTEM accounts up by name, so Exams owns its account under this id. No player has it. */
     static final UUID ACCOUNT_OWNER = UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8));
     static final String PLUGIN_SYSTEM = "exams";
-    /** Marks a paid account as an id: a name may lead to another account by the time of the refund. */
-    private static final String ID_PREFIX = "#";
 
     private final TreasuryApi api;
     private final int systemAccountId;
@@ -79,7 +78,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
             }
             int payee = destination(account);
             this.api.transfer(new TransferRequest(payer.getAccountId(), payee, fee, memo, player, null, PLUGIN_SYSTEM, null));
-            return new PaymentResult.Success(ID_PREFIX + payee);
+            // By id, as TREASURY_ACCOUNT: the name may lead to another account by the time of a refund.
+            return new PaymentResult.Success("#" + payee);
         });
     }
 
@@ -129,9 +129,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
 
     /** The account a charge named. A name is from Vault, before the server moved to Treasury. */
     private int paid(@Nullable String account) {
-        return account != null && account.startsWith(ID_PREFIX)
-                ? Integer.parseInt(account.substring(ID_PREFIX.length()))
-                : destination(account);
+        Matcher id = TREASURY_ACCOUNT.matcher(account == null ? "" : account);
+        return id.matches() ? Integer.parseInt(id.group(1)) : destination(account);
     }
 
     /** @return null when there is no such account; computeIfAbsent then keeps nothing */

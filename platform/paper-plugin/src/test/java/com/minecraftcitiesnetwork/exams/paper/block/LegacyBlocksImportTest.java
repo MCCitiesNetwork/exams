@@ -56,6 +56,22 @@ class LegacyBlocksImportTest {
     }
 
     @Test
+    void anOldSignsJsonBesideTriggersJsonIsNeverImported() throws IOException {
+        Path signs = this.folder.resolve("signs.json");
+        Files.writeString(this.folder.resolve("triggers.json"), "[]");
+        Files.writeString(signs, LEGACY);
+        MemoryExamBlockStore store = new MemoryExamBlockStore();
+        Assertions.assertEquals(0, importer(store).run());
+        Assertions.assertEquals(0, importer(store).run());
+        Assertions.assertEquals(List.of(), store.all());
+
+        // Left by an import that did not yet put it away.
+        Files.writeString(signs, LEGACY);
+        Assertions.assertEquals(0, importer(store).run());
+        Assertions.assertEquals(List.of(), store.all());
+    }
+
+    @Test
     void nothingToImportIsNotAnError() throws IOException {
         Assertions.assertEquals(0, importer(new MemoryExamBlockStore()).run());
         Assertions.assertEquals(List.of(), this.warnings);

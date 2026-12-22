@@ -156,6 +156,8 @@ class ExamDefinitionParserTest {
         }
         assertRefused("min_pass_score", "min_pass_score: .nan");
         assertRefused("min_pass_score", "min_pass_score: most");
+        // 1.x's "nobody passes", which would now pass everybody.
+        assertRefused("min_pass_score", "min_pass_score: -1");
     }
 
     @Test

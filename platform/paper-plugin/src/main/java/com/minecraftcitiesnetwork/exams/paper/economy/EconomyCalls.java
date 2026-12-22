@@ -27,7 +27,8 @@ public final class EconomyCalls {
         if (!provider.blocking()) {
             try {
                 return CompletableFuture.completedFuture(call.get());
-            } catch (RuntimeException ex) {
+            } catch (RuntimeException | LinkageError ex) {
+                // A LinkageError is an economy plugin built against another version of Vault.
                 return CompletableFuture.failedFuture(ex);
             }
         }

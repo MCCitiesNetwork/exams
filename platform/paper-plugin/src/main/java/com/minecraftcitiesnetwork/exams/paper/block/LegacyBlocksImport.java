@@ -25,10 +25,15 @@ import org.jetbrains.annotations.Nullable;
  * Moves 1.x's exam blocks into the database once: from triggers.json, or signs.json before that.
  * The file is renamed to {@code <name>.imported} only after the rows are committed, so a failed
  * import runs again on the next start. Blocks: call it off the main thread.
+ *
+ * <p>1.x left signs.json behind when it moved to triggers.json, so beside one it is out of date: it
+ * holds exam blocks removed since, and is never imported.
  */
 public final class LegacyBlocksImport {
 
-    private static final String[] FILES = {"triggers.json", "signs.json"};
+    private static final String TRIGGERS = "triggers.json";
+    private static final String SIGNS = "signs.json";
+    private static final String IMPORTED = ".imported";
 
     private final Path folder;
     private final ExamBlockStore store;
@@ -77,18 +82,25 @@ public final class LegacyBlocksImport {
         } catch (RuntimeException ex) {
             throw new IOException("The exam blocks in " + name + " could not be stored; the import runs again on the next start", ex);
         }
-        Files.move(file, file.resolveSibling(name + ".imported"), StandardCopyOption.REPLACE_EXISTING);
+        // The outdated one first: should this stop half way, triggers.json is still there to be taken again.
+        retire(this.folder.resolve(SIGNS));
+        retire(file);
         return inserted;
     }
 
-    private @Nullable Path source() {
-        for (String name : FILES) {
-            Path file = this.folder.resolve(name);
-            if (Files.isRegularFile(file)) {
-                return file;
-            }
+    private static void retire(@NotNull Path file) throws IOException {
+        if (Files.isRegularFile(file)) {
+            Files.move(file, file.resolveSibling(file.getFileName() + IMPORTED), StandardCopyOption.REPLACE_EXISTING);
         }
-        return null;
+    }
+
+    private @Nullable Path source() {
+        Path triggers = this.folder.resolve(TRIGGERS);
+        if (Files.isRegularFile(triggers)) {
+            return triggers;
+        }
+        Path signs = this.folder.resolve(SIGNS);
+        return Files.isRegularFile(signs) && Files.notExists(this.folder.resolve(TRIGGERS + IMPORTED)) ? signs : null;
     }
 
     private static @Nullable ExamBlockEntity entry(@NotNull JsonElement element, @NotNull Instant now) {

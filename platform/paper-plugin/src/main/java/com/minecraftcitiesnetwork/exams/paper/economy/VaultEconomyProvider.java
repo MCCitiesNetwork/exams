@@ -70,6 +70,15 @@ public final class VaultEconomyProvider implements EconomyProvider {
     @Override
     public @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount,
                                          @NotNull String memo) {
+        if (account != null && TREASURY_ACCOUNT.matcher(account).matches()) {
+            // Paid through Treasury, before the server fell back to Vault, which cannot reach that account.
+            PaymentResult paid = refund(player, null, amount, memo);
+            if (paid instanceof PaymentResult.Success) {
+                this.logger.warning("Gave " + amount + " back to " + player + " through Vault (" + memo + "). The fee was paid to "
+                        + "Treasury account " + account + ", which still has it");
+            }
+            return paid;
+        }
         if (account != null) {
             EconomyResponse withdrawal = withdrawFrom(account, amount);
             if (!withdrawal.transactionSuccess()) {
@@ -99,7 +108,7 @@ public final class VaultEconomyProvider implements EconomyProvider {
     private static @NotNull EconomyResponse answered(@NotNull Supplier<EconomyResponse> call) {
         try {
             return call.get();
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, ex.toString());
         }
     }

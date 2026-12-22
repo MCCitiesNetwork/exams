@@ -115,7 +115,12 @@ public final class ExamDefinitionParser {
             return 100;
         }
         String number = raw.trim().endsWith("%") ? raw.trim().substring(0, raw.trim().length() - 1) : raw;
-        return number("meta.min_pass_score", number).doubleValue();
+        BigDecimal mark = number("meta.min_pass_score", number);
+        if (mark.signum() < 0) {
+            // 1.x took -1 as "nobody passes"; 0 and less mean everybody does.
+            throw new InvalidExamException("meta.min_pass_score must not be negative; for an exam nobody can pass, use 101");
+        }
+        return mark.doubleValue();
     }
 
     /**

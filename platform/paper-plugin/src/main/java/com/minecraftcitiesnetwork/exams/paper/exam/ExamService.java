@@ -520,7 +520,7 @@ public final class ExamService implements AnswerHandler {
         CompletableFuture<Void> granting;
         try {
             granting = this.rewards.grant(player, RewardPlan.of(exam.id(), exam.rewards()));
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             granting = CompletableFuture.failedFuture(ex);
         }
         this.unfinished.track("granting the rewards of " + exam.id() + " to " + player, granting).handle((ignored, failure) -> {
