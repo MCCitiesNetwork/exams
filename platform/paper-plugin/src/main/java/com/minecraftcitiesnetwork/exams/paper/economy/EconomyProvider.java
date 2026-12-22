@@ -16,6 +16,15 @@ public interface EconomyProvider {
 
     @NotNull String name();
 
+    /**
+     * This provider with its own account, for fees that name none, changed to the one called
+     * {@code account}. Does IO when {@link #blocking}. Fees already paid are refunded from where they went.
+     * One without an account of its own, such as Vault, stays as it is.
+     */
+    default @NotNull EconomyProvider withOwnAccount(@NotNull String account) {
+        return this;
+    }
+
     /** True when calls do IO and must run off the main thread; false when they must run on it. */
     boolean blocking();
 

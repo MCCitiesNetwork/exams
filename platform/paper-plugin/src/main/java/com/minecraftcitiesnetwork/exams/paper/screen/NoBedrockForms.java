@@ -16,4 +16,9 @@ public final class NoBedrockForms implements BedrockForms {
     public void send(@NotNull Player player, @NotNull BedrockQuestionForm form, @NotNull IntConsumer onAnswer) {
         throw new UnsupportedOperationException("Bedrock forms need Floodgate");
     }
+
+    @Override
+    public void close(@NotNull Player player) {
+        throw new UnsupportedOperationException("Bedrock forms need Floodgate");
+    }
 }

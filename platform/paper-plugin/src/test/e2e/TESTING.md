@@ -32,6 +32,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | A 1.x `triggers.json` imported once, bad entries skipped, renamed | lifecycle | V |
 | A 1.x `signs.json` imported the same way | lifecycle | V |
 | A `signs.json` left beside `triggers.json` is never imported | unit only | |
+| An empty `triggers.json` or `signs.json` counts as no exam blocks, with a warning | unit only | |
 | A `triggers.json` that is not JSON stops Exams and is left in place | lifecycle | V |
 | 5,000 imported blocks: start time, and a click among them | stress | V |
 
@@ -86,6 +87,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Two clicks within 500 ms count once; a storm of 200 opens one exam | flow, stress | V B F T |
 | Cancel: ends, closes the screen, no score, restart from question 1 | flow | V B F T |
 | Another plugin cancels commence | flow | V B F T |
+| Another plugin kicks the player during commence: abandoned, nothing left open | flow, treasury | V B F T |
 | 26 answers A–Z; a one-answer question | flow | V B F T |
 | MiniMessage in exam text; `/find <item>` and `<prefix>` shown as written; a broken tag raw | flow | V B F T |
 | A 1.x file: positional responses | flow | V B F T |
@@ -98,7 +100,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Case | Spec | Env |
 |---|---|---|
 | Time limit announced, shown on each question, counting down | timing | V |
-| Time-out scores what was answered; the open dialog then answers nothing | timing | V |
+| Time-out closes the dialog and scores what was answered; a late press answers nothing | timing | V |
 | Minutes and seconds; days, hours and minutes | timing | V |
 | A limit keeps to real time while the server ticks faster | timing | V |
 | Cooldown after a fail; after a cancel; none after a pass | timing | V |
@@ -146,6 +148,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Paid through Treasury, refunded after a fall back to Vault: the player is paid, staff told | unit only | |
 | Treasury: a refund comes from the account paid, though its name now leads elsewhere | unit only | |
 | Cancelled by another plugin: refunded | money | V |
+| `reload` with another `treasury-account`: fees go there | treasury | T |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
 | A second click while paying: "still going through", charged once | treasury | T |
 | Leaving while paying: refunded, no exam | treasury | T |
@@ -245,6 +248,6 @@ API" warning when Vault had no economy plugin behind it.
 - **Bedrock forms.** A bot speaks Java Edition only, so Floodgate's forms (`bedrock.*` in
   messages.yml) are checked with a Bedrock client through Geyser: the title on one line, answers
   on buttons, answers listed when one is longer than `bedrock-button-max-length`, closing the
-  form to pause, `/exams show` to reopen.
+  form to pause, `/exams show` to reopen, the form closing on `/exams cancel` and when the time is up.
 - **A dialog shown during the join.** The specs see the server send it. Whether a real client
   keeps a dialog sent while it is still joining is checked by hand.

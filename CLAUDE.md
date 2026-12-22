@@ -58,6 +58,8 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.
+- **The economy provider is asked for at each payment** (`ExamsPlugin.economy`), never kept: a reload that changes
+  `treasury-account` replaces it. A reload never switches between Treasury and Vault.
 - **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.
 - **A pass is a recorded pass or the `exams.exam.<id>` permission** (`ExamPasses`): passes from 1.x exist only as the
   permission.

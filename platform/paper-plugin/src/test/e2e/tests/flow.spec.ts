@@ -1,8 +1,8 @@
 import { expect, sleep } from '@plugwright/runner';
-import { dialogAfter, forgetDialogs, nextDialog, sendClick } from '../lib/dialogs.js';
+import { closedAfter, dialogAfter, forgetDialogs, nextDialog, sendClick } from '../lib/dialogs.js';
 import { probe, withCancelled } from '../support/console.js';
 import { RUNNING, testIn } from '../support/envs.js';
-import { answerAndFollow, answerLast, answers, click, dialogShown, examBlock, letterOf, lines, open, opensNothing, prompt, take } from '../support/exams.js';
+import { answerAndFollow, answerLast, answers, click, dialogShown, examBlock, kickedAsItStarts, letterOf, lines, open, opensNothing, prompt, take } from '../support/exams.js';
 import { linesNow, loggedNow, notLoggedNow, notReceived } from '../support/log.js';
 import { message, title } from '../support/text.js';
 import { rightClick } from '../support/world.js';
@@ -177,7 +177,7 @@ test('two clicks on an exam block within half a second count once', async ({ pla
 test('/exams cancel ends the exam, closes the screen and keeps no score', async ({ player, server }) => {
     const at = await examBlock(player, 'smoke', 'Smoke Test');
     await answerAndFollow(player, await open(player, at), 'Right');
-    player.chat('/exams cancel');
+    await closedAfter(player.bot, () => player.chat('/exams cancel'));
     await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
     await loggedNow(server, `PROBE event conclude ${player.username} smoke CANCELLED score=0.50 passed=false answered=1/2`);
     // A free exam says nothing of refunds, and no score is shown.
@@ -197,6 +197,11 @@ test('another plugin can stop an exam starting', async ({ player, server }) => {
         await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
     });
     expect((await open(player, at)).title).toBe(title('Smoke Test', 1, 2));
+});
+
+test('an exam whose player another plugin kicks as it starts ends as abandoned', async ({ player, server }) => {
+    const at = await examBlock(player, 'smoke', 'Smoke Test');
+    await kickedAsItStarts(player, server, at, 'smoke');
 });
 
 test('a question can have 26 answers, A to Z, and one can have just one', async ({ player }) => {

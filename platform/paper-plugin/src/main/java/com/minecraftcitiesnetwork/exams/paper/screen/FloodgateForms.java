@@ -39,4 +39,13 @@ public final class FloodgateForms implements BedrockForms {
         builder.validResultHandler(response -> this.mainThread.execute(() -> onAnswer.accept(response.clickedButtonId())));
         this.api.sendForm(player.getUniqueId(), builder);
     }
+
+    @Override
+    public void close(@NotNull Player player) {
+        try {
+            this.api.closeForm(player.getUniqueId());
+        } catch (LinkageError ex) {
+            // A Floodgate from before closeForm. The form stays open, which must not stop the exam ending.
+        }
+    }
 }

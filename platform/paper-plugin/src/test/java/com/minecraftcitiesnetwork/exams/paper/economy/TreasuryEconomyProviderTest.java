@@ -23,6 +23,8 @@ class TreasuryEconomyProviderTest {
 
     /** Government accounts by name. */
     private final Map<String, Integer> government = new HashMap<>();
+    /** Exams' own accounts, by name. */
+    private final Map<String, Integer> system = new HashMap<>(Map.of("Exams", EXAMS));
     /** Each transfer, as "from > to". */
     private final List<String> transfers = new ArrayList<>();
     private final TreasuryApi api = (TreasuryApi) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -31,6 +33,12 @@ class TreasuryEconomyProviderTest {
                 case "getBalanceByAccountId" -> BigDecimal.valueOf(1000);
                 case "getGovernmentAccountByName" -> this.government.containsKey((String) arguments[0])
                         ? account(this.government.get((String) arguments[0])) : null;
+                case "getAccountsByTypeAndOwner" -> this.system.entrySet().stream()
+                        .map(entry -> account(entry.getValue(), entry.getKey())).toList();
+                case "createAccount" -> {
+                    this.system.put((String) arguments[2], 10 + this.system.size());
+                    yield account(this.system.get((String) arguments[2]), (String) arguments[2]);
+                }
                 case "resolveKnownPlayerUuid" -> null;
                 case "transfer" -> {
                     TransferRequest request = (TransferRequest) arguments[0];
@@ -39,7 +47,7 @@ class TreasuryEconomyProviderTest {
                 }
                 default -> throw new UnsupportedOperationException(method.toString());
             });
-    private final TreasuryEconomyProvider provider = new TreasuryEconomyProvider(this.api, EXAMS, quiet());
+    private final TreasuryEconomyProvider provider = new TreasuryEconomyProvider(this.api, "Exams", EXAMS, quiet());
 
     private static Logger quiet() {
         Logger logger = Logger.getAnonymousLogger();
@@ -48,7 +56,11 @@ class TreasuryEconomyProviderTest {
     }
 
     private static Account account(int id) {
-        return new Account(id, AccountType.GOVERNMENT, PLAYER, "Account " + id, false, false, false, BigDecimal.ZERO);
+        return account(id, "Account " + id);
+    }
+
+    private static Account account(int id, String name) {
+        return new Account(id, AccountType.GOVERNMENT, PLAYER, name, false, false, false, BigDecimal.ZERO);
     }
 
     private String charge(String account) {
@@ -66,6 +78,22 @@ class TreasuryEconomyProviderTest {
         String paidGov = charge("Gov");
         this.provider.refund(PLAYER, paidGov, 50, "refund");
         Assertions.assertEquals(List.of("1 > 7", "7 > 1"), this.transfers.subList(2, 4));
+    }
+
+    @Test
+    void afterItsOwnAccountIsChangedFeesGoToTheNewOneAndOldFeesComeBackFromTheOld() {
+        String paid = charge(null);
+        EconomyProvider changed = this.provider.withOwnAccount("Education");
+        Assertions.assertEquals(new PaymentResult.Success("#11"), changed.charge(PLAYER, null, 50, "fee"));
+        changed.refund(PLAYER, paid, 50, "refund");
+        Assertions.assertEquals(List.of("1 > 2", "1 > 11", "2 > 1"), this.transfers);
+    }
+
+    @Test
+    void theSameOwnAccountIsNotLookedUpAgain() {
+        this.system.clear();
+        Assertions.assertSame(this.provider, this.provider.withOwnAccount("Exams"));
+        Assertions.assertEquals(Map.of(), this.system);
     }
 
     @Test

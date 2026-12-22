@@ -122,7 +122,7 @@ public final class ExamService implements AnswerHandler {
     private final ExamPlayers players;
     private final ExamEvents events;
     private final Delays delays;
-    private final EconomyProvider economy;
+    private final Supplier<EconomyProvider> economy;
     private final EconomyCalls economyCalls;
     private final RewardGranter rewards;
     private final HistoryService history;
@@ -135,7 +135,7 @@ public final class ExamService implements AnswerHandler {
 
     public ExamService(@NotNull Supplier<Map<String, ExamDefinition>> exams, @NotNull Supplier<ExamsSettings> settings,
                        @NotNull MessageContainer messages, @NotNull ExamPlayers players, @NotNull ExamEvents events,
-                       @NotNull Delays delays, @NotNull EconomyProvider economy, @NotNull EconomyCalls economyCalls,
+                       @NotNull Delays delays, @NotNull Supplier<EconomyProvider> economy, @NotNull EconomyCalls economyCalls,
                        @NotNull RewardGranter rewards, @NotNull HistoryService history, @NotNull AttemptFactory attempts,
                        @NotNull SavedAttempts saved, @NotNull UnfinishedWork unfinished, @NotNull Supplier<Instant> clock,
                        @NotNull Logger logger) {
@@ -215,8 +215,9 @@ public final class ExamService implements AnswerHandler {
             return commence(player, exam, 0, null);
         }
         this.paying.add(player);
-        return this.economyCalls.run(this.economy, "charging " + player + " the " + fee + " fee for " + exam.id(),
-                        () -> this.economy.charge(player, exam.feeAccount(), fee, "Exam fee: " + exam.id()))
+        EconomyProvider economy = this.economy.get();
+        return this.economyCalls.run(economy, "charging " + player + " the " + fee + " fee for " + exam.id(),
+                        () -> economy.charge(player, exam.feeAccount(), fee, "Exam fee: " + exam.id()))
                 .handle((result, failure) -> {
                     this.paying.remove(player);
                     if (failure != null) {
@@ -239,7 +240,7 @@ public final class ExamService implements AnswerHandler {
             }
             case PaymentResult.Failed failed -> {
                 this.logger.warning("Could not charge " + player + " the " + fee + " fee for " + exam.id() + " through "
-                        + this.economy.name() + ": " + failed.reason());
+                        + this.economy.get().name() + ": " + failed.reason());
                 send(player, MessageKeys.START_PAYMENT_FAILED);
                 yield done(StartResult.PAYMENT_FAILED);
             }
@@ -261,6 +262,8 @@ public final class ExamService implements AnswerHandler {
                                                              @Nullable String feeAccount) {
         Instant now = this.clock.get();
         Attempt attempt = this.attempts.create(exam, player, now);
+        // A listener that kicks the player needs no check here: Paper lets the kick through after this
+        // returns, so their quit finds the attempt open and ends it.
         if (!this.events.commence(attempt)) {
             send(player, MessageKeys.START_CANCELLED_BY_PLUGIN);
             if (fee <= 0) {
@@ -305,10 +308,8 @@ public final class ExamService implements AnswerHandler {
                 this.saved.save(open.saved(this.clock.get()));
                 showCurrent(player, open);
             }
-            case AnswerResult.Finished ignored -> {
-                this.players.closeScreen(player);
-                conclude(open, open.attempt.passed() ? AttemptOutcome.PASSED : AttemptOutcome.FAILED);
-            }
+            case AnswerResult.Finished ignored ->
+                    conclude(open, open.attempt.passed() ? AttemptOutcome.PASSED : AttemptOutcome.FAILED);
             case AnswerResult.StaleQuestion ignored -> {
                 // From a screen that outlived its question; the client chose to send it.
             }
@@ -357,7 +358,6 @@ public final class ExamService implements AnswerHandler {
         if (open == null) {
             return;
         }
-        this.players.closeScreen(player);
         // The timer counts ticks, so on a slow server it comes late: that must not buy a refund.
         if (open.attempt.expired(this.clock.get())) {
             conclude(open, AttemptOutcome.TIMED_OUT);
@@ -490,6 +490,8 @@ public final class ExamService implements AnswerHandler {
             return;
         }
         open.stopTimers();
+        // First, so nothing that follows is hidden behind a question that no longer takes an answer.
+        this.players.closeScreen(player);
         recordEnd(attempt, attempt.started(), outcome);
         ExamDefinition exam = attempt.exam();
         if (outcome.scored()) {
@@ -539,8 +541,9 @@ public final class ExamService implements AnswerHandler {
     private @NotNull CompletableFuture<PaymentResult> refund(@NotNull UUID player, @Nullable String account,
                                                              @NotNull String examId, double fee) {
         String what = fee + " from " + (account == null ? "Exams' account" : account) + " to " + player + " for " + examId;
-        return this.economyCalls.run(this.economy, "refunding " + what,
-                        () -> this.economy.refund(player, account, fee, "Exam refund: " + examId))
+        EconomyProvider economy = this.economy.get();
+        return this.economyCalls.run(economy, "refunding " + what,
+                        () -> economy.refund(player, account, fee, "Exam refund: " + examId))
                 .handle((result, failure) -> {
                     if (failure != null) {
                         this.logger.log(Level.SEVERE, "Could not refund " + what, failure);

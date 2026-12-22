@@ -66,6 +66,15 @@ public final class QuestionScreens {
                 attempt.timeLeft(now))));
     }
 
+    /** Closes the question the player has open, if any. */
+    public void close(@NotNull Player player) {
+        if (this.bedrock.isBedrockPlayer(player)) {
+            this.bedrock.close(player);
+        } else {
+            player.closeDialog();
+        }
+    }
+
     private static @NotNull Dialog dialog(@NotNull DialogContent content) {
         List<ActionButton> answers = content.answers().stream()
                 .map(answer -> ActionButton.create(answer.label(), content.answerTooltip(), BUTTON_WIDTH,

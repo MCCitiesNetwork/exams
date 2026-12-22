@@ -82,8 +82,14 @@ public final class ExamsPlugin extends JavaPlugin {
     private record Files(@NotNull ConfigFiles.Loaded config, @NotNull Map<String, ExamDefinition> exams) {
     }
 
+    /** What a reload swaps in. */
+    private record Reload(@NotNull Files files, @NotNull EconomyProvider economy) {
+    }
+
     private final AtomicReference<ExamsSettings> settings = new AtomicReference<>();
     private final AtomicReference<Map<String, ExamDefinition>> exams = new AtomicReference<>(Map.of());
+    /** Set once in onEnable, and by a reload that names another treasury-account. */
+    private final AtomicReference<EconomyProvider> economy = new AtomicReference<>();
     private final MessageContainer messages = new MessageContainer();
     /** One thread: SQLite takes one writer, and HistoryService relies on its tasks running in order. */
     private @Nullable ExecutorService io;
@@ -112,6 +118,7 @@ public final class ExamsPlugin extends JavaPlugin {
             disable("Neither Treasury nor Vault with an economy plugin is installed, so exam fees cannot be taken", null);
             return;
         }
+        this.economy.set(economy);
         getLogger().info("Exam fees go through " + economy.name());
 
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
@@ -157,9 +164,9 @@ public final class ExamsPlugin extends JavaPlugin {
         this.unfinished = new UnfinishedWork(mainThread());
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
-                new BukkitExamEvents(getServer()), new WallClockDelays(new BukkitDelays(this), Instant::now), economy, new EconomyCalls(this.io, this.unfinished),
-                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), openAttempts, this.unfinished, Instant::now,
-                getLogger());
+                new BukkitExamEvents(getServer()), new WallClockDelays(new BukkitDelays(this), Instant::now), this.economy::get,
+                new EconomyCalls(this.io, this.unfinished), rewards, history,
+                new AttemptFactory(RandomGenerator.getDefault()), openAttempts, this.unfinished, Instant::now, getLogger());
         this.examService = service;
         service.restore(savedAttempts);
         if (!savedAttempts.isEmpty()) {
@@ -227,12 +234,16 @@ public final class ExamsPlugin extends JavaPlugin {
     private @NotNull CompletableFuture<ReloadResult> reload() {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return read();
+                Files files = read();
+                // Here, as Treasury does IO, and before anything changes, as it can fail.
+                return new Reload(files, this.economy.get().withOwnAccount(files.config().settings().treasuryAccount()));
             } catch (IOException ex) {
                 throw new UncheckedIOException(ex);
             }
-        }, this.io).<ReloadResult>thenApplyAsync(files -> {
+        }, this.io).<ReloadResult>thenApplyAsync(reload -> {
+            Files files = reload.files();
             apply(files);
+            this.economy.set(reload.economy());
             warnAboutRewards(files.exams());
             return new ReloadResult.Reloaded(files.exams().size());
         }, mainThread()).exceptionally(failure -> {

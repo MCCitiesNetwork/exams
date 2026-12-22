@@ -15,4 +15,7 @@ public interface BedrockForms {
      * @param onAnswer receives the chosen button's index, on the main thread
      */
     void send(@NotNull Player player, @NotNull BedrockQuestionForm form, @NotNull IntConsumer onAnswer);
+
+    /** Closes the form the player has open, if any. */
+    void close(@NotNull Player player);
 }

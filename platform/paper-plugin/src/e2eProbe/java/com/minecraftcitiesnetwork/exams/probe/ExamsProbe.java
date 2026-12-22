@@ -47,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("UnstableApiUsage")
 public final class ExamsProbe extends JavaPlugin implements Listener {
 
-    /** Which events the probe cancels: Exams' create, remove and commence, and a click on a block. */
+    /** Which events the probe cancels: Exams' create, remove and commence, and a click on a block. "commence-kick" kicks the player instead. */
     private final Set<String> cancelling = ConcurrentHashMap.newKeySet();
     /** Counted down to release the database lock. Main thread only. */
     private CountDownLatch releaseDatabase = new CountDownLatch(0);
@@ -302,6 +302,9 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onCommence(@NotNull ExamCommenceEvent event) {
         event.setCancelled(this.cancelling.contains("commence"));
+        if (this.cancelling.contains("commence-kick")) {
+            event.player().kick();
+        }
         say(null, "event commence " + event.player().getName() + " " + event.attempt().examId() + " questions="
                 + event.attempt().questionCount());
     }

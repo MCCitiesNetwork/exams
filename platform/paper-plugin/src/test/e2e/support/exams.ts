@@ -1,7 +1,9 @@
 import { expect, sleep } from '@plugwright/runner';
-import type { PlayerWrapper } from '@plugwright/runner';
+import type { PlayerWrapper, ServerWrapper } from '@plugwright/runner';
 import type { Dialog } from '../lib/dialogs.js';
 import { buttonOf, dialogAfter, forgetDialogs, nextDialog, press } from '../lib/dialogs.js';
+import { withCancelled } from './console.js';
+import { loggedNow } from './log.js';
 import { message } from './text.js';
 import { lot, placeStone, rightClick, standBefore } from './world.js';
 
@@ -72,6 +74,17 @@ export async function opensNothing(player: PlayerWrapper, at: Position): Promise
     forgetDialogs(player.bot);
     await click(player, at);
     expect(await dialogShown(player, 1500)).toBe(false);
+}
+
+/** Clicks an exam block while another plugin kicks whoever starts an exam, and asserts that the attempt ended with them. */
+export async function kickedAsItStarts(player: PlayerWrapper, server: ServerWrapper, at: Position, examId: string): Promise<void> {
+    await withCancelled(server, 'commence-kick', async () => {
+        await click(player, at);
+        await loggedNow(server, `PROBE event conclude ${player.username} ${examId} ABANDONED`);
+    });
+    await player.rejoin();
+    player.chat('/exams show');
+    await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
 }
 
 /** Opens the exam and answers its questions in turn, by each answer's text; the last ends the attempt. */

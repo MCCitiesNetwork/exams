@@ -77,7 +77,7 @@ public final class PaperExamPlayers implements ExamPlayers {
     public void closeScreen(@NotNull UUID player) {
         Player online = this.server.getPlayer(player);
         if (online != null) {
-            online.closeDialog();
+            this.screens.close(online);
         }
     }
 

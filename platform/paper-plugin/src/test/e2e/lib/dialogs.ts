@@ -1,4 +1,4 @@
-import { sleep } from '@plugwright/runner';
+import { poll, sleep } from '@plugwright/runner';
 import type { Bot } from 'mineflayer';
 import nbt from 'prismarine-nbt';
 import type { Compound } from 'prismarine-nbt';
@@ -122,6 +122,19 @@ function inbox(bot: Bot): Inbox {
 /** Forgets every dialog shown so far, so the next one read is the answer to what happens next. */
 export function forgetDialogs(bot: Bot): void {
     inbox(bot).queue.length = 0;
+}
+
+/** Runs {@code act} and waits until the server closes this bot's dialog. Counts from before {@code act}. */
+export async function closedAfter(bot: Bot, act: () => void | Promise<void>, timeoutMs = 5000): Promise<void> {
+    let closed = false;
+    const seen = (): void => { closed = true; };
+    bot._client.once('clear_dialog', seen);
+    try {
+        await act();
+        await poll(() => closed || undefined, { timeout: timeoutMs, message: `the server closed no dialog within ${timeoutMs}ms` });
+    } finally {
+        bot._client.removeListener('clear_dialog', seen);
+    }
 }
 
 /** Waits for the next dialog the server shows this bot, or takes the first one nobody has read. */

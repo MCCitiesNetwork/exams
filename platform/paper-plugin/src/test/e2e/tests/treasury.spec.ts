@@ -2,7 +2,8 @@ import { expect, poll, sleep } from '@plugwright/runner';
 import type { ServerWrapper } from '@plugwright/runner';
 import { probe, withLockedDatabase } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
-import { answerLast, click, examBlock, open } from '../support/exams.js';
+import { answerLast, click, examBlock, kickedAsItStarts, open } from '../support/exams.js';
+import { examsFile, withReloaded } from '../support/files.js';
 import { LOADED_EXAMS } from '../support/fixtures.js';
 import { logged, loggedNow, notReceived } from '../support/log.js';
 import { amountBecomes } from '../support/money.js';
@@ -93,6 +94,19 @@ test('a refund the account can no longer pay is reported to the player and logge
     await loggedNow(server, /Could not refund 25\.5 from #\d+ to [0-9a-f-]{36} for refundable/);
 });
 
+test('a reload with another treasury-account sends fees there', async ({ player, server, env }) => {
+    const at = await examBlock(player, 'paid', 'Paid Exam');
+    const before = await balance(server, 'exams:Exams');
+    await withReloaded(server, examsFile(env, 'config.yml'),
+        original => original!.replace(/^treasury-account:.*$/m, 'treasury-account: "Education"'), async () => {
+            await loggedNow(server, /Created the Treasury account 'Education' \(#\d+\) for exam fees/);
+            await click(player, at);
+            await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Paid Exam', amount: '100.00' }));
+            await amountBecomes(() => balance(server, 'exams:Education'), 100, 'Education');
+            expect(await balance(server, 'exams:Exams')).toBe(before);
+        });
+});
+
 test('a second click while the fee is still being taken says so, and charges once', async ({ player, server }) => {
     const at = await examBlock(player, 'paid', 'Paid Exam');
     // Payments queue behind database work on Exams' one IO thread: hold that thread up.
@@ -124,6 +138,11 @@ test('a player who leaves while paying gets the fee back, and no exam starts', a
     const back = await createPlayer({ username: name });
     back.chat('/exams show');
     await expect(back).toHaveReceivedMessage(message('answer.not-taking-exam'));
+});
+
+test('a player kicked as the exam starts, once the payment is back, leaves no exam open', async ({ player, server }) => {
+    const at = await examBlock(player, 'paid', 'Paid Exam');
+    await kickedAsItStarts(player, server, at, 'paid');
 });
 
 test('a fee paid while the server stops is refunded before it is down', { requires: { restart: true }, timeout: 180_000 },

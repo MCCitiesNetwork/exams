@@ -29,6 +29,7 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     static final String PLUGIN_SYSTEM = "exams";
 
     private final TreasuryApi api;
+    private final String accountName;
     private final int systemAccountId;
     private final Logger logger;
     /** Each named account found, by its id; dropped when a transfer to or from it fails. */
@@ -36,8 +37,9 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     /** Names not found, warned about once. They are looked up again each time, in case the account is made. */
     private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
 
-    TreasuryEconomyProvider(@NotNull TreasuryApi api, int systemAccountId, @NotNull Logger logger) {
+    TreasuryEconomyProvider(@NotNull TreasuryApi api, @NotNull String accountName, int systemAccountId, @NotNull Logger logger) {
         this.api = api;
+        this.accountName = accountName;
         this.systemAccountId = systemAccountId;
         this.logger = logger;
     }
@@ -53,12 +55,17 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
             account = api.createAccount(AccountType.SYSTEM, ACCOUNT_OWNER, accountName);
             logger.info("Created the Treasury account '" + accountName + "' (#" + account.getAccountId() + ") for exam fees");
         }
-        return new TreasuryEconomyProvider(api, account.getAccountId(), logger);
+        return new TreasuryEconomyProvider(api, accountName, account.getAccountId(), logger);
     }
 
     @Override
     public @NotNull String name() {
         return "Treasury";
+    }
+
+    @Override
+    public @NotNull EconomyProvider withOwnAccount(@NotNull String account) {
+        return account.equals(this.accountName) ? this : create(this.api, account, this.logger);
     }
 
     @Override

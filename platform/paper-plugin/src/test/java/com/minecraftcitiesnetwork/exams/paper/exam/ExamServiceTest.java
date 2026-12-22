@@ -98,6 +98,7 @@ class ExamServiceTest {
         @Override
         public void closeScreen(@NotNull UUID player) {
             this.closed++;
+            this.sent.add("(screen closed)");
         }
 
         @Override
@@ -268,7 +269,7 @@ class ExamServiceTest {
 
     private ExamService newService(Executor io, UnfinishedWork unfinished) {
         return new ExamService(() -> this.exams, this.settings::get, TestMessages.shipped(), this.players,
-                this.events, this.delays, this.economy, new EconomyCalls(io, unfinished), this.rewards,
+                this.events, this.delays, () -> this.economy, new EconomyCalls(io, unfinished), this.rewards,
                 this.history, new AttemptFactory(new Random(1)), this.saves, unfinished, this.now::get, this.logger);
     }
 
@@ -577,8 +578,12 @@ class ExamServiceTest {
         exam(timed);
         start();
         Assertions.assertEquals(Duration.ofSeconds(60), this.delays.tasks.getFirst().delay());
+        this.players.sent.clear();
         this.delays.fireAll();
         Assertions.assertEquals(List.of(AttemptOutcome.TIMED_OUT), recorded());
+        // First, so the score is not hidden behind a question that can no longer be answered.
+        Assertions.assertEquals("(screen closed)", this.players.sent.getFirst());
+        Assertions.assertEquals(1, this.players.closed);
         Assertions.assertTrue(this.service.attemptOf(PLAYER).isEmpty());
     }
 

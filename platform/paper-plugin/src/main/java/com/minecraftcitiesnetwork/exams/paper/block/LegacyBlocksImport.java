@@ -61,6 +61,11 @@ public final class LegacyBlocksImport {
         } catch (JsonParseException ex) {
             throw new IOException(name + " is not valid JSON, so its exam blocks were not imported: " + ex.getMessage(), ex);
         }
+        if (root.isJsonNull()) {
+            // What a crash or a full disk leaves of a file 1.x was writing. 1.x read it as no exam blocks.
+            this.warn.accept(name + " is empty, so no exam blocks were imported from it");
+            root = new JsonArray();
+        }
         if (!root.isJsonArray()) {
             throw new IOException(name + " is not a list of exam blocks, so nothing was imported");
         }

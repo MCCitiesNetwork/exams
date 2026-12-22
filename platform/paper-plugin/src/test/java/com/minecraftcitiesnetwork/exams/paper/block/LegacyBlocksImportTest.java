@@ -111,6 +111,18 @@ class LegacyBlocksImportTest {
     }
 
     @Test
+    void anEmptyFileHoldsNoExamBlocksAsIn1x() throws IOException {
+        for (String name : List.of("signs.json", "triggers.json")) {
+            Files.writeString(this.folder.resolve(name), "");
+            Assertions.assertEquals(0, importer(new MemoryExamBlockStore()).run());
+            Assertions.assertTrue(this.warnings.getLast().contains(name + " is empty"), this.warnings.toString());
+            Assertions.assertTrue(Files.notExists(this.folder.resolve(name)));
+            Assertions.assertTrue(Files.exists(this.folder.resolve(name + ".imported")));
+        }
+        Assertions.assertEquals(2, this.warnings.size());
+    }
+
+    @Test
     void aFailedInsertLeavesTheFileForTheNextStart() throws IOException {
         Files.writeString(this.folder.resolve("triggers.json"), LEGACY);
         MemoryExamBlockStore store = new MemoryExamBlockStore();

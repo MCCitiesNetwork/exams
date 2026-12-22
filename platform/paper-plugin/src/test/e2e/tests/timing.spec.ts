@@ -1,5 +1,5 @@
 import { expect, sleep } from '@plugwright/runner';
-import { press } from '../lib/dialogs.js';
+import { closedAfter, press } from '../lib/dialogs.js';
 import { grantPermission } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { answerAndFollow, answerLast, answers, click, examBlock, letterOf, lines, open, prompt, take } from '../support/exams.js';
@@ -25,10 +25,10 @@ test('when the time is up the exam ends timed out, scored on what was answered',
     const at = await examBlock(player, 'timed', 'Timed');
     const first = await open(player, at);
     const second = await answerAndFollow(player, first, 'Right');
-    await expect(player).toHaveReceivedMessage(message('result.timed-out', { exam: 'Timed' }), { timeout: 6000 });
+    await closedAfter(player.bot, () => expect(player).toHaveReceivedMessage(message('result.timed-out', { exam: 'Timed' }), { timeout: 6000 }));
     await expect(player).toHaveReceivedMessage(message('result.score', { score: 50 }));
     await loggedNow(server, `PROBE event conclude ${player.username} timed TIMED_OUT score=0.50 passed=false answered=1/2`);
-    // The open dialog's buttons now answer nothing.
+    // The dialog is closed, and a press sent just before that answers nothing.
     player.clearMessages();
     await press(player.bot, second.buttons[0]);
     await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
