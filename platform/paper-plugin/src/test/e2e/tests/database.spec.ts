@@ -5,7 +5,7 @@ import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { restartWithPlayersOnline } from '../support/restart.js';
 import { answerAndFollow, answerLast, click, examBlock, open, opensNothing } from '../support/exams.js';
 import { loggedNow } from '../support/log.js';
-import { message, title } from '../support/text.js';
+import { historyRow, message, title } from '../support/text.js';
 import { lot, placeStone, standBefore } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
@@ -45,7 +45,7 @@ test('an attempt that cannot be saved is warned about with what it was', LOCKED,
     });
 });
 
-test('an attempt that ended while the database refused to delete it does not come back after a restart',
+test('an attempt that ended while the database refused to delete it does not come back after a restart, and is in the history',
     { requires: { restart: true }, timeout: 180_000 }, async ({ player, server }) => {
         const at = await examBlock(player, 'smoke', 'Smoke Test');
         await open(player, at);
@@ -53,9 +53,15 @@ test('an attempt that ended while the database refused to delete it does not com
             player.chat('/exams cancel');
             await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
             await loggedNow(server, /Could not delete the saved attempt of [0-9a-f-]{36}, so it is tried again/, 10_000);
+            await loggedNow(server, /Could not save an attempt at smoke by [0-9a-f-]{36} \(CANCELLED, 0\.0%\), so it is tried again/, 10_000);
         });
+        // Not written yet, but known.
+        player.chat('/exams history');
+        await expect(player).toHaveReceivedMessage(historyRow('Smoke Test', 'cancelled', 0));
         await restartWithPlayersOnline(server);
         await player.rejoin();
+        player.chat('/exams history');
+        await expect(player).toHaveReceivedMessage(historyRow('Smoke Test', 'cancelled', 0));
         player.chat('/exams show');
         await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
     });

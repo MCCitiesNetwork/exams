@@ -2,7 +2,9 @@ package com.minecraftcitiesnetwork.exams.paper.history;
 
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
+import com.minecraftcitiesnetwork.exams.paper.FailedWrites;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,12 +14,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Each online player's exam record, loaded on join and dropped on quit, so the exam flow and
  * placeholders never wait on the database. A finished attempt updates memory at once and is
- * written on the IO executor.
+ * written on the IO executor. If that fails it is tried again until it works, and once more on a
+ * stop: a lost attempt is a lost pass, or a cooldown escaped. Until then it is added to what is read.
  *
  * <p>Call {@link #load}, {@link #loadIfMissing}, {@link #record} and {@link #forget} on the main thread. The IO executor
  * must run tasks one at a time, in order: an attempt recorded while a load is running is then
@@ -33,19 +37,23 @@ public final class HistoryService {
     private final Executor io;
     private final Executor mainThread;
     private final Consumer<String> warn;
+    /** Finished attempts not yet in the database. IO thread only. */
+    private final FailedWrites<AttemptRecord> unsaved;
 
-    public HistoryService(@NotNull AttemptStore store, @NotNull Executor io, @NotNull Executor mainThread,
-                          @NotNull Consumer<String> warn) {
+    /** @param retry runs a task on the IO thread too, but after a while */
+    public HistoryService(@NotNull AttemptStore store, @NotNull Executor io, @NotNull Executor retry,
+                          @NotNull Executor mainThread, @NotNull Consumer<String> warn) {
         this.store = store;
         this.io = io;
         this.mainThread = mainThread;
         this.warn = warn;
+        this.unsaved = new FailedWrites<>(store::insert, retry);
     }
 
     public void load(@NotNull UUID player) {
         List<AttemptRecord> recordedMeanwhile = new ArrayList<>();
         this.loading.put(player, recordedMeanwhile);
-        CompletableFuture.supplyAsync(() -> this.store.recordOf(player), this.io)
+        CompletableFuture.supplyAsync(() -> stored(player), this.io)
                 .whenCompleteAsync((stored, failure) -> {
                     // A forget, or a newer load, since this one started makes its result stale.
                     if (this.loading.get(player) != recordedMeanwhile) {
@@ -88,17 +96,49 @@ public final class HistoryService {
             recordedMeanwhile.add(attempt);
         }
         this.records.computeIfPresent(attempt.player(), (player, record) -> record.with(attempt));
-        CompletableFuture.runAsync(() -> this.store.insert(attempt), this.io)
-                .exceptionally(failure -> {
-                    this.warn.accept("Could not save an attempt at " + attempt.examId() + " by " + attempt.player()
-                            + " (" + attempt.outcome() + ", " + attempt.percent() + "%): " + failure.getMessage());
-                    return null;
-                });
+        this.io.execute(() -> {
+            try {
+                this.store.insert(attempt);
+            } catch (RuntimeException ex) {
+                this.warn.accept("Could not save " + described(attempt) + ", so it is tried again: " + ex.getMessage());
+                this.unsaved.add(attempt);
+            }
+        });
+    }
+
+    /** The server is stopping: the last try at what could not be saved. Call it before the IO thread shuts down. */
+    public void finish() {
+        this.io.execute(() -> {
+            this.unsaved.tryNow();
+            this.unsaved.left().forEach(attempt -> this.warn.accept("Lost " + described(attempt)
+                    + ": it could not be saved before the server stopped"));
+        });
+    }
+
+    private static @NotNull String described(@NotNull AttemptRecord attempt) {
+        return "an attempt at " + attempt.examId() + " by " + attempt.player() + " (" + attempt.outcome() + ", "
+                + attempt.percent() + "%)";
+    }
+
+    /** IO thread. */
+    private @NotNull PlayerRecord stored(@NotNull UUID player) {
+        PlayerRecord record = this.store.recordOf(player);
+        for (AttemptRecord attempt : unsavedOf(player)) {
+            record = record.with(attempt);
+        }
+        return record;
+    }
+
+    private @NotNull List<AttemptRecord> unsavedOf(@NotNull UUID player) {
+        return this.unsaved.left().stream().filter(attempt -> attempt.player().equals(player)).toList();
     }
 
     /** The player's latest attempts, newest first, online or not. Completes on the main thread. */
     public @NotNull CompletableFuture<List<AttemptRecord>> recent(@NotNull UUID player, int limit) {
-        return CompletableFuture.supplyAsync(() -> this.store.byPlayer(player, limit), this.io)
+        return CompletableFuture.supplyAsync(() -> Stream.concat(unsavedOf(player).stream(), this.store.byPlayer(player, limit).stream())
+                        .sorted(Comparator.comparing(AttemptRecord::finished).reversed())
+                        .limit(limit)
+                        .toList(), this.io)
                 .thenApplyAsync(attempts -> attempts, this.mainThread);
     }
 }

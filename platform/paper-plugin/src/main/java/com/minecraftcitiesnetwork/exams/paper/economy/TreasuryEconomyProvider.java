@@ -32,7 +32,7 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     private final String accountName;
     private final int systemAccountId;
     private final Logger logger;
-    /** Each named account found, by its id; dropped when a transfer to or from it fails. */
+    /** Each named account found, by its id; dropped when a transfer to or from it fails, and by a reload. */
     private final Map<String, Integer> destinations = new ConcurrentHashMap<>();
     /** Names not found, warned about once. They are looked up again each time, in case the account is made. */
     private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
@@ -64,8 +64,11 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     }
 
     @Override
-    public @NotNull EconomyProvider withOwnAccount(@NotNull String account) {
-        return account.equals(this.accountName) ? this : create(this.api, account, this.logger);
+    public @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
+        // Always a new one, so no account is remembered from before: a name may lead elsewhere since.
+        return ownAccount.equals(this.accountName)
+                ? new TreasuryEconomyProvider(this.api, this.accountName, this.systemAccountId, this.logger)
+                : create(this.api, ownAccount, this.logger);
     }
 
     @Override

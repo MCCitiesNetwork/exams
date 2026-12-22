@@ -86,6 +86,8 @@ public final class ExamService implements AnswerHandler {
         final @Nullable String feeAccount;
         @Nullable Delays.Scheduled deadline;
         @Nullable Delays.Scheduled grace;
+        /** When the player, who is away, has been away too long. Set as long as {@link #grace} is. */
+        @Nullable Instant graceEnds;
 
         Active(@NotNull Attempt attempt, double fee, @Nullable String feeAccount) {
             this.attempt = attempt;
@@ -108,7 +110,19 @@ public final class ExamService implements AnswerHandler {
             if (this.grace != null) {
                 this.grace.cancel();
                 this.grace = null;
+                this.graceEnds = null;
             }
+        }
+
+        /**
+         * How the attempt ended if the grace time is over and its timer has not run: timers run on
+         * ticks, and an empty server pauses. Null while the attempt goes on.
+         */
+        @Nullable AttemptOutcome endedWhileAway(@NotNull Instant now) {
+            if (this.graceEnds == null || now.isBefore(this.graceEnds)) {
+                return null;
+            }
+            return this.attempt.expired(this.graceEnds) ? AttemptOutcome.TIMED_OUT : AttemptOutcome.ABANDONED;
         }
     }
 
@@ -269,7 +283,7 @@ public final class ExamService implements AnswerHandler {
             if (fee <= 0) {
                 return done(StartResult.CANCELLED_BY_PLUGIN);
             }
-            return refund(player, feeAccount, exam.id(), fee).thenApply(refunded -> StartResult.CANCELLED_BY_PLUGIN);
+            return refundAndTell(player, feeAccount, exam.id(), fee).thenApply(refunded -> StartResult.CANCELLED_BY_PLUGIN);
         }
         Active open = open(attempt, fee, feeAccount, now);
         this.saved.save(open.saved(now));
@@ -402,6 +416,7 @@ public final class ExamService implements AnswerHandler {
         }
         // Both run on the main thread, so a cancelled timer never runs: only the latest one can act.
         open.stopGrace();
+        open.graceEnds = this.clock.get().plusSeconds(grace);
         open.grace = this.delays.schedule(Duration.ofSeconds(grace), () -> {
             if (!this.players.online(player)) {
                 conclude(open, AttemptOutcome.ABANDONED);
@@ -420,6 +435,11 @@ public final class ExamService implements AnswerHandler {
         if (open == null) {
             return;
         }
+        AttemptOutcome ended = open.endedWhileAway(this.clock.get());
+        if (ended != null) {
+            conclude(open, ended);
+            return;
+        }
         open.stopGrace();
         showCurrent(player, open);
     }
@@ -430,11 +450,18 @@ public final class ExamService implements AnswerHandler {
      * The server is stopping: every open attempt is saved with the time it has left, and its
      * timers stop. None ends, so no event fires: each carries on when its player is next back. A
      * payment that goes through from here on is refunded, as its exam cannot start.
+     *
+     * <p>An attempt whose player was already away past the grace time does end here: only its timer is late.
      */
     public void suspendAll() {
         this.stopping = true;
         Instant now = this.clock.get();
-        for (Active open : this.active.values()) {
+        for (Active open : List.copyOf(this.active.values())) {
+            AttemptOutcome ended = open.endedWhileAway(now);
+            if (ended != null) {
+                conclude(open, ended);
+                continue;
+            }
             open.stopTimers();
             this.saved.save(open.saved(now));
         }

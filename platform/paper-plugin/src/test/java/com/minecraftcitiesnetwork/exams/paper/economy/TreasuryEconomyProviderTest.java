@@ -39,7 +39,7 @@ class TreasuryEconomyProviderTest {
                     this.system.put((String) arguments[2], 10 + this.system.size());
                     yield account(this.system.get((String) arguments[2]), (String) arguments[2]);
                 }
-                case "resolveKnownPlayerUuid" -> null;
+                case "resolveKnownPlayerUuid" -> "Notch".equals(arguments[0]) ? PLAYER : null;
                 case "transfer" -> {
                     TransferRequest request = (TransferRequest) arguments[0];
                     this.transfers.add(request.fromAccountId() + " > " + request.toAccountId());
@@ -83,7 +83,7 @@ class TreasuryEconomyProviderTest {
     @Test
     void afterItsOwnAccountIsChangedFeesGoToTheNewOneAndOldFeesComeBackFromTheOld() {
         String paid = charge(null);
-        EconomyProvider changed = this.provider.withOwnAccount("Education");
+        EconomyProvider changed = this.provider.reloaded("Education");
         Assertions.assertEquals(new PaymentResult.Success("#11"), changed.charge(PLAYER, null, 50, "fee"));
         changed.refund(PLAYER, paid, 50, "refund");
         Assertions.assertEquals(List.of("1 > 2", "1 > 11", "2 > 1"), this.transfers);
@@ -92,8 +92,15 @@ class TreasuryEconomyProviderTest {
     @Test
     void theSameOwnAccountIsNotLookedUpAgain() {
         this.system.clear();
-        Assertions.assertSame(this.provider, this.provider.withOwnAccount("Exams"));
+        Assertions.assertEquals(new PaymentResult.Success("#2"), this.provider.reloaded("Exams").charge(PLAYER, null, 50, "fee"));
         Assertions.assertEquals(Map.of(), this.system);
+    }
+
+    @Test
+    void aReloadFindsAGovernmentAccountMadeSinceAPlayerOfThatNameWasPaid() {
+        Assertions.assertEquals("#1", charge("Notch"));
+        this.government.put("Notch", 7);
+        Assertions.assertEquals(new PaymentResult.Success("#7"), this.provider.reloaded("Exams").charge(PLAYER, "Notch", 50, "fee"));
     }
 
     @Test

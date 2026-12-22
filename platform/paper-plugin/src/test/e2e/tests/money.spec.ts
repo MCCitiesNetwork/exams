@@ -114,6 +114,7 @@ test('a paid exam stopped by another plugin gives the fee back', async ({ player
     await withCancelled(server, 'commence', async () => {
         await click(player, at);
         await expect(player).toHaveReceivedMessage(message('start.cancelled-by-plugin'));
+        await expect(player).toHaveReceivedMessage(message('cancel.refunded', { amount: '100.00' }));
         await balanceBecomes(server, player.username!, 100);
     });
 });

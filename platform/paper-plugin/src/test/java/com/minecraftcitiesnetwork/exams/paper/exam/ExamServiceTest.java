@@ -235,7 +235,7 @@ class ExamServiceTest {
     private final Map<String, ExamDefinition> exams = new HashMap<>();
     private final AtomicReference<ExamsSettings> settings = new AtomicReference<>(new ExamsSettings(5, 0, 60, "Exams"));
     private final List<LogRecord> logs = new ArrayList<>();
-    private final HistoryService history = new HistoryService(this.store, Runnable::run, Runnable::run, message -> { });
+    private final HistoryService history = new HistoryService(this.store, Runnable::run, task -> { }, Runnable::run, message -> { });
     private ExamService service;
 
     @BeforeEach
@@ -487,9 +487,10 @@ class ExamServiceTest {
     }
 
     @Test
-    void aCancelledCommenceEventRefunds() {
+    void aCancelledCommenceEventRefundsAndSaysSo() {
         this.events.cancelCommence = true;
         Assertions.assertEquals(ExamService.StartResult.CANCELLED_BY_PLUGIN, start());
+        Assertions.assertEquals("EXAMS » Your $50.00 fee was refunded.", this.players.sent.getLast());
         Assertions.assertEquals(List.of("charge GovEducation 50.0", "refund GovEducation 50.0"), this.economy.calls);
         Assertions.assertEquals(List.of(), this.players.commands);
     }
@@ -499,6 +500,7 @@ class ExamServiceTest {
         this.events.cancelCommence = true;
         this.economy.refundResults.add(new PaymentResult.Failed("down"));
         start();
+        Assertions.assertEquals("EXAMS » The refund did not go through. Please tell staff.", this.players.sent.getLast());
         Assertions.assertTrue(this.logs.stream().anyMatch(log -> log.getLevel() == Level.SEVERE
                 && log.getMessage().contains(PLAYER.toString()) && log.getMessage().contains("50")), this.logs.toString());
     }
@@ -691,6 +693,43 @@ class ExamServiceTest {
         this.service.quit(PLAYER);
         this.delays.fireAll();
         Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
+    }
+
+    /** Leaves with 60 seconds of grace, and {@code away} seconds pass on a server that does not tick. */
+    private void leaveWhilePaused(long away) {
+        this.settings.set(new ExamsSettings(5, 60, 60, "Exams"));
+        start();
+        this.players.online.clear();
+        this.service.quit(PLAYER);
+        this.now.set(T0.plusSeconds(away));
+    }
+
+    @Test
+    void aPlayerBackAfterTheGraceTimeHasAbandonedEvenIfTheTimerNeverRan() {
+        leaveWhilePaused(60);
+        this.players.online.add(PLAYER);
+        this.service.join(PLAYER);
+        Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
+        Assertions.assertTrue(this.service.attemptOf(PLAYER).isEmpty());
+        Assertions.assertEquals(0, this.delays.live());
+    }
+
+    @Test
+    void anExamWhoseTimeRanOutBeforeTheGraceTimeTimedOutEvenIfNoTimerRan() {
+        Builder timed = builder();
+        timed.timeLimit = 30;
+        exam(timed);
+        leaveWhilePaused(61);
+        this.service.join(PLAYER);
+        Assertions.assertEquals(List.of(AttemptOutcome.TIMED_OUT), recorded());
+    }
+
+    @Test
+    void aStopEndsAnAttemptWhoseGraceTimeIsOver() {
+        leaveWhilePaused(61);
+        this.service.suspendAll();
+        Assertions.assertEquals(List.of(AttemptOutcome.ABANDONED), recorded());
+        Assertions.assertTrue(this.saves.rows.isEmpty());
     }
 
     @Test

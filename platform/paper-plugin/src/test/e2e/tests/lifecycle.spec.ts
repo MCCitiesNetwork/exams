@@ -65,6 +65,29 @@ test('with a grace time, a player who stays away past it has the exam abandoned'
     });
 });
 
+test('a player back after the grace time has abandoned the exam, though the server hardly ticked', async ({ player, server, createPlayer, env }) => {
+    await withGrace(server, env, 5, async () => {
+        const at = await examBlock(player, 'smoke', 'Smoke Test');
+        await open(player, at);
+        const name = player.username!;
+        player.bot.quit();
+        await sleep(500);
+        // One tick a second: the 100 ticks of the grace timer now take over a minute and a half.
+        await server.execute('tick rate 1');
+        try {
+            await sleep(5000);
+            await notLoggedNow(server, `PROBE event conclude ${name} smoke`, 0);
+            const back = await createPlayer({ username: name });
+            await loggedNow(server, `PROBE event conclude ${name} smoke ABANDONED`);
+            await server.execute('tick rate 20');
+            back.chat('/exams show');
+            await expect(back).toHaveReceivedMessage(message('answer.not-taking-exam'));
+        } finally {
+            await server.execute('tick rate 20');
+        }
+    });
+});
+
 test('leaving again within the grace time starts the grace time over', async ({ player, server, env }) => {
     await withGrace(server, env, 4, async () => {
         const at = await examBlock(player, 'smoke', 'Smoke Test');

@@ -17,11 +17,11 @@ public interface EconomyProvider {
     @NotNull String name();
 
     /**
-     * This provider with its own account, for fees that name none, changed to the one called
-     * {@code account}. Does IO when {@link #blocking}. Fees already paid are refunded from where they went.
-     * One without an account of its own, such as Vault, stays as it is.
+     * This provider after a reload: accounts are looked up again, and fees that name none go to the
+     * one called {@code ownAccount}. Does IO when {@link #blocking}. Fees already paid are refunded
+     * from where they went. One that keeps nothing about accounts, such as Vault, stays as it is.
      */
-    default @NotNull EconomyProvider withOwnAccount(@NotNull String account) {
+    default @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
         return this;
     }
 

@@ -4,6 +4,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.model.user.User;
@@ -48,7 +50,22 @@ public final class LuckPermsRewardGranter implements RewardGranter {
                 leaving.addAll(track.getGroups());
             }
         }
-        return this.luckPerms.getUserManager().modifyUser(player, user -> apply(user, plan, leaving));
+        AtomicReference<User> changed = new AtomicReference<>();
+        return this.luckPerms.getUserManager().modifyUser(player, user -> {
+            apply(user, plan, leaving);
+            changed.set(user);
+        }).thenRun(() -> tellOtherServers(changed.get()));
+    }
+
+    /** modifyUser only saves: without this a proxy or another server keeps the player's old groups until they reconnect. */
+    private void tellOtherServers(@NotNull User user) {
+        try {
+            this.luckPerms.getMessagingService().ifPresent(messaging -> messaging.pushUserUpdate(user));
+        } catch (RuntimeException ex) {
+            // The rewards are granted and saved, so this is no failure of theirs.
+            this.logger.log(Level.WARNING, "Could not tell other servers of the rewards of " + user.getUniqueId()
+                    + "; they apply there once the player reconnects", ex);
+        }
     }
 
     /** Removes, then adds: a group being added is kept even if it is removed or a cleared track holds it. */

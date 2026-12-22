@@ -56,9 +56,10 @@ dependencies {
     compileOnly(libs.floodgate.api)
     // Tests compile against Paper too: they build Adventure components and read Bukkit types.
     testImplementation(libs.paper.api)
-    // The economy providers are tested against stand-ins for these.
+    // The economy providers and the rewards are tested against stand-ins for these.
     testImplementation(libs.vault.api) { isTransitive = false }
     testImplementation(libs.treasury.api) { isTransitive = false }
+    testImplementation(libs.luckperms.api)
     // Provided by the server at runtime; see core/build.gradle.kts.
     testRuntimeOnly(libs.sqlite.jdbc)
 }

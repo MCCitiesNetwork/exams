@@ -52,14 +52,17 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   rewards before pass commands): the scheduler drops a disabled plugin's tasks. `onDisable` finishes that work after
   `suspendAll` and before the IO thread shuts down; a fee paid by then is refunded.
 - **Timers go through `WallClockDelays`**: ticks can pass faster than 20 a second, and a time limit is in real seconds.
-- **A delete from `OpenAttempt` that fails is tried again** (`SqlSavedAttempts`), and once more on a stop: a row left
-  behind brings back an attempt that has ended, to be refunded or rewarded twice.
+  They can also come late or not at all (an empty server pauses), so what acts on an attempt checks the clock too:
+  `Attempt.expired`, and `Active.endedWhileAway` for the grace time, the one attempt a stop does end.
+- **A delete from `OpenAttempt` and an insert into `ExamAttempt` that fail are tried again** (`FailedWrites`), and once
+  more on a stop: a row left behind brings back an attempt that has ended, to be refunded or rewarded twice, and a lost
+  one is a lost pass. `HistoryService` adds what is not yet written to what it reads.
 - **A refund names the account `PaymentResult.Success.account()` gave for the charge**, never the exam's `fee-account`:
   the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.
-- **The economy provider is asked for at each payment** (`ExamsPlugin.economy`), never kept: a reload that changes
-  `treasury-account` replaces it. A reload never switches between Treasury and Vault.
+- **The economy provider is asked for at each payment** (`ExamsPlugin.economy`), never kept: a reload replaces it, so
+  accounts are looked up again. A reload never switches between Treasury and Vault.
 - **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.
 - **A pass is a recorded pass or the `exams.exam.<id>` permission** (`ExamPasses`): passes from 1.x exist only as the
   permission.

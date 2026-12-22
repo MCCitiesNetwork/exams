@@ -147,8 +147,9 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Vault built for another version: the click fails, the next is not stuck on "still going through" | unit only | |
 | Paid through Treasury, refunded after a fall back to Vault: the player is paid, staff told | unit only | |
 | Treasury: a refund comes from the account paid, though its name now leads elsewhere | unit only | |
-| Cancelled by another plugin: refunded | money | V |
+| Cancelled by another plugin: refunded, and told so | money | V |
 | `reload` with another `treasury-account`: fees go there | treasury | T |
+| `reload` looks fee accounts up again (Treasury refuses a government account with a known player's name, so no spec can) | unit only | |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
 | A second click while paying: "still going through", charged once | treasury | T |
 | Leaving while paying: refunded, no exam | treasury | T |
@@ -167,6 +168,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | An unknown group and an unknown track warned about | rewards | V |
 | A fail grants nothing, runs no pass command; `[""]` runs nothing | rewards | V |
 | Rewards outlive a rejoin | rewards | V |
+| A proxy and other servers are told of the rewards through LuckPerms' messaging | unit only | |
 | Without LuckPerms or PlaceholderAPI: commands run, name and UUID filled, the rest left as written | environments | B |
 
 ## Placeholders and history
@@ -190,6 +192,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Grace time: back in time carries on at the same question | lifecycle | V |
 | 1.x's `delay-exam-cancellation-on-disconnect` still gives five minutes, with a warning | lifecycle | V |
 | Grace time: away past it abandons, and the event fires for the offline player | lifecycle | V |
+| Grace time: back past it on a server that hardly ticks, abandoned | lifecycle | V |
+| The server stops after the grace time is over, its timer late: abandoned | unit only | |
 | Grace time starts over on each leave | lifecycle | V |
 | A time limit runs out while away | lifecycle | V |
 | A stop ends nothing: the attempt carries on at the same question, earlier answers counted; history survives | lifecycle | V |
@@ -201,6 +205,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | A saved attempt that cannot be read is warned about, cancelled and refunded | unit only | |
 | Records that could not load at the join are asked for again by a click | database | V |
 | An ended attempt that could not be deleted is deleted later, and does not come back after a restart | database | V |
+| A finished attempt that could not be saved counts at once and is saved later | database | V |
 | An attempt that cannot be saved is warned about with what it was | database | V |
 
 ## Load

@@ -88,7 +88,7 @@ public final class ExamsPlugin extends JavaPlugin {
 
     private final AtomicReference<ExamsSettings> settings = new AtomicReference<>();
     private final AtomicReference<Map<String, ExamDefinition>> exams = new AtomicReference<>(Map.of());
-    /** Set once in onEnable, and by a reload that names another treasury-account. */
+    /** Set in onEnable, and by each reload. */
     private final AtomicReference<EconomyProvider> economy = new AtomicReference<>();
     private final MessageContainer messages = new MessageContainer();
     /** One thread: SQLite takes one writer, and HistoryService relies on its tasks running in order. */
@@ -97,6 +97,7 @@ public final class ExamsPlugin extends JavaPlugin {
     private @Nullable ExamService examService;
     private @Nullable UnfinishedWork unfinished;
     private @Nullable SqlSavedAttempts openAttempts;
+    private @Nullable HistoryService history;
     private @Nullable Runnable unregisterExpansion;
     private boolean rewardsWithoutLuckPerms;
 
@@ -124,8 +125,8 @@ public final class ExamsPlugin extends JavaPlugin {
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
-        SqlSavedAttempts openAttempts = new SqlSavedAttempts(this.database, this.io,
-                CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS, this.io), getLogger()::warning);
+        Executor retry = CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS, this.io);
+        SqlSavedAttempts openAttempts = new SqlSavedAttempts(this.database, this.io, retry, getLogger()::warning);
         this.openAttempts = openAttempts;
         List<SavedAttempt> savedAttempts;
         ExamBlockService examBlocks = new ExamBlockService(blockStore, new BukkitExamBlockEvents(getServer()), this.io,
@@ -156,7 +157,9 @@ public final class ExamsPlugin extends JavaPlugin {
         warnAboutRewards(this.exams.get());
         BiFunction<OfflinePlayer, String, String> placeholders =
                 plugins.isPluginEnabled("PlaceholderAPI") ? PlaceholderApiText::fill : null;
-        HistoryService history = new HistoryService(new SqlAttemptStore(this.database), this.io, mainThread(), getLogger()::warning);
+        HistoryService history = new HistoryService(new SqlAttemptStore(this.database), this.io, retry, mainThread(),
+                getLogger()::warning);
+        this.history = history;
         BedrockForms floodgate = optional("floodgate", ", so Bedrock players get the Java dialog",
                 () -> FloodgateForms.create(mainThread()));
         QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get,
@@ -209,6 +212,9 @@ public final class ExamsPlugin extends JavaPlugin {
         if (this.openAttempts != null) {
             this.openAttempts.finish();
         }
+        if (this.history != null) {
+            this.history.finish();
+        }
         if (this.unregisterExpansion != null) {
             this.unregisterExpansion.run();
         }
@@ -236,7 +242,7 @@ public final class ExamsPlugin extends JavaPlugin {
             try {
                 Files files = read();
                 // Here, as Treasury does IO, and before anything changes, as it can fail.
-                return new Reload(files, this.economy.get().withOwnAccount(files.config().settings().treasuryAccount()));
+                return new Reload(files, this.economy.get().reloaded(files.config().settings().treasuryAccount()));
             } catch (IOException ex) {
                 throw new UncheckedIOException(ex);
             }

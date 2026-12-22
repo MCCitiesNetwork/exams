@@ -23,7 +23,9 @@ class HistoryServiceTest {
     private final List<Runnable> pendingIo = new ArrayList<>();
     private final Executor io = this.pendingIo::add;
     private final List<String> warnings = new ArrayList<>();
-    private final HistoryService service = new HistoryService(this.store, this.io, Runnable::run, this.warnings::add);
+    private final List<Runnable> retries = new ArrayList<>();
+    private final HistoryService service = new HistoryService(this.store, this.io, this.retries::add, Runnable::run,
+            this.warnings::add);
 
     private void runIo() {
         while (!this.pendingIo.isEmpty()) {
@@ -140,5 +142,50 @@ class HistoryServiceTest {
             Assertions.assertEquals(3, sql.byPlayer(PLAYER, 10).size());
             Assertions.assertEquals(30.0, sql.byPlayer(PLAYER, 1).getFirst().percent());
         }
+    }
+
+    /** A pass whose write fails, after which its player leaves. */
+    private void passWhileTheDatabaseFails() {
+        this.service.load(PLAYER);
+        runIo();
+        this.store.failWrites = true;
+        this.service.record(attempt(AttemptOutcome.PASSED, 100, 1));
+        runIo();
+        this.service.forget(PLAYER);
+    }
+
+    @Test
+    void aFailedWriteIsTriedUntilItWorksAndWarnedAboutOnce() {
+        passWhileTheDatabaseFails();
+        this.retries.removeFirst().run();
+        Assertions.assertEquals(1, this.retries.size());
+        this.store.failWrites = false;
+        this.retries.removeFirst().run();
+        Assertions.assertEquals(1, this.store.rows.size());
+        Assertions.assertEquals(List.of(), this.retries);
+        Assertions.assertEquals(1, this.warnings.size());
+    }
+
+    @Test
+    void aPassNotYetWrittenStillCountsAfterARejoin() {
+        passWhileTheDatabaseFails();
+        this.service.load(PLAYER);
+        var recent = this.service.recent(PLAYER, 10);
+        runIo();
+        Assertions.assertTrue(this.service.recordOf(PLAYER).orElseThrow().exam("driver").passed());
+        Assertions.assertEquals(1, recent.join().size());
+    }
+
+    @Test
+    void aStopWritesWhatIsLeftOrSaysWhatIsLost() {
+        passWhileTheDatabaseFails();
+        this.service.finish();
+        runIo();
+        Assertions.assertTrue(this.warnings.getLast().startsWith("Lost an attempt at driver by " + PLAYER), this.warnings.toString());
+        this.store.failWrites = false;
+        this.service.finish();
+        runIo();
+        Assertions.assertEquals(1, this.store.rows.size());
+        Assertions.assertEquals(2, this.warnings.size());
     }
 }
