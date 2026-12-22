@@ -46,7 +46,8 @@ public final class ExamListener implements Listener {
         this.logger = logger;
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    // A click another plugin has refused, such as one that protects the region, starts no exam.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onClick(@NotNull PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
         // The off hand fires a second event for the same click.

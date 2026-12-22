@@ -16,9 +16,14 @@ public interface EconomyProvider {
      * Takes a fee from the player and pays it to {@code account}.
      *
      * @param account the exam's fee account by name, or null for the plugin's own
+     * @return with a success, the account that was paid
      */
     @NotNull PaymentResult charge(@NotNull UUID player, @Nullable String account, double amount, @NotNull String memo);
 
-    /** Gives a fee back: from {@code account} to the player, the reverse of {@link #charge}. */
+    /**
+     * Gives a fee back, the reverse of {@link #charge}.
+     *
+     * @param account the one the charge's {@link PaymentResult.Success} named
+     */
     @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount, @NotNull String memo);
 }

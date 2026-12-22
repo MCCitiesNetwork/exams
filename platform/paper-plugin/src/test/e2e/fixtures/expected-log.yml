@@ -7,16 +7,17 @@ all:
   # The fixture exam files, at every start and reload (boot.spec.ts).
   - "\\[Exams\\] Skipped exam '[a-z-]+' in exams/zz-broken\\.yml: "
   - "\\[Exams\\] Skipped exams/zz-syntax\\.yml: zz-syntax\\.yml cannot be read"
-  - "\\[Exams\\] Exam '(stat-typed|bad-operator)' in exams/requirements\\.yml cannot be started until "
+  - "\\[Exams\\] Exam '(stat-typed|bad-operator|bad-value)' in exams/requirements\\.yml cannot be started until "
   - "\\[Exams\\] Exam 'prereq-ghost' requires a pass of 'ghost-exam', which no loaded exam has as its id"
   # money.spec.ts, treasury.spec.ts: an account that was spent before a refund.
-  - "\\[Exams\\] Could not refund 25\\.5 from e2e_bank to [0-9a-f-]{36} for refundable"
+  - "\\[Exams\\] Could not refund 25\\.5 from (e2e_bank|#\\d+) to [0-9a-f-]{36} for refundable"
   # rewards.spec.ts, environments.spec.ts: a pass command no plugin has.
   - "\\[Exams\\] No command answered an exam command: e2enosuchcommand "
 
 vault:
   # lifecycle.spec.ts: a config without a setting, and one that is not YAML.
   - "\\[Exams\\] config\\.yml lacks these settings, so their defaults are used: block-max-distance"
+  - "\\[Exams\\] config\\.yml still has 1\\.x's plugin\\.delay-exam-cancellation-on-disconnect"
   - "\\[Exams\\] Reload failed, so nothing has changed: java\\.io\\.IOException: config\\.yml cannot be read"
   # lifecycle.spec.ts: a 1.x triggers.json with bad entries, and one that is not JSON.
   - "\\[Exams\\] Skipped entry [34] of triggers\\.json: it is not a block position and exam name"

@@ -4,8 +4,9 @@ import { probe, withLockedDatabase } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { answerLast, click, examBlock, open } from '../support/exams.js';
 import { LOADED_EXAMS } from '../support/fixtures.js';
-import { logged, loggedNow } from '../support/log.js';
+import { logged, loggedNow, notReceived } from '../support/log.js';
 import { amountBecomes } from '../support/money.js';
+import { restartWithPlayersOnline } from '../support/restart.js';
 import { literal, message } from '../support/text.js';
 
 /** Fees through Treasury, beside a Vault economy it replaces. Needs -PtreasuryRelease and Docker. */
@@ -89,7 +90,7 @@ test('a refund the account can no longer pay is reported to the player and logge
     await amountBecomes(() => government(server, 'e2e_bank'), 0, 'e2e_bank');
     player.chat('/exams cancel');
     await expect(player).toHaveReceivedMessage(message('cancel.refund-failed'));
-    await loggedNow(server, /Could not refund 25\.5 from e2e_bank to [0-9a-f-]{36} for refundable/);
+    await loggedNow(server, /Could not refund 25\.5 from #\d+ to [0-9a-f-]{36} for refundable/);
 });
 
 test('a second click while the fee is still being taken says so, and charges once', async ({ player, server }) => {
@@ -124,3 +125,22 @@ test('a player who leaves while paying gets the fee back, and no exam starts', a
     back.chat('/exams show');
     await expect(back).toHaveReceivedMessage(message('answer.not-taking-exam'));
 });
+
+test('a fee paid while the server stops is refunded before it is down', { requires: { restart: true }, timeout: 180_000 },
+    async ({ player, server }) => {
+        const at = await examBlock(player, 'paid', 'Paid Exam');
+        // Nothing can release this lock once the server stops, so it lets go by itself. Until then the
+        // payment waits behind a read, and the stop finds it still to be made.
+        await probe(server, 'lockdb 3');
+        await loggedNow(server, 'PROBE lockdb held');
+        player.chat('/exams history');
+        await sleep(200);
+        await click(player, at);
+        await restartWithPlayersOnline(server);
+        await expect(player).toHaveReceivedMessage(message('cancel.refunded', { amount: '100.00' }));
+        await notReceived(player, message('start.paid', { exam: 'Paid Exam', amount: '100.00' }), 0);
+        await player.rejoin();
+        await amountBecomes(() => balance(server, player.username!), STARTING, 'the balance');
+        player.chat('/exams show');
+        await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+    });

@@ -43,11 +43,16 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   questions and answer orders, the progress, the time left) and the player carries on when they next join, with no new
   `ExamCommenceEvent`. The table holds every open attempt, written on start and on each answer and deleted in
   `conclude`, so after a crash the player carries on from their last answer, with the time left at that answer. An
-  exam whose `ExamFingerprint` no longer matches, or that is gone, is cancelled and its fee refunded whatever
-  `refund-on-cancel` says. `AttemptFactory.restore` is the one place a saved attempt is checked.
+  exam whose `ExamFingerprint` no longer matches, or that is gone, ends the attempt as `EXAM_CHANGED`: no cooldown, and
+  the fee refunded whatever `refund-on-cancel` says. `AttemptFactory.restore` is the one place a saved attempt is checked.
 - **The exam flow is `ExamService`, keyed by UUID behind small ports** (`ExamPlayers`, `ExamEvents`, `Delays`), so it is
   tested with fakes and no `Player`. The `Paper*`/`Bukkit*` classes, `ExamsPlugin`, `ExamsCommand`, `ExamListener` and
   `QuestionScreens` only run on a server and are verified by the live-server specs.
+- **Work that leaves the main thread and must finish on it goes through `UnfinishedWork.track`** (payments, refunds,
+  rewards before pass commands): the scheduler drops a disabled plugin's tasks. `onDisable` finishes that work after
+  `suspendAll` and before the IO thread shuts down; a fee paid by then is refunded.
+- **A refund names the account `PaymentResult.Success.account()` gave for the charge**, never the exam's `fee-account`:
+  the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.
 - **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.
@@ -61,7 +66,10 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **Text anyone reads is in `messages.yml`**, with a constant in `MessageKeys`; `MessageKeysTest` checks both ways.
   Runtime values go in with `MessageContainer.value`. Exam-file text (names, questions, answers) goes through
   `ExamText.of` and in with `markup`: it is parsed with no placeholders, because answers hold command syntax such as
-  `/find <item>`.
+  `/find <item>`. PlaceholderAPI's `%...%` in it are filled for the player by `ExamText.fill` when a question is shown,
+  each value escaped.
+- **A number an operator mistyped is refused, never read as 0** (`ExamDefinitionParser.number`): 0 means free, no limit
+  or everyone. Configurate's `getInt` and `getDouble` give 0 for text.
 - **Permissions** are constants on `ExamsPermissions`, declared in `paper-plugin.yml`; `PermissionsTest` compares them.
 - **Threads:** one IO thread (`ExamsPlugin.io`). SQLite takes one writer, and `HistoryService` relies on its tasks
   running in order. `onDisable` saves open attempts (`suspendAll`) before it shuts that thread down.

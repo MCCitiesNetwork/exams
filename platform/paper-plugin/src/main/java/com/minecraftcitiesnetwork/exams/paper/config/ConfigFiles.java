@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.ConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
@@ -28,6 +29,8 @@ public final class ConfigFiles {
 
     private static final String CONFIG = "config.yml";
     private static final String MESSAGES = "messages.yml";
+    private static final String LEGACY_GRACE = "delay-exam-cancellation-on-disconnect";
+    private static final long LEGACY_GRACE_SECONDS = 300;
 
     private final Path folder;
     private final Function<String, @Nullable InputStream> bundled;
@@ -48,6 +51,7 @@ public final class ConfigFiles {
     public @NotNull Loaded load() throws IOException {
         ConfigurationNode config = read(CONFIG);
         ConfigurationNode bundledConfig = parse(reference(CONFIG));
+        carryOverGraceTime(config);
         List<String> missing = ConfigKeyGaps.missingKeys(bundledConfig, config);
         if (!missing.isEmpty()) {
             this.warn.accept(CONFIG + " lacks these settings, so their defaults are used: " + String.join(", ", missing)
@@ -69,6 +73,21 @@ public final class ConfigFiles {
         // mergeFrom fills only what the receiver lacks, so the operator's wording wins.
         messages.mergeFrom(parse(reference(MESSAGES)));
         return new Loaded(settings, messages);
+    }
+
+    /** 1.x kept an attempt for a fixed five minutes, behind a switch: a server that had it on keeps that. */
+    private void carryOverGraceTime(@NotNull ConfigurationNode config) throws IOException {
+        ConfigurationNode grace = config.node("disconnect-grace-seconds");
+        if (!grace.virtual() || !config.node("plugin", LEGACY_GRACE).getBoolean(false)) {
+            return;
+        }
+        try {
+            grace.set(LEGACY_GRACE_SECONDS);
+        } catch (SerializationException ex) {
+            throw new IOException(CONFIG + " cannot be used: " + ex.getMessage(), ex);
+        }
+        this.warn.accept(CONFIG + " still has 1.x's plugin." + LEGACY_GRACE + ", so it is read as disconnect-grace-seconds: "
+                + LEGACY_GRACE_SECONDS + ". Write that setting instead.");
     }
 
     private @NotNull Path reference(@NotNull String name) {

@@ -3,12 +3,14 @@ package com.minecraftcitiesnetwork.exams.core.exam;
 import com.minecraftcitiesnetwork.exams.core.config.ConfigPaths;
 import com.minecraftcitiesnetwork.exams.core.requirement.Comparison;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,22 +70,16 @@ public final class ExamDefinitionParser {
                                                @NotNull Predicate<String> knownStatistic) {
         ConfigurationNode meta = node.node("meta");
         List<Question> questions = questions(node);
-        int perAttempt = meta.node("questions-per-attempt").getInt(0);
-        if (perAttempt < 0 || perAttempt > questions.size()) {
+        int perAttempt = wholeOrNone(meta, "questions-per-attempt");
+        if (perAttempt > questions.size()) {
             throw new InvalidExamException("meta.questions-per-attempt is " + perAttempt + " but the exam has "
                     + questions.size() + " questions");
         }
-        long cooldown = meta.node("retake-cooldown-seconds").getLong(0);
-        if (cooldown < 0) {
-            throw new InvalidExamException("meta.retake-cooldown-seconds must not be negative");
-        }
-        long timeLimit = meta.node("time-limit-seconds").getLong(0);
-        if (timeLimit < 0) {
-            throw new InvalidExamException("meta.time-limit-seconds must not be negative");
-        }
-        double cost = meta.node("cost").getDouble(0);
-        if (cost < 0) {
-            throw new InvalidExamException("meta.cost must not be negative");
+        int cooldown = wholeOrNone(meta, "retake-cooldown-seconds");
+        int timeLimit = wholeOrNone(meta, "time-limit-seconds");
+        double cost = numberOrNone(meta, "cost").doubleValue();
+        if (Double.isInfinite(cost)) {
+            throw new InvalidExamException("meta.cost is too large");
         }
         return new ExamDefinition(
                 id,
@@ -118,11 +114,45 @@ public final class ExamDefinitionParser {
         if (raw == null || raw.isBlank()) {
             return 100;
         }
-        String number = raw.trim().endsWith("%") ? raw.trim().substring(0, raw.trim().length() - 1) : raw.trim();
+        String number = raw.trim().endsWith("%") ? raw.trim().substring(0, raw.trim().length() - 1) : raw;
+        return number("meta.min_pass_score", number).doubleValue();
+    }
+
+    /**
+     * A number in {@code meta}, 0 when left out. Configurate reads one it cannot parse as 0, and 0
+     * means a free exam or no limit, so text that is not a number is refused instead.
+     */
+    private static @NotNull BigDecimal numberOrNone(@NotNull ConfigurationNode meta, @NotNull String key) {
+        ConfigurationNode node = meta.node(key);
+        if (node.raw() == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal value = number("meta." + key, node.getString());
+        if (value.signum() < 0) {
+            throw new InvalidExamException("meta." + key + " must not be negative");
+        }
+        return value;
+    }
+
+    private static int wholeOrNone(@NotNull ConfigurationNode meta, @NotNull String key) {
+        return whole("meta." + key, numberOrNone(meta, key));
+    }
+
+    /** @param raw null when the node holds a list or a section */
+    private static @NotNull BigDecimal number(@NotNull String name, @Nullable String raw) {
         try {
-            return Double.parseDouble(number);
+            // Unlike Double.parseDouble, this refuses NaN and infinity.
+            return new BigDecimal(raw == null ? "" : raw.trim());
         } catch (NumberFormatException ex) {
-            throw new InvalidExamException("meta.min_pass_score is not a number: " + raw);
+            throw new InvalidExamException(name + " is not a number: " + raw);
+        }
+    }
+
+    private static int whole(@NotNull String name, @NotNull BigDecimal value) {
+        try {
+            return value.intValueExact();
+        } catch (ArithmeticException ex) {
+            throw new InvalidExamException(name + " must be a whole number up to " + Integer.MAX_VALUE + ", not " + value);
         }
     }
 
@@ -201,17 +231,26 @@ public final class ExamDefinitionParser {
         String message = legacy(node.node("error-message").getString(""));
         try {
             return switch (matcher.group(1)) {
-                case "permission" -> new Requirement.PermissionRequirement(
-                        new LinkedHashSet<>(strings(node.node("required-nodes"))),
+                case "permission" -> new Requirement.PermissionRequirement(requiredNodes(node),
                         node.node("inclusive").getBoolean(false), message);
                 case "statistics" -> new Requirement.StatisticRequirement(
-                        statistic(required(node, "statistic"), knownStatistic), comparison(node), node.node("value").getInt(0), message);
+                        statistic(required(node, "statistic"), knownStatistic), comparison(node),
+                        whole("value", number("value", required(node, "value"))), message);
                 default -> new Requirement.PlaceholderRequirement(
                         required(node, "placeholder"), comparison(node), required(node, "value"), message);
             };
         } catch (InvalidExamException ex) {
             return new Requirement.InvalidRequirement(path, ex.getMessage());
         }
+    }
+
+    /** An empty list would be met by everyone when all of it is needed, and by no one otherwise. */
+    private static @NotNull Set<String> requiredNodes(@NotNull ConfigurationNode node) {
+        Set<String> nodes = new LinkedHashSet<>(strings(node.node("required-nodes")));
+        if (nodes.isEmpty()) {
+            throw new InvalidExamException("required-nodes is missing or empty");
+        }
+        return nodes;
     }
 
     private static @NotNull String required(@NotNull ConfigurationNode node, @NotNull String key) {

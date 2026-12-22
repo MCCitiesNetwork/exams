@@ -48,6 +48,24 @@ class ConfigFilesTest {
     }
 
     @Test
+    void theGraceTimeOf1xIsKeptUntilTheNewSettingIsWritten() throws IOException {
+        Path live = this.folder.resolve("config.yml");
+        String old = "block-max-distance: 5\nbedrock-button-max-length: 60\ntreasury-account: Exams\n"
+                + "plugin:\n  delay-exam-cancellation-on-disconnect: ";
+        Files.writeString(live, old + "true\n");
+        Assertions.assertEquals(300, files().load().settings().disconnectGraceSeconds());
+        Assertions.assertEquals(1, this.warnings.size(), this.warnings.toString());
+        Assertions.assertTrue(this.warnings.getFirst().contains("delay-exam-cancellation-on-disconnect")
+                && this.warnings.getFirst().contains("disconnect-grace-seconds: 300"), this.warnings.getFirst());
+
+        Files.writeString(live, old + "false\n");
+        Assertions.assertEquals(0, files().load().settings().disconnectGraceSeconds());
+
+        Files.writeString(live, old + "true\ndisconnect-grace-seconds: 0\n");
+        Assertions.assertEquals(0, files().load().settings().disconnectGraceSeconds());
+    }
+
+    @Test
     void aMissingSettingWarnsAndFallsBackToItsDefault() throws IOException {
         Files.writeString(this.folder.resolve("config.yml"), "treasury-account: Fees\n");
         ExamsSettings settings = files().load().settings();

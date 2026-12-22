@@ -26,9 +26,14 @@ export async function teleport(player: PlayerWrapper, x: number, y: number, z: n
     await Promise.race([moved, sleep(3000)]);
 }
 
-/** Teleports the bot two blocks west of a block, on the block's level, and waits for the ground there to arrive. */
+/**
+ * Teleports the bot two blocks west of a block, on the block's level, and waits for the ground there
+ * to arrive. A bot already there stays: until it confirms a teleport the server drops what it does,
+ * a click it has just sent included.
+ */
 async function goBefore(player: PlayerWrapper, block: { x: number; y: number; z: number }): Promise<void> {
-    await teleport(player, block.x - 1.5, block.y, block.z + 0.5);
+    const spot = new Vec3(block.x - 1.5, block.y, block.z + 0.5);
+    if (player.bot.entity.position.distanceTo(spot) > 0.1) await teleport(player, spot.x, spot.y, spot.z);
     await poll(() => player.bot.blockAt(new Vec3(block.x, block.y - 1, block.z)) ?? undefined,
         { message: `the chunk at ${block.x} ${block.z} did not arrive` });
 }

@@ -11,8 +11,8 @@ export async function probe(server: ServerWrapper, command: string): Promise<str
     return line.substring('PROBE '.length);
 }
 
-/** Runs {@code body} while the probe cancels one of Exams' events, as another plugin might. */
-export async function withCancelled(server: ServerWrapper, event: 'create' | 'remove' | 'commence',
+/** Runs {@code body} while the probe cancels one of Exams' events, or clicks on blocks, as another plugin might. */
+export async function withCancelled(server: ServerWrapper, event: 'create' | 'remove' | 'commence' | 'click',
                                     body: () => Promise<void>): Promise<void> {
     await probe(server, `cancel ${event} on`);
     try {

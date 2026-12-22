@@ -141,14 +141,14 @@ class SavedAttemptTest {
         Attempt attempt = started(exam);
         answerRight(attempt);
 
-        SavedAttempt saved = SavedAttempt.of(attempt, 50, NOW.plusSeconds(30));
+        SavedAttempt saved = SavedAttempt.of(attempt, 50, "#7", NOW.plusSeconds(30));
 
         Assertions.assertEquals(PLAYER, saved.playerId());
         Assertions.assertEquals("driver", saved.examId());
         Assertions.assertEquals("Drivers Licence", saved.examName());
         Assertions.assertTrue(saved.fits(exam));
         Assertions.assertFalse(saved.fits(Exams.exam(Exams.questions(3), 50)));
-        Assertions.assertEquals("Gov", saved.feeAccount());
+        Assertions.assertEquals("#7", saved.feeAccount());
         Assertions.assertEquals(50, saved.fee());
         Assertions.assertEquals(DrawCodec.encode(attempt.draw()), saved.draw());
         Assertions.assertEquals(1, saved.questionIndex());
@@ -158,6 +158,6 @@ class SavedAttemptTest {
         Assertions.assertTrue(saved.passed());
         Assertions.assertEquals(NOW, saved.started());
         Assertions.assertEquals(Duration.ofSeconds(90), saved.timeLeft());
-        Assertions.assertNull(SavedAttempt.of(started(Exams.exam(Exams.questions(2), 50)), 0, NOW).timeLeft());
+        Assertions.assertNull(SavedAttempt.of(started(Exams.exam(Exams.questions(2), 50)), 0, null, NOW).timeLeft());
     }
 }

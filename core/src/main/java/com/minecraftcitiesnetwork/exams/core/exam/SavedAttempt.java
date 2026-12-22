@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * is checked: {@link AttemptFactory#restore} refuses what does not fit.
  *
  * @param fingerprint {@link ExamFingerprint} of the exam when the attempt started
- * @param feeAccount  where the fee went, or null for Exams' own account
+ * @param feeAccount  where the fee went, as the economy named it when it took the fee; null for nowhere
  * @param draw        the questions and answer orders, as {@link DrawCodec} writes them
  * @param timeLeft    of the time limit when saved; null without one. It counts down only while the
  *                    server runs
@@ -23,10 +23,11 @@ public record SavedAttempt(@NotNull UUID playerId, @NotNull String examId, @NotN
                            @NotNull String draw, int questionCount, int questionIndex, int correctAnswers,
                            @NotNull Instant started, @Nullable Duration timeLeft) implements ExamAttempt {
 
-    /** The attempt as it stands at {@code now}, with what was paid for it. */
-    public static @NotNull SavedAttempt of(@NotNull Attempt attempt, double fee, @NotNull Instant now) {
+    /** The attempt as it stands at {@code now}, with what was paid for it and to which account. */
+    public static @NotNull SavedAttempt of(@NotNull Attempt attempt, double fee, @Nullable String feeAccount,
+                                           @NotNull Instant now) {
         ExamDefinition exam = attempt.exam();
-        return new SavedAttempt(attempt.playerId(), exam.id(), exam.name(), attempt.fingerprint(), exam.feeAccount(), fee,
+        return new SavedAttempt(attempt.playerId(), exam.id(), exam.name(), attempt.fingerprint(), feeAccount, fee,
                 exam.passPercentage(), DrawCodec.encode(attempt.draw()), attempt.questionCount(), attempt.questionIndex(),
                 attempt.correctAnswers(), attempt.started(), attempt.timeLeft(now).orElse(null));
     }

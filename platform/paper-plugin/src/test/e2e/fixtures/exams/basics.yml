@@ -134,3 +134,28 @@ markup:
       response:
         0: "Wrong <unclosed"
         1: "Right"
+
+# The player's own placeholders, in the name, the question and an answer. %exams_attempts_whoami%
+# needs PlaceholderAPI; a lone percent sign is only that.
+whoami:
+  meta:
+    name: "Exam of %player_name%"
+  responses:
+    0: 1
+  questions:
+    0:
+      question: "Are you 100% %player_name%? Attempts: %exams_attempts_whoami%"
+      response:
+        0: "Wrong %"
+        1: "I am %player_name%"
+
+# An id that is not one plain word.
+"driver's tést":
+  meta:
+    name: "Odd Id"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Odd id question"
+      response: { 0: "Right", 1: "Wrong" }

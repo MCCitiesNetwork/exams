@@ -1,6 +1,8 @@
 package com.minecraftcitiesnetwork.exams.paper.economy;
 
 import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
@@ -18,16 +20,18 @@ public final class VaultEconomyProvider implements EconomyProvider {
 
     private final Economy economy;
     private final Server server;
+    private final Logger logger;
 
     /** @return null when no economy plugin registered with Vault. Call only when Vault is enabled. */
-    public static @Nullable EconomyProvider find(@NotNull Server server) {
+    public static @Nullable EconomyProvider find(@NotNull Server server, @NotNull Logger logger) {
         RegisteredServiceProvider<Economy> registration = server.getServicesManager().getRegistration(Economy.class);
-        return registration == null ? null : new VaultEconomyProvider(registration.getProvider(), server);
+        return registration == null ? null : new VaultEconomyProvider(registration.getProvider(), server, logger);
     }
 
-    public VaultEconomyProvider(@NotNull Economy economy, @NotNull Server server) {
+    public VaultEconomyProvider(@NotNull Economy economy, @NotNull Server server, @NotNull Logger logger) {
         this.economy = economy;
         this.server = server;
+        this.logger = logger;
     }
 
     @Override
@@ -52,15 +56,15 @@ public final class VaultEconomyProvider implements EconomyProvider {
             return failed(withdrawal, "withdrawal");
         }
         if (account == null) {
-            return new PaymentResult.Success();
+            return new PaymentResult.Success(null);
         }
-        EconomyResponse deposit = depositTo(account, amount);
+        EconomyResponse deposit = answered(() -> depositTo(account, amount));
         if (!deposit.transactionSuccess()) {
             // The account did not take it, so the player gets it back rather than paying for nothing.
-            this.economy.depositPlayer(payer, amount);
+            putBack(() -> this.economy.depositPlayer(payer, amount), amount, player.toString(), memo);
             return failed(deposit, "deposit to " + account);
         }
-        return new PaymentResult.Success();
+        return new PaymentResult.Success(account);
     }
 
     @Override
@@ -72,14 +76,32 @@ public final class VaultEconomyProvider implements EconomyProvider {
                 return failed(withdrawal, "withdrawal from " + account);
             }
         }
-        EconomyResponse deposit = this.economy.depositPlayer(this.server.getOfflinePlayer(player), amount);
+        EconomyResponse deposit = answered(() -> this.economy.depositPlayer(this.server.getOfflinePlayer(player), amount));
         if (!deposit.transactionSuccess()) {
             if (account != null) {
-                depositTo(account, amount);
+                putBack(() -> depositTo(account, amount), amount, account, memo);
             }
             return failed(deposit, "deposit");
         }
-        return new PaymentResult.Success();
+        return new PaymentResult.Success(account);
+    }
+
+    /** Undoes the first half of a payment whose second half failed. If that fails too, only the log knows where the money was. */
+    private void putBack(@NotNull Supplier<EconomyResponse> deposit, double amount, @NotNull String holder, @NotNull String memo) {
+        EconomyResponse returned = answered(deposit);
+        if (!returned.transactionSuccess()) {
+            this.logger.severe("Took " + amount + " from " + holder + " (" + memo + ") and could not put it back: "
+                    + returned.errorMessage);
+        }
+    }
+
+    /** What the economy plugin answers; one that throws has refused, so that money already moved is still put back. */
+    private static @NotNull EconomyResponse answered(@NotNull Supplier<EconomyResponse> call) {
+        try {
+            return call.get();
+        } catch (RuntimeException ex) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, ex.toString());
+        }
     }
 
     // Vault's name-based methods are deprecated, but they are the only way to reach an NPC account

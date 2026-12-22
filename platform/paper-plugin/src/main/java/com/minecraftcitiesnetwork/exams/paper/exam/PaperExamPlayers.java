@@ -62,14 +62,14 @@ public final class PaperExamPlayers implements ExamPlayers {
         if (online == null) {
             return List.of();
         }
-        return this.requirements.failures(requirements, new PaperPlayerFacts(online, this.placeholders));
+        return this.requirements.failures(requirements, new PaperPlayerFacts(online, this.placeholders, this.logger));
     }
 
     @Override
     public void show(@NotNull UUID player, @NotNull Attempt attempt, @NotNull Instant now, @NotNull AnswerHandler answers) {
         Player online = this.server.getPlayer(player);
         if (online != null) {
-            this.screens.show(online, attempt, now, answers);
+            this.screens.show(online, attempt, now, answers, placeholder -> shownValue(online, placeholder));
         }
     }
 
@@ -85,17 +85,21 @@ public final class PaperExamPlayers implements ExamPlayers {
     public void runCommands(@NotNull UUID player, @NotNull List<String> commands) {
         OfflinePlayer target = this.server.getOfflinePlayer(player);
         String name = Objects.requireNonNullElse(target.getName(), player.toString());
-        for (String command : commands) {
-            String filled = CommandText.fill(command, name, player,
-                    text -> this.placeholders == null ? text : this.placeholders.apply(target, text));
-            try {
-                if (!this.server.dispatchCommand(this.server.getConsoleSender(), filled)) {
-                    this.logger.warning("No command answered an exam command: " + filled);
-                }
-            } catch (RuntimeException ex) {
-                // One broken command must not stop the rest, which may grant what the player earned.
-                this.logger.log(Level.SEVERE, "An exam command failed: " + filled, ex);
-            }
+        CommandText.runAll(commands, command -> CommandText.fill(command, name, player, text -> placeholders(target, text)),
+                line -> this.server.dispatchCommand(this.server.getConsoleSender(), line), this.logger);
+    }
+
+    private @NotNull String placeholders(@NotNull OfflinePlayer player, @NotNull String text) {
+        return this.placeholders == null ? text : this.placeholders.apply(player, text);
+    }
+
+    /** One placeholder in an exam's text. One that fails shows as written: the question must still open. */
+    private @NotNull String shownValue(@NotNull Player player, @NotNull String placeholder) {
+        try {
+            return CommandText.values(placeholder, player.getName(), player.getUniqueId(), text -> placeholders(player, text));
+        } catch (RuntimeException | LinkageError ex) {
+            this.logger.log(Level.WARNING, "Could not fill " + placeholder + " in an exam for " + player.getName(), ex);
+            return placeholder;
         }
     }
 }

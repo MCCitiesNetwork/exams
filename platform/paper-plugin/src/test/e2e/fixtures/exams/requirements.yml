@@ -172,3 +172,22 @@ stat-deaths:
     0:
       question: "Careful question"
       response: { 0: "Right", 1: "Wrong" }
+
+# A value that is not a number and an empty list of nodes: both misconfigured, never met by everyone.
+bad-value:
+  meta:
+    name: "Bad Value"
+    predicates:
+      statistics:
+        statistic: JUMP
+        operator: GREATER_THAN
+        value: "72,000"
+      permission:
+        inclusive: true
+        required-nodes: []
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Bad value question"
+      response: { 0: "Right", 1: "Wrong" }

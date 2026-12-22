@@ -4,6 +4,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.BiFunction;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
@@ -15,11 +17,14 @@ public final class PaperPlayerFacts implements PlayerFacts {
 
     private final Player player;
     private final @Nullable BiFunction<OfflinePlayer, String, String> placeholders;
+    private final Logger logger;
 
     /** @param placeholders PlaceholderAPI's filler, or null when it is not installed */
-    public PaperPlayerFacts(@NotNull Player player, @Nullable BiFunction<OfflinePlayer, String, String> placeholders) {
+    public PaperPlayerFacts(@NotNull Player player, @Nullable BiFunction<OfflinePlayer, String, String> placeholders,
+                            @NotNull Logger logger) {
         this.player = player;
         this.placeholders = placeholders;
+        this.logger = logger;
     }
 
     /**
@@ -52,6 +57,14 @@ public final class PaperPlayerFacts implements PlayerFacts {
 
     @Override
     public @NotNull Optional<String> placeholder(@NotNull String text) {
-        return this.placeholders == null ? Optional.empty() : Optional.of(this.placeholders.apply(this.player, text));
+        if (this.placeholders == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(this.placeholders.apply(this.player, text));
+        } catch (RuntimeException | LinkageError ex) {
+            this.logger.log(Level.WARNING, "Could not check " + text + " for " + this.player.getName(), ex);
+            return Optional.empty();
+        }
     }
 }

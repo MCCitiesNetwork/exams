@@ -48,6 +48,39 @@ bad-pass-score:
       question: "Bad score"
       response: { 0: "Right" }
 
+cost-not-a-number:
+  meta:
+    name: "Cost Not A Number"
+    cost: "4,000"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Thousands"
+      response: { 0: "Right" }
+
+infinite-cost:
+  meta:
+    name: "Infinite Cost"
+    cost: .inf
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Infinite"
+      response: { 0: "Right" }
+
+time-limit-with-a-unit:
+  meta:
+    name: "Time Limit With A Unit"
+    time-limit-seconds: 10m
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Ten minutes"
+      response: { 0: "Right" }
+
 negative-cost:
   meta:
     name: "Negative Cost"

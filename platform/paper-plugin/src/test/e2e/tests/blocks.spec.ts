@@ -96,6 +96,18 @@ test('right-clicking an exam block does not place or use what is in hand', async
     expect(await serverBlock(server, { x: at.x - 1, y: at.y, z: at.z })).toBe('AIR');
 });
 
+test('a click another plugin refuses starts no exam', async ({ player, server }) => {
+    const at = await examBlock(player, 'smoke', 'Smoke Test');
+    await withCancelled(server, 'click', () => opensNothing(player, at));
+    await notLoggedNow(server, `PROBE event commence ${player.username}`, 0);
+    expect((await open(player, at)).title).toBe(title('Smoke Test', 1, 2));
+});
+
+test('an exam whose id has an apostrophe, an accent and a space can be given a block', async ({ player }) => {
+    const at = await examBlock(player, "driver's tést", 'Odd Id');
+    expect((await open(player, at)).title).toBe(title('Odd Id', 1, 1));
+});
+
 test('an exam block whose exam is gone says so when clicked', async ({ player, server, env }) => {
     const at = await examBlock(player, 'survivor', 'Survivor');
     await withSurvivorRenamed(server, env, async () => {

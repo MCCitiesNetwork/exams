@@ -34,6 +34,19 @@ class ExamDefinitionParserTest {
         return byId;
     }
 
+    /** One exam whose {@code meta} holds {@code lines}, each indented by the caller past the first level. */
+    private static ParsedExam withMeta(String... lines) throws IOException {
+        String yaml = "driver:\n  meta:\n    name: Driver\n    " + String.join("\n    ", lines)
+                + "\n  responses: {0: 0}\n  questions: {0: {question: One, response: {0: A}}}\n";
+        ConfigurationNode root = YamlConfigurationLoader.builder().buildAndLoadString(yaml);
+        return ExamDefinitionParser.parseAll(root, statistic -> true).getFirst();
+    }
+
+    private static void assertRefused(String key, String line) throws IOException {
+        ParsedExam.Invalid invalid = Assertions.assertInstanceOf(ParsedExam.Invalid.class, withMeta(line), line);
+        Assertions.assertTrue(invalid.reason().contains("meta." + key), invalid.reason());
+    }
+
     private static ExamDefinition valid(Map<String, ParsedExam> exams, String id) {
         ParsedExam parsed = exams.get(id);
         if (parsed instanceof ParsedExam.Invalid invalid) {
@@ -129,6 +142,46 @@ class ExamDefinitionParserTest {
         Assertions.assertTrue(invalidReason(exams, "negative-cooldown").contains("retake-cooldown-seconds"));
         Assertions.assertTrue(invalidReason(exams, "pool-too-large").contains("questions-per-attempt"));
         Assertions.assertTrue(invalidReason(exams, "no-questions").contains("questions"));
+    }
+
+    @Test
+    void aNumberThatCannotBeReadIsRefusedRatherThanTakenAsNone() throws Exception {
+        for (String cost : List.of("\"4,000\"", "$4000", "free", "[50]", ".nan", ".inf", "\"1e999\"", "\"\"", "-1")) {
+            assertRefused("cost", "cost: " + cost);
+        }
+        for (String key : List.of("questions-per-attempt", "retake-cooldown-seconds", "time-limit-seconds")) {
+            for (String value : List.of("10m", "1.5", "99999999999", "-1")) {
+                assertRefused(key, key + ": " + value);
+            }
+        }
+        assertRefused("min_pass_score", "min_pass_score: .nan");
+        assertRefused("min_pass_score", "min_pass_score: most");
+    }
+
+    @Test
+    void numbersInQuotesOrLeftEmptyAreStillRead() throws Exception {
+        ExamDefinition quoted = Assertions.assertInstanceOf(ParsedExam.Valid.class,
+                withMeta("cost: \" 4000.50 \"", "time-limit-seconds: \"600\"", "retake-cooldown-seconds: 60.0")).exam();
+        Assertions.assertEquals(4000.5, quoted.cost());
+        Assertions.assertEquals(600, quoted.timeLimitSeconds());
+        Assertions.assertEquals(60, quoted.retakeCooldownSeconds());
+        ExamDefinition empty = Assertions.assertInstanceOf(ParsedExam.Valid.class, withMeta("cost:")).exam();
+        Assertions.assertEquals(0, empty.cost());
+    }
+
+    @Test
+    void aRequirementThatWouldLetEveryoneThroughIsInvalid() throws Exception {
+        for (String predicate : List.of(
+                "statistics: {statistic: JUMP, operator: GREATER_THAN, value: \"72,000\"}",
+                "statistics: {statistic: JUMP, operator: GREATER_THAN, value: 1.5}",
+                "statistics: {statistic: JUMP, operator: GREATER_THAN}",
+                "permission: {inclusive: true}",
+                "permission: {inclusive: true, required-nodes: []}",
+                "permission: {required-nodes: [\"\"]}")) {
+            ExamDefinition exam = Assertions.assertInstanceOf(ParsedExam.Valid.class,
+                    withMeta("predicates:", "  " + predicate)).exam();
+            Assertions.assertInstanceOf(Requirement.InvalidRequirement.class, exam.requirements().getFirst(), predicate);
+        }
     }
 
     @Test

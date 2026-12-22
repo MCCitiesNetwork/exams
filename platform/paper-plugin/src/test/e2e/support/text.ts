@@ -84,7 +84,7 @@ export function title(exam: string, index: number, count: number): string {
     return message('dialog.title', { exam, index, count });
 }
 
-export type Outcome = 'passed' | 'failed' | 'timed-out' | 'cancelled' | 'abandoned';
+export type Outcome = 'passed' | 'failed' | 'timed-out' | 'cancelled' | 'abandoned' | 'exam-changed';
 
 /** One row of /exams history, any date. */
 export function historyRow(exam: string, outcome: Outcome | RegExp, score: number | RegExp): RegExp {

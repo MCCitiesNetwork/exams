@@ -20,6 +20,10 @@ test('every broken exam is skipped with its reason and the rest load', async ({ 
         ['mismatched-responses', /questions has 1 entries but responses has 2/],
         ['answer-out-of-range', /responses\.0 is 5 but question 0 has 2 answers/],
         ['bad-pass-score', /meta\.min_pass_score is not a number: most of them/],
+        // Not 0, which would make the exam free or its time unlimited.
+        ['cost-not-a-number', /meta\.cost is not a number: 4,000/],
+        ['infinite-cost', /meta\.cost is not a number: Infinity/],
+        ['time-limit-with-a-unit', /meta\.time-limit-seconds is not a number: 10m/],
         ['negative-cost', /meta\.cost must not be negative/],
         // More questions per attempt than the exam has is a mistake, not "all of them".
         ['too-many-per-attempt', /meta\.questions-per-attempt is 3 but the exam has 1 questions/],
@@ -38,6 +42,8 @@ test('requirements that cannot be checked and unknown prerequisites are warned a
     await logged(server, /Exam 'stat-typed' in exams\/requirements\.yml cannot be started until stat-typed\.meta\.predicates\.statistics is fixed: MINE_BLOCK is not a statistic Exams can read/);
     await logged(server, /Exam 'bad-operator' in exams\/requirements\.yml cannot be started until bad-operator\.meta\.predicates\.statistics-2 is fixed: operator AT_LEAST is not GREATER_THAN, EQUAL or LESS_THAN/);
     await logged(server, /Exam 'bad-operator' in exams\/requirements\.yml cannot be started until bad-operator\.meta\.predicates\.karma is fixed: unknown predicate/);
+    await logged(server, /Exam 'bad-value' in exams\/requirements\.yml cannot be started until bad-value\.meta\.predicates\.statistics is fixed: value is not a number: 72,000/);
+    await logged(server, /Exam 'bad-value' in exams\/requirements\.yml cannot be started until bad-value\.meta\.predicates\.permission is fixed: required-nodes is missing or empty/);
     await logged(server, "Exam 'prereq-ghost' requires a pass of 'ghost-exam', which no loaded exam has as its id");
 });
 

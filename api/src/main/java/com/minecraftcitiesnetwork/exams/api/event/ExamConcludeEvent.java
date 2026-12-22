@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
  * Always on the main thread.
  *
  * <p>A server stop does not end an attempt: it is saved and carries on when its player is next back.
- * If its exam changed or was removed meanwhile, it ends then as {@link AttemptOutcome#CANCELLED}.
+ * If its exam changed or was removed meanwhile, it ends then as {@link AttemptOutcome#EXAM_CHANGED}.
  */
 public final class ExamConcludeEvent extends Event {
 

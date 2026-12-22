@@ -1,6 +1,6 @@
 import { expect, sleep } from '@plugwright/runner';
 import { dialogAfter, forgetDialogs, nextDialog, sendClick } from '../lib/dialogs.js';
-import { withCancelled } from '../support/console.js';
+import { probe, withCancelled } from '../support/console.js';
 import { RUNNING, testIn } from '../support/envs.js';
 import { answerAndFollow, answerLast, answers, click, dialogShown, examBlock, letterOf, lines, open, opensNothing, prompt, take } from '../support/exams.js';
 import { linesNow, loggedNow, notLoggedNow, notReceived } from '../support/log.js';
@@ -249,4 +249,17 @@ test('leaving mid-exam abandons it at once with no grace time set', async ({ pla
     await loggedNow(server, `PROBE event conclude ${player.username} smoke ABANDONED`);
     player.chat('/exams show');
     await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+});
+
+test("the player's placeholders are filled in an exam's name, questions and answers", async ({ player, server }) => {
+    const name = player.username!;
+    const at = await examBlock(player, 'whoami', 'Exam of %player_name%');
+    const dialog = await open(player, at);
+    expect(dialog.title).toBe(title(`Exam of ${name}`, 1, 1));
+    // Without PlaceholderAPI nothing knows Exams' own placeholder, and it stays as written.
+    const attempts = await probe(server, 'plugin PlaceholderAPI') === 'plugin PlaceholderAPI enabled' ? '0' : '%exams_attempts_whoami%';
+    expect(prompt(dialog)).toBe(`Are you 100% ${name}? Attempts: ${attempts}`);
+    expect([...answers(dialog)]).toEqual([['A', 'Wrong %'], ['B', `I am ${name}`]]);
+    await answerLast(player, dialog, `I am ${name}`);
+    await loggedNow(server, `PROBE event conclude ${name} whoami PASSED`);
 });

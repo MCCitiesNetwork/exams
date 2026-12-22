@@ -26,6 +26,8 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     /** Treasury cannot look SYSTEM accounts up by name, so Exams owns its account under this id. No player has it. */
     static final UUID ACCOUNT_OWNER = UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8));
     static final String PLUGIN_SYSTEM = "exams";
+    /** Marks a paid account as an id: a name may lead to another account by the time of the refund. */
+    private static final String ID_PREFIX = "#";
 
     private final TreasuryApi api;
     private final int systemAccountId;
@@ -75,9 +77,9 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
             if (balance == null || balance.compareTo(fee) < 0) {
                 return new PaymentResult.InsufficientFunds();
             }
-            this.api.transfer(new TransferRequest(payer.getAccountId(), destination(account), fee, memo, player, null,
-                    PLUGIN_SYSTEM, null));
-            return new PaymentResult.Success();
+            int payee = destination(account);
+            this.api.transfer(new TransferRequest(payer.getAccountId(), payee, fee, memo, player, null, PLUGIN_SYSTEM, null));
+            return new PaymentResult.Success(ID_PREFIX + payee);
         });
     }
 
@@ -86,9 +88,9 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
                                          @NotNull String memo) {
         return transfer(account, () -> {
             Account payee = this.api.resolveOrCreatePersonal(player);
-            this.api.transfer(new TransferRequest(destination(account), payee.getAccountId(), BigDecimal.valueOf(amount), memo,
+            this.api.transfer(new TransferRequest(paid(account), payee.getAccountId(), BigDecimal.valueOf(amount), memo,
                     player, null, PLUGIN_SYSTEM, null));
-            return new PaymentResult.Success();
+            return new PaymentResult.Success(account);
         });
     }
 
@@ -123,6 +125,13 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
                     + "', so its exam fees go to Exams' own account.");
         }
         return this.systemAccountId;
+    }
+
+    /** The account a charge named. A name is from Vault, before the server moved to Treasury. */
+    private int paid(@Nullable String account) {
+        return account != null && account.startsWith(ID_PREFIX)
+                ? Integer.parseInt(account.substring(ID_PREFIX.length()))
+                : destination(account);
     }
 
     /** @return null when there is no such account; computeIfAbsent then keeps nothing */

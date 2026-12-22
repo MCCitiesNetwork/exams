@@ -12,6 +12,7 @@ import com.minecraftcitiesnetwork.exams.core.exam.SavedAttempt;
 import com.minecraftcitiesnetwork.exams.core.history.AttemptRecord;
 import com.minecraftcitiesnetwork.exams.core.history.PlayerRecord;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
+import com.minecraftcitiesnetwork.exams.paper.UnfinishedWork;
 import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
 import com.minecraftcitiesnetwork.exams.paper.economy.EconomyCalls;
 import com.minecraftcitiesnetwork.exams.paper.economy.EconomyProvider;
@@ -35,12 +36,18 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -174,13 +181,13 @@ class ExamServiceTest {
         @Override
         public @NotNull PaymentResult charge(@NotNull UUID player, @Nullable String account, double amount, @NotNull String memo) {
             this.calls.add("charge " + account + " " + amount);
-            return this.chargeResults.isEmpty() ? new PaymentResult.Success() : this.chargeResults.removeFirst();
+            return this.chargeResults.isEmpty() ? new PaymentResult.Success(account) : this.chargeResults.removeFirst();
         }
 
         @Override
         public @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount, @NotNull String memo) {
             this.calls.add("refund " + account + " " + amount);
-            return this.refundResults.isEmpty() ? new PaymentResult.Success() : this.refundResults.removeFirst();
+            return this.refundResults.isEmpty() ? new PaymentResult.Success(account) : this.refundResults.removeFirst();
         }
     }
 
@@ -256,9 +263,13 @@ class ExamServiceTest {
 
     /** A service as a fresh start of the plugin makes it: nothing open, the same database. */
     private ExamService newService() {
+        return newService(this.pendingIo::add, new UnfinishedWork(Runnable::run));
+    }
+
+    private ExamService newService(Executor io, UnfinishedWork unfinished) {
         return new ExamService(() -> this.exams, this.settings::get, TestMessages.shipped(), this.players,
-                this.events, this.delays, this.economy, new EconomyCalls(this.pendingIo::add, Runnable::run), this.rewards,
-                this.history, new AttemptFactory(new Random(1)), this.saves, Runnable::run, this.now::get, this.logger);
+                this.events, this.delays, this.economy, new EconomyCalls(io, unfinished), this.rewards,
+                this.history, new AttemptFactory(new Random(1)), this.saves, unfinished, this.now::get, this.logger);
     }
 
     private void runIo() {
@@ -427,6 +438,54 @@ class ExamServiceTest {
     }
 
     @Test
+    void aRefundComesFromTheAccountTheEconomySaysItPaid() {
+        this.economy.chargeResults.add(new PaymentResult.Success("#2"));
+        Builder refunding = builder();
+        refunding.refundOnCancel = true;
+        exam(refunding);
+        start();
+        Assertions.assertEquals("#2", this.saves.rows.get(PLAYER).feeAccount());
+        this.service.cancel(PLAYER);
+        Assertions.assertEquals("refund #2 50.0", this.economy.calls.getLast());
+    }
+
+    /** The server stops while {@code body}'s work runs elsewhere: its scheduler no longer takes the plugin's tasks. */
+    private void stopWhileRunning(Consumer<ExamService> body) {
+        try (ExecutorService io = Executors.newSingleThreadExecutor()) {
+            UnfinishedWork unfinished = new UnfinishedWork(task -> {
+                throw new IllegalPluginAccessException("disabled");
+            });
+            ExamService stopping = newService(io, unfinished);
+            body.accept(stopping);
+            stopping.suspendAll();
+            Assertions.assertEquals(List.of(), unfinished.finish(Duration.ofSeconds(10)));
+        }
+    }
+
+    @Test
+    void aFeePaidAsTheServerStopsIsRefunded() {
+        this.economy.blocking = true;
+        AtomicReference<CompletableFuture<ExamService.StartResult>> result = new AtomicReference<>();
+        stopWhileRunning(stopping -> result.set(stopping.start(PLAYER, "driver")));
+        Assertions.assertEquals(ExamService.StartResult.SERVER_STOPPING, result.get().join());
+        Assertions.assertEquals(List.of("charge GovEducation 50.0", "refund GovEducation 50.0"), this.economy.calls);
+        Assertions.assertEquals(List.of("EXAMS » Your $50.00 fee was refunded."), this.players.sent);
+        Assertions.assertTrue(this.saves.rows.isEmpty());
+    }
+
+    @Test
+    void passCommandsWaitingForTheRewardsRunBeforeTheServerStops() {
+        this.rewards.next = CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS));
+        stopWhileRunning(stopping -> {
+            stopping.start(PLAYER, "driver");
+            stopping.answer(PLAYER, 0, 0);
+            stopping.answer(PLAYER, 1, 0);
+            Assertions.assertFalse(this.players.commands.contains("pass %player_name%"));
+        });
+        Assertions.assertTrue(this.players.commands.contains("pass %player_name%"));
+    }
+
+    @Test
     void aCancelledCommenceEventRefunds() {
         this.events.cancelCommence = true;
         Assertions.assertEquals(ExamService.StartResult.CANCELLED_BY_PLUGIN, start());
@@ -573,6 +632,20 @@ class ExamServiceTest {
         this.service.cancel(PLAYER);
         Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
         Assertions.assertEquals("refund GovEducation 50.0", this.economy.calls.getLast());
+    }
+
+    @Test
+    void cancellingAfterTheTimeLimitIsATimeoutAndRefundsNothing() {
+        Builder refunding = builder();
+        refunding.refundOnCancel = true;
+        refunding.timeLimit = 60;
+        exam(refunding);
+        start();
+        // The timer counts ticks, so on a slow server it is still to come.
+        this.now.set(T0.plusSeconds(61));
+        this.service.cancel(PLAYER);
+        Assertions.assertEquals(List.of(AttemptOutcome.TIMED_OUT), recorded());
+        Assertions.assertEquals(List.of("charge GovEducation 50.0"), this.economy.calls);
     }
 
     @Test
@@ -757,8 +830,8 @@ class ExamServiceTest {
         restarted.join(PLAYER);
 
         Assertions.assertTrue(restarted.attemptOf(PLAYER).isEmpty());
-        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
-        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), this.events.concluded);
+        Assertions.assertEquals(List.of(AttemptOutcome.EXAM_CHANGED), recorded());
+        Assertions.assertEquals(List.of(AttemptOutcome.EXAM_CHANGED), this.events.concluded);
         Assertions.assertEquals(50, this.store.rows.getFirst().percent());
         Assertions.assertTrue(this.saves.rows.isEmpty());
         runIo();
@@ -766,6 +839,19 @@ class ExamServiceTest {
         Assertions.assertEquals(List.of(
                 "EXAMS » Driving was changed while the server was down, so your attempt was cancelled.",
                 "EXAMS » Your $50.00 fee was refunded."), this.players.sent);
+    }
+
+    @Test
+    void anExamChangedWhileTheServerWasDownCanBeTakenAgainAtOnce() {
+        Builder cooling = builder();
+        cooling.cooldown = 86400;
+        exam(cooling);
+        ExamService restarted = restartedAfterOneAnswer();
+        cooling.firstPrompt = "Q1, with its typo fixed";
+        exam(cooling);
+        this.players.online.add(PLAYER);
+        restarted.join(PLAYER);
+        Assertions.assertEquals(ExamService.StartResult.STARTED, restarted.start(PLAYER, "driver").join());
     }
 
     @Test
@@ -777,7 +863,7 @@ class ExamServiceTest {
         restarted.join(PLAYER);
         runIo();
 
-        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
+        Assertions.assertEquals(List.of(AttemptOutcome.EXAM_CHANGED), recorded());
         Assertions.assertEquals(List.of("refund GovEducation 50.0"), this.economy.calls);
         Assertions.assertEquals("EXAMS » Driving was changed while the server was down, so your attempt was cancelled.",
                 this.players.sent.getFirst());
@@ -797,7 +883,7 @@ class ExamServiceTest {
         restarted.join(PLAYER);
         runIo();
 
-        Assertions.assertEquals(List.of(AttemptOutcome.CANCELLED), recorded());
+        Assertions.assertEquals(List.of(AttemptOutcome.EXAM_CHANGED), recorded());
         Assertions.assertTrue(this.logs.stream().anyMatch(log -> log.getLevel() == Level.WARNING
                 && log.getMessage().contains("cannot carry on")), this.logs.toString());
         // Its history still says how far the player had got.

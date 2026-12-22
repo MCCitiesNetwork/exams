@@ -96,6 +96,7 @@ history:
     timed-out: '<red>timed out'
     cancelled: '<gray>cancelled'
     abandoned: '<gray>abandoned'
+    exam-changed: '<gray>exam changed'
 
 block:
   # <exam>

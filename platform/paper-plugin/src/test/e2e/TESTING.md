@@ -63,6 +63,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | An operator breaking it removes it; a player cannot break it | blocks | V |
 | A click does not place what is in hand | blocks | V |
 | A block whose exam is gone says so | blocks | V |
+| Another plugin refuses the click: no exam, no fee | blocks | V |
+| An id with an apostrophe, an accent and a space | blocks | V |
 | A block that cannot be stored is undone and reported | database | V |
 | Blocks survive a restart | lifecycle | V |
 
@@ -86,6 +88,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | 26 answers A–Z; a one-answer question | flow | V B F T |
 | MiniMessage in exam text; `/find <item>` and `<prefix>` shown as written; a broken tag raw | flow | V B F T |
 | A 1.x file: positional responses | flow | V B F T |
+| `%placeholders%` filled in the name, question and answers; a lone `%` left alone | flow | V B F T |
+| Tags in a placeholder's value do nothing; its `§` colours show | unit only | |
 | Leaving with no grace time abandons at once | flow | V B F T |
 
 ## Time, pools, cooldowns, prerequisites
@@ -117,6 +121,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Placeholder through PlaceholderAPI, met and not met | requirements | V |
 | A placeholder no expansion knows never passes | requirements | V |
 | Without PlaceholderAPI a placeholder requirement cannot be checked | environments | B |
+| A value that is not a number, an empty `required-nodes`: misconfigured, not met by everyone | boot | V |
 | Several failing: each listed, in file order | requirements | V |
 | Requirements before any fee | money | V |
 
@@ -133,10 +138,14 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | An account the economy lacks: Vault refuses and the player keeps the money; Treasury pays Exams' own account, warned once | money, treasury | V T |
 | A refund the account can no longer pay: the player and staff told | money, treasury | V T |
 | A time-out keeps the fee even when cancel would refund | money | V |
+| Cancelling after the limit, before a late timer: a time-out | unit only | |
+| Vault fails half way through a payment: put back, or logged with who and how much | unit only | |
+| Treasury: a refund comes from the account paid, though its name now leads elsewhere | unit only | |
 | Cancelled by another plugin: refunded | money | V |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
 | A second click while paying: "still going through", charged once | treasury | T |
 | Leaving while paying: refunded, no exam | treasury | T |
+| The server stops while a fee is being taken: refunded before it is down | treasury | T |
 
 ## Rewards and commands
 
@@ -146,6 +155,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Pass commands run after the rewards: the first sees the new group | rewards | V |
 | Name and UUID filled; PlaceholderAPI filled; a leading slash dropped | rewards | V |
 | A command no plugin has warned about; the rest run | rewards | V |
+| A command whose placeholder throws is logged; the rest run | unit only | |
+| The server stops while rewards are being granted: the pass commands still run | unit only | |
 | An unknown group and an unknown track warned about | rewards | V |
 | A fail grants nothing, runs no pass command; `[""]` runs nothing | rewards | V |
 | Rewards outlive a rejoin | rewards | V |
@@ -170,12 +181,14 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Case | Spec | Env |
 |---|---|---|
 | Grace time: back in time carries on at the same question | lifecycle | V |
+| 1.x's `delay-exam-cancellation-on-disconnect` still gives five minutes, with a warning | lifecycle | V |
 | Grace time: away past it abandons, and the event fires for the offline player | lifecycle | V |
 | Grace time starts over on each leave | lifecycle | V |
 | A time limit runs out while away | lifecycle | V |
 | A stop ends nothing: the attempt carries on at the same question, earlier answers counted; history survives | lifecycle | V |
 | A time limit is paused while the server is down | lifecycle | V |
-| An exam changed while down: cancelled, the fee refunded though the exam does not refund cancels | lifecycle | V |
+| An exam changed while down: ended as `EXAM_CHANGED`, the fee refunded though the exam does not refund cancels | lifecycle | V |
+| An exam changed while down starts no cooldown | unit only | |
 | An attempt waits through two restarts for its player | lifecycle | V |
 | A crash (no `onDisable`) resumes from the last answer | unit only | |
 | A saved attempt that cannot be read is warned about, cancelled and refunded | unit only | |

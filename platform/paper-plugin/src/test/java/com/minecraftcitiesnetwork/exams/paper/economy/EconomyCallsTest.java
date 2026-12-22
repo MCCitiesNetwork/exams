@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.exams.paper.economy;
 
+import com.minecraftcitiesnetwork.exams.paper.UnfinishedWork;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -44,13 +45,13 @@ class EconomyCallsTest {
             @Override
             public @NotNull PaymentResult charge(@NotNull UUID player, @Nullable String account, double amount,
                                                  @NotNull String memo) {
-                return new PaymentResult.Success();
+                return new PaymentResult.Success(account);
             }
 
             @Override
             public @NotNull PaymentResult refund(@NotNull UUID player, @Nullable String account, double amount,
                                                  @NotNull String memo) {
-                return new PaymentResult.Success();
+                return new PaymentResult.Success(account);
             }
         };
     }
@@ -58,8 +59,8 @@ class EconomyCallsTest {
     @Test
     void aBlockingProviderRunsOnTheIoExecutorAndAnswersOnTheMainThread() {
         List<String> log = new ArrayList<>();
-        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new Recording("main", log));
-        CompletableFuture<String> result = calls.run(provider(true), () -> "paid");
+        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new UnfinishedWork(new Recording("main", log)));
+        CompletableFuture<String> result = calls.run(provider(true), "paying", () -> "paid");
         Assertions.assertEquals("paid", result.join());
         Assertions.assertEquals(List.of("io", "main"), log);
     }
@@ -67,8 +68,8 @@ class EconomyCallsTest {
     @Test
     void aProviderThatDoesNoIoRunsInlineOnTheCaller() {
         List<String> log = new ArrayList<>();
-        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new Recording("main", log));
-        CompletableFuture<String> result = calls.run(provider(false), () -> "paid");
+        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new UnfinishedWork(new Recording("main", log)));
+        CompletableFuture<String> result = calls.run(provider(false), "paying", () -> "paid");
         Assertions.assertTrue(result.isDone());
         Assertions.assertEquals("paid", result.join());
         Assertions.assertEquals(List.of(), log);
@@ -76,12 +77,12 @@ class EconomyCallsTest {
 
     @Test
     void aFailingCallCompletesExceptionally() {
-        EconomyCalls calls = new EconomyCalls(Runnable::run, Runnable::run);
-        CompletableFuture<String> inline = calls.run(provider(false), () -> {
+        EconomyCalls calls = new EconomyCalls(Runnable::run, new UnfinishedWork(Runnable::run));
+        CompletableFuture<String> inline = calls.run(provider(false), "paying", () -> {
             throw new IllegalStateException("broken");
         });
         Assertions.assertTrue(inline.isCompletedExceptionally());
-        CompletableFuture<String> async = calls.run(provider(true), () -> {
+        CompletableFuture<String> async = calls.run(provider(true), "paying", () -> {
             throw new IllegalStateException("broken");
         });
         Assertions.assertTrue(async.isCompletedExceptionally());

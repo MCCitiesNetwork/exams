@@ -37,6 +37,19 @@ test('with a grace time, a player who comes back in time carries on where they w
     });
 });
 
+test("1.x's switch for a grace time still gives one, and says to write the new setting", async ({ player, server, env }) => {
+    await withReloaded(server, examsFile(env, 'config.yml'),
+        original => original!.replace(/^disconnect-grace-seconds: .*$/m, 'plugin:\n  delay-exam-cancellation-on-disconnect: true'),
+        async () => {
+            await loggedNow(server, /config\.yml still has 1\.x's plugin\.delay-exam-cancellation-on-disconnect, so it is read as disconnect-grace-seconds: 300/);
+            const at = await examBlock(player, 'smoke', 'Smoke Test');
+            await answerAndFollow(player, await open(player, at), 'Right');
+            expect((await rejoinToQuestion(player)).title).toBe(title('Smoke Test', 2, 2));
+            player.chat('/exams cancel');
+            await expect(player).toHaveReceivedMessage(message('cancel.cancelled'));
+        });
+});
+
 test('with a grace time, a player who stays away past it has the exam abandoned', async ({ player, server, createPlayer, env }) => {
     await withGrace(server, env, 3, async () => {
         const at = await examBlock(player, 'smoke', 'Smoke Test');
@@ -214,7 +227,9 @@ test('an exam changed while the server was down cancels the attempt and refunds 
             await expect(player).toHaveReceivedMessage(message('resume.exam-changed', { exam: 'Paid Exam' }));
             await expect(player).toHaveReceivedMessage(message('cancel.refunded', { amount: '100.00' }));
             await balanceBecomes(server, player.username!, 150);
-            await loggedNow(server, `PROBE event conclude ${player.username} paid CANCELLED`);
+            await loggedNow(server, `PROBE event conclude ${player.username} paid EXAM_CHANGED`);
+            player.chat('/exams history');
+            await expect(player).toHaveReceivedMessage(historyRow('Paid Exam', 'exam-changed', 0));
             player.chat('/exams show');
             await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
         } finally {

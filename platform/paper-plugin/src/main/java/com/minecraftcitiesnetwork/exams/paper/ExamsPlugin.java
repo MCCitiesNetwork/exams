@@ -44,6 +44,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ExamsPlugin extends JavaPlugin {
 
     private static final long IO_SHUTDOWN_SECONDS = 10;
+    private static final Duration UNFINISHED_WORK_LIMIT = Duration.ofSeconds(10);
 
     /** What the three kinds of file hold. */
     private record Files(@NotNull ConfigFiles.Loaded config, @NotNull Map<String, ExamDefinition> exams) {
@@ -85,6 +87,7 @@ public final class ExamsPlugin extends JavaPlugin {
     private @Nullable ExecutorService io;
     private @Nullable ExamsDatabase database;
     private @Nullable ExamService examService;
+    private @Nullable UnfinishedWork unfinished;
     private @Nullable Runnable unregisterExpansion;
     private boolean rewardsWithoutLuckPerms;
 
@@ -146,10 +149,11 @@ public final class ExamsPlugin extends JavaPlugin {
                 () -> FloodgateForms.create(mainThread()));
         QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get,
                 floodgate == null ? new NoBedrockForms() : floodgate);
+        this.unfinished = new UnfinishedWork(mainThread());
         ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
-                new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, mainThread()),
-                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), openAttempts, mainThread(), Instant::now,
+                new BukkitExamEvents(getServer()), new BukkitDelays(this), economy, new EconomyCalls(this.io, this.unfinished),
+                rewards, history, new AttemptFactory(RandomGenerator.getDefault()), openAttempts, this.unfinished, Instant::now,
                 getLogger());
         this.examService = service;
         service.restore(savedAttempts);
@@ -184,6 +188,11 @@ public final class ExamsPlugin extends JavaPlugin {
         // First, while the IO executor still takes the saves: open attempts carry on after the restart.
         if (this.examService != null) {
             this.examService.suspendAll();
+        }
+        // Then payments and rewards under way, while there is still a thread to refund on.
+        if (this.unfinished != null) {
+            this.unfinished.finish(UNFINISHED_WORK_LIMIT).forEach(what -> getLogger().severe("Stopped before this was done, "
+                    + "so check it by hand: " + what));
         }
         if (this.unregisterExpansion != null) {
             this.unregisterExpansion.run();
@@ -244,7 +253,7 @@ public final class ExamsPlugin extends JavaPlugin {
         EconomyProvider treasury = optional("Treasury", "; trying Vault",
                 () -> TreasuryProviderFactory.create(getServer(), settings.treasuryAccount(), getLogger()));
         // Vault with no economy plugin behind it is not Vault failing; the caller says what is missing.
-        return treasury != null ? treasury : optional("Vault", "", false, () -> VaultEconomyProvider.find(getServer()));
+        return treasury != null ? treasury : optional("Vault", "", false, () -> VaultEconomyProvider.find(getServer(), getLogger()));
     }
 
     /** {@link #optional(String, String, boolean, Supplier)}, where a null means the plugin did not register its API. */

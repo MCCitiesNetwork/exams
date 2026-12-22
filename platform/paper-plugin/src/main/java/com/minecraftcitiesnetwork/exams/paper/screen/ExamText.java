@@ -5,10 +5,12 @@ import com.minecraftcitiesnetwork.exams.core.exam.ExamDefinition;
 import com.minecraftcitiesnetwork.exams.core.exam.ShownQuestion;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.ParsingException;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -19,11 +21,49 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ExamText {
 
+    /** Strict, so it closes each colour it opens and none runs into the text after the value. */
+    private static final MiniMessage VALUES = MiniMessage.builder().strict(true).build();
+
     private ExamText() {
     }
 
     public static @NotNull Component of(@NotNull String text) {
         return of(text, TagResolver.empty());
+    }
+
+    /** The question with the placeholders in its prompt and answers filled. */
+    static @NotNull ShownQuestion fill(@NotNull ShownQuestion question, @NotNull UnaryOperator<String> placeholders) {
+        return new ShownQuestion(question.index(), fill(question.prompt(), placeholders),
+                question.answers().stream().map(answer -> fill(answer, placeholders)).toList(), question.correct());
+    }
+
+    /**
+     * Fills the {@code %...%} placeholders in an exam's text, before it is parsed. A value is shown
+     * as it is, with its section-sign colours: a player may have chosen it, so tags in it do nothing.
+     *
+     * @param placeholders gives a {@code %name%} its value, or hands it back when it has none
+     */
+    static @NotNull String fill(@NotNull String text, @NotNull UnaryOperator<String> placeholders) {
+        StringBuilder filled = new StringBuilder();
+        int from = 0;
+        for (int start = text.indexOf('%'); start >= 0; start = text.indexOf('%', from)) {
+            int end = text.indexOf('%', start + 1);
+            if (end < 0) {
+                break;
+            }
+            String placeholder = text.substring(start, end + 1);
+            String value = placeholders.apply(placeholder);
+            filled.append(text, from, start);
+            if (value.equals(placeholder)) {
+                // Not one: "50% of %player_name%" has its first at the second sign.
+                filled.append('%');
+                from = start + 1;
+            } else {
+                filled.append(VALUES.serialize(LegacyComponentSerializer.legacySection().deserialize(value)));
+                from = end + 1;
+            }
+        }
+        return filled.append(text, from, text.length()).toString();
     }
 
     /** With {@code resolvers} only: for an exam file's own messages, which may use the values they are given. */

@@ -72,4 +72,13 @@ class PlayerRecordTest {
         ExamRecord failed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.TIMED_OUT, 50.0, T0))).exam("driver");
         Assertions.assertTrue(RetakeRule.cooldownEnds(failed, 0).isEmpty());
     }
+
+    @Test
+    void anExamThatChangedUnderThePlayerStartsNoCooldown() {
+        ExamRecord changed = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.EXAM_CHANGED, 50.0, T0))).exam("driver");
+        Assertions.assertEquals(Duration.ZERO, RetakeRule.remaining(changed, 3600, T0.plusSeconds(1)));
+        Assertions.assertTrue(changed.best().isEmpty());
+        ExamRecord cancelled = PlayerRecord.of(List.of(attempt("driver", AttemptOutcome.CANCELLED, 50.0, T0))).exam("driver");
+        Assertions.assertEquals(Duration.ofSeconds(3599), RetakeRule.remaining(cancelled, 3600, T0.plusSeconds(1)));
+    }
 }

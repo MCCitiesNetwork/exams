@@ -7,8 +7,8 @@ import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * When a player may try an exam again. Any attempt that does not pass, cancelled and abandoned
- * included, starts the cooldown: otherwise cancelling would be a free look at the questions.
+ * When a player may try an exam again: a cooldown after their last attempt, if that ended in a way
+ * that {@link AttemptOutcome#startsCooldown starts one}.
  */
 public final class RetakeRule {
 
@@ -18,7 +18,7 @@ public final class RetakeRule {
     /** @return when the cooldown ends, or empty if there is none */
     public static @NotNull Optional<Instant> cooldownEnds(@NotNull ExamRecord record, long cooldownSeconds) {
         if (cooldownSeconds <= 0 || record.lastFinished().isEmpty()
-                || record.lastOutcome().orElse(AttemptOutcome.PASSED) == AttemptOutcome.PASSED) {
+                || !record.lastOutcome().map(AttemptOutcome::startsCooldown).orElse(false)) {
             return Optional.empty();
         }
         return Optional.of(record.lastFinished().get().plusSeconds(cooldownSeconds));

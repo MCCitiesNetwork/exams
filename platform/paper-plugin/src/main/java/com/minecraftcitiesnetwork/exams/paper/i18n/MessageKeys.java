@@ -52,6 +52,7 @@ public final class MessageKeys {
     public static final String HISTORY_OUTCOME_TIMED_OUT = "history.outcome.timed-out";
     public static final String HISTORY_OUTCOME_CANCELLED = "history.outcome.cancelled";
     public static final String HISTORY_OUTCOME_ABANDONED = "history.outcome.abandoned";
+    public static final String HISTORY_OUTCOME_EXAM_CHANGED = "history.outcome.exam-changed";
     public static final String BLOCK_CREATED = "block.created";
     public static final String BLOCK_ALREADY_EXISTS = "block.already-exists";
     public static final String BLOCK_NO_BLOCK = "block.no-block";

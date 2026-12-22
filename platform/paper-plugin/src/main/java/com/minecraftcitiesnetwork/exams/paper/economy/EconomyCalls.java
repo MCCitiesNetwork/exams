@@ -1,8 +1,8 @@
 package com.minecraftcitiesnetwork.exams.paper.economy;
 
+import com.minecraftcitiesnetwork.exams.paper.UnfinishedWork;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 
@@ -14,14 +14,16 @@ import org.jetbrains.annotations.NotNull;
 public final class EconomyCalls {
 
     private final Executor io;
-    private final Executor mainThread;
+    private final UnfinishedWork unfinished;
 
-    public EconomyCalls(@NotNull Executor io, @NotNull Executor mainThread) {
+    public EconomyCalls(@NotNull Executor io, @NotNull UnfinishedWork unfinished) {
         this.io = io;
-        this.mainThread = mainThread;
+        this.unfinished = unfinished;
     }
 
-    public <T> @NotNull CompletableFuture<T> run(@NotNull EconomyProvider provider, @NotNull Supplier<T> call) {
+    /** @param what names the call in the log, should the server stop before it is done */
+    public <T> @NotNull CompletableFuture<T> run(@NotNull EconomyProvider provider, @NotNull String what,
+                                                 @NotNull Supplier<T> call) {
         if (!provider.blocking()) {
             try {
                 return CompletableFuture.completedFuture(call.get());
@@ -29,6 +31,6 @@ public final class EconomyCalls {
                 return CompletableFuture.failedFuture(ex);
             }
         }
-        return CompletableFuture.supplyAsync(call, this.io).thenApplyAsync(Function.identity(), this.mainThread);
+        return this.unfinished.track(what, CompletableFuture.supplyAsync(call, this.io));
     }
 }

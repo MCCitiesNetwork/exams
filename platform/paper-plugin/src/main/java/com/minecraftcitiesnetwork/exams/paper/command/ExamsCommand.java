@@ -22,6 +22,7 @@ import io.papermc.paper.command.brigadier.Commands;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -93,15 +94,16 @@ public final class ExamsCommand {
                                 .executes(context -> historyOf(context, deps))))
                 .then(Commands.literal("create")
                         .requires(source -> source.getSender().hasPermission(ExamsPermissions.CREATE))
-                        .then(Commands.argument(EXAM, StringArgumentType.word())
+                        // Greedy, because an id is any YAML key: a word takes no apostrophe, accent or space.
+                        .then(Commands.argument(EXAM, StringArgumentType.greedyString())
                                 .suggests((context, builder) -> {
                                     deps.definitions().get().keySet().stream().sorted()
-                                            .filter(id -> id.startsWith(builder.getRemainingLowerCase()))
+                                            .filter(id -> id.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))
                                             .forEach(builder::suggest);
                                     return builder.buildFuture();
                                 })
                                 .executes(context -> asPlayer(context, deps,
-                                        player -> create(player, StringArgumentType.getString(context, EXAM), deps)))))
+                                        player -> create(player, StringArgumentType.getString(context, EXAM).trim(), deps)))))
                 .then(Commands.literal("remove")
                         .requires(source -> source.getSender().hasPermission(ExamsPermissions.REMOVE))
                         .executes(context -> asPlayer(context, deps, player -> delete(player, deps))))
@@ -179,6 +181,7 @@ public final class ExamsCommand {
             case TIMED_OUT -> MessageKeys.HISTORY_OUTCOME_TIMED_OUT;
             case CANCELLED -> MessageKeys.HISTORY_OUTCOME_CANCELLED;
             case ABANDONED -> MessageKeys.HISTORY_OUTCOME_ABANDONED;
+            case EXAM_CHANGED -> MessageKeys.HISTORY_OUTCOME_EXAM_CHANGED;
         };
     }
 

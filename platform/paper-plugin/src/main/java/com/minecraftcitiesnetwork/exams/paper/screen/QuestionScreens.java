@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -40,14 +41,19 @@ public final class QuestionScreens {
         this.bedrock = bedrock;
     }
 
-    /** Does nothing when the attempt has no question left. */
-    public void show(@NotNull Player player, @NotNull Attempt attempt, @NotNull Instant now, @NotNull AnswerHandler onAnswer) {
+    /**
+     * Does nothing when the attempt has no question left.
+     *
+     * @param placeholders fills one {@code %...%} for the player, as {@link ExamText#fill} asks
+     */
+    public void show(@NotNull Player player, @NotNull Attempt attempt, @NotNull Instant now, @NotNull AnswerHandler onAnswer,
+                     @NotNull UnaryOperator<String> placeholders) {
         Optional<ShownQuestion> current = attempt.currentQuestion();
         if (current.isEmpty()) {
             return;
         }
-        ShownQuestion question = current.get();
-        Component examName = ExamText.of(attempt.examName());
+        ShownQuestion question = ExamText.fill(current.get(), placeholders);
+        Component examName = ExamText.of(ExamText.fill(attempt.examName(), placeholders));
         if (this.bedrock.isBedrockPlayer(player)) {
             BedrockQuestionForm form = BedrockQuestionForm.build(this.messages, this.settings.get().bedrockButtonMaxLength(),
                     examName, question, attempt.questionCount());

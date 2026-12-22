@@ -32,6 +32,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("UnstableApiUsage")
 public final class ExamsProbe extends JavaPlugin implements Listener {
 
-    /** Which of Exams' cancellable events the probe cancels: create, remove, commence. */
+    /** Which events the probe cancels: Exams' create, remove and commence, and a click on a block. */
     private final Set<String> cancelling = ConcurrentHashMap.newKeySet();
     /** Counted down to release the database lock. Main thread only. */
     private CountDownLatch releaseDatabase = new CountDownLatch(0);
@@ -275,6 +277,14 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
 
     private static @NotNull String state(@Nullable Plugin plugin) {
         return plugin == null ? "missing" : plugin.isEnabled() ? "enabled" : "disabled";
+    }
+
+    /** Refuses a click as a plugin that protects a region does. */
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onClick(@NotNull PlayerInteractEvent event) {
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && this.cancelling.contains("click")) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
