@@ -62,7 +62,8 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **A fee account Vault refuses does not stop the exam**, as in 1.x: the fee goes to no account, with one warning per
   account. One that throws does stop it, and the player is paid back.
 - **A message set to `''` is off**, so `ConfigFiles` fills in only keys that are missing (`mergeFrom` would
-  refill it) and `MessageLoading` keeps it (`MessageContainer.load` skips it, and the key would show).
+  refill it), `MessageLoading` keeps it (`MessageContainer.load` skips it, and the key would show), and every chat message
+  goes through `Chat.send`, which does not send it (it would show as an empty line).
 - **Breaking an exam block is decided at `HIGH` and recorded at `MONITOR`**: another plugin can stop the break between.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.

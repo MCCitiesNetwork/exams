@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.exams.paper.config.ExamsSettings;
 import com.minecraftcitiesnetwork.exams.paper.economy.Amounts;
 import com.minecraftcitiesnetwork.exams.paper.exam.ExamService;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
+import com.minecraftcitiesnetwork.exams.paper.i18n.Chat;
 import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
 import com.minecraftcitiesnetwork.exams.paper.screen.ExamText;
 import com.minecraftcitiesnetwork.exams.paper.block.Positions;
@@ -125,12 +126,12 @@ public final class ExamsCommand {
                 .sorted((a, b) -> a.id().compareTo(b.id()))
                 .toList();
         if (exams.isEmpty()) {
-            sender.sendMessage(messages.messageFor(MessageKeys.LIST_EMPTY));
+            Chat.send(sender, messages.messageFor(MessageKeys.LIST_EMPTY));
             return Command.SINGLE_SUCCESS;
         }
-        sender.sendMessage(messages.messageFor(MessageKeys.LIST_HEADER));
+        Chat.send(sender, messages.messageFor(MessageKeys.LIST_HEADER));
         for (ExamDefinition exam : exams) {
-            sender.sendMessage(messages.messageFor(MessageKeys.LIST_ROW,
+            Chat.send(sender, messages.messageFor(MessageKeys.LIST_ROW,
                     ExamText.name(exam), Amounts.amount(exam.cost())));
         }
         return Command.SINGLE_SUCCESS;
@@ -142,7 +143,7 @@ public final class ExamsCommand {
         // Only players this server has seen: no lookup at Mojang from a command.
         OfflinePlayer target = sender.getServer().getOfflinePlayerIfCached(name);
         if (target == null) {
-            sender.sendMessage(deps.messages().messageFor(MessageKeys.HISTORY_UNKNOWN_PLAYER, MessageContainer.value(PLAYER, name)));
+            Chat.send(sender, deps.messages().messageFor(MessageKeys.HISTORY_UNKNOWN_PLAYER, MessageContainer.value(PLAYER, name)));
             return Command.SINGLE_SUCCESS;
         }
         history(sender, target, deps);
@@ -156,16 +157,16 @@ public final class ExamsCommand {
         deps.history().recent(id, HISTORY_ROWS).whenComplete((attempts, failure) -> {
             if (failure != null) {
                 deps.logger().log(Level.SEVERE, "Could not read the exam history of " + id, failure);
-                sender.sendMessage(messages.messageFor(MessageKeys.COMMON_ERROR));
+                Chat.send(sender, messages.messageFor(MessageKeys.COMMON_ERROR));
                 return;
             }
             if (attempts.isEmpty()) {
-                sender.sendMessage(messages.messageFor(MessageKeys.HISTORY_EMPTY, MessageContainer.value(PLAYER, name)));
+                Chat.send(sender, messages.messageFor(MessageKeys.HISTORY_EMPTY, MessageContainer.value(PLAYER, name)));
                 return;
             }
-            sender.sendMessage(messages.messageFor(MessageKeys.HISTORY_HEADER, MessageContainer.value(PLAYER, name)));
+            Chat.send(sender, messages.messageFor(MessageKeys.HISTORY_HEADER, MessageContainer.value(PLAYER, name)));
             for (AttemptRecord attempt : attempts) {
-                sender.sendMessage(messages.messageFor(MessageKeys.HISTORY_ROW,
+                Chat.send(sender, messages.messageFor(MessageKeys.HISTORY_ROW,
                         ExamText.name(attempt.examId(), deps.definitions().get()),
                         MessageContainer.value("date", DATE.format(attempt.finished())),
                         MessageContainer.markup("outcome", messages.messageFor(outcomeKey(attempt.outcome()))),
@@ -189,7 +190,7 @@ public final class ExamsCommand {
         MessageContainer messages = deps.messages();
         ExamDefinition exam = deps.definitions().get().get(examId);
         if (exam == null) {
-            player.sendMessage(messages.messageFor(MessageKeys.BLOCK_UNKNOWN_EXAM, MessageContainer.value("exam", examId)));
+            Chat.send(player, messages.messageFor(MessageKeys.BLOCK_UNKNOWN_EXAM, MessageContainer.value("exam", examId)));
             return;
         }
         Block block = target(player, deps);
@@ -199,8 +200,8 @@ public final class ExamsCommand {
         ExamBlockPosition position = Positions.of(block);
         switch (deps.examBlocks().create(position, player.getUniqueId(), examId)) {
             case ExamBlockService.CreateResult.AlreadyExists ignored ->
-                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
-            case ExamBlockService.CreateResult.Cancelled ignored -> player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
+                    Chat.send(player, messages.messageFor(MessageKeys.BLOCK_ALREADY_EXISTS));
+            case ExamBlockService.CreateResult.Cancelled ignored -> Chat.send(player, messages.messageFor(MessageKeys.BLOCK_BLOCKED));
             case ExamBlockService.CreateResult.Created created -> reportWrite(created.stored(), player, deps,
                     "store the exam block at " + position, messages.messageFor(MessageKeys.BLOCK_CREATED, ExamText.name(exam)));
         }
@@ -215,8 +216,8 @@ public final class ExamsCommand {
         ExamBlockPosition position = Positions.of(block);
         switch (deps.examBlocks().remove(position, player.getUniqueId())) {
             case ExamBlockService.RemoveResult.NotAnExamBlock ignored ->
-                    player.sendMessage(messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
-            case ExamBlockService.RemoveResult.Cancelled ignored -> player.sendMessage(messages.messageFor(MessageKeys.BLOCK_BLOCKED));
+                    Chat.send(player, messages.messageFor(MessageKeys.BLOCK_NOT_AN_EXAM_BLOCK));
+            case ExamBlockService.RemoveResult.Cancelled ignored -> Chat.send(player, messages.messageFor(MessageKeys.BLOCK_BLOCKED));
             case ExamBlockService.RemoveResult.Removed removed -> {
                 // As in 1.x, the block that started the exam goes too, before the row.
                 block.setType(Material.AIR);
@@ -232,9 +233,9 @@ public final class ExamsCommand {
         write.whenComplete((ignored, failure) -> {
             if (failure != null) {
                 deps.logger().log(Level.SEVERE, "Could not " + what, failure);
-                player.sendMessage(deps.messages().messageFor(MessageKeys.COMMON_ERROR));
+                Chat.send(player, deps.messages().messageFor(MessageKeys.COMMON_ERROR));
             } else {
-                player.sendMessage(success);
+                Chat.send(player, success);
             }
         });
     }
@@ -244,7 +245,7 @@ public final class ExamsCommand {
         int distance = deps.settings().get().blockMaxDistance();
         Block block = player.getTargetBlockExact(distance);
         if (block == null || block.getType().isAir()) {
-            player.sendMessage(deps.messages().messageFor(MessageKeys.BLOCK_NO_BLOCK,
+            Chat.send(player, deps.messages().messageFor(MessageKeys.BLOCK_NO_BLOCK,
                     MessageContainer.value("distance", String.valueOf(distance))));
             return null;
         }
@@ -256,7 +257,7 @@ public final class ExamsCommand {
         // The reload never fails: it logs and answers Failed itself.
         deps.reload().get().thenAccept(result -> {
             // Read now, after the swap, so a reload of messages.yml shows its own wording.
-            sender.sendMessage(switch (result) {
+            Chat.send(sender, switch (result) {
                 case ReloadResult.Reloaded reloaded -> deps.messages().messageFor(MessageKeys.RELOAD_DONE,
                         MessageContainer.value("count", String.valueOf(reloaded.exams())));
                 case ReloadResult.Failed ignored -> deps.messages().messageFor(MessageKeys.RELOAD_FAILED);
@@ -270,13 +271,13 @@ public final class ExamsCommand {
         if (context.getSource().getSender() instanceof Player player) {
             action.accept(player);
         } else {
-            context.getSource().getSender().sendMessage(deps.messages().messageFor(MessageKeys.COMMON_PLAYERS_ONLY));
+            Chat.send(context.getSource().getSender(), deps.messages().messageFor(MessageKeys.COMMON_PLAYERS_ONLY));
         }
         return Command.SINGLE_SUCCESS;
     }
 
     private static int reply(@NotNull CommandContext<CommandSourceStack> context, @NotNull Component message) {
-        context.getSource().getSender().sendMessage(message);
+        Chat.send(context.getSource().getSender(), message);
         return Command.SINGLE_SUCCESS;
     }
 }

@@ -50,6 +50,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | `reload`: count; with an exam file added; with none; with the folder gone (example comes back) | commands, lifecycle | V |
 | `reload` of a broken config keeps the old settings | lifecycle | V |
 | `reload` of messages.yml rewords at once; a missing key comes from the defaults | lifecycle | V |
+| A message set to `''` is not sent, not even as an empty line | lifecycle | V |
 | A config missing a setting warns and uses the default | lifecycle | V |
 | An open attempt survives a reload | commands | V |
 

@@ -6,7 +6,7 @@ import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { answerAndFollow, answerLast, examBlock, lines, open, rejoinToQuestion, take } from '../support/exams.js';
 import { examsFile, reload, withFile, withReloaded } from '../support/files.js';
 import { LOADED_EXAMS } from '../support/fixtures.js';
-import { loggedNow, notLoggedNow } from '../support/log.js';
+import { loggedNow, notLoggedNow, notReceived } from '../support/log.js';
 import { balanceBecomes, setBalance } from '../support/money.js';
 import { restartWithPlayersOnline } from '../support/restart.js';
 import { PREFIX, fragment, historyRow, message, pattern, title } from '../support/text.js';
@@ -137,6 +137,17 @@ test('a reload of messages.yml changes the wording at once; keys it lacks come f
         await expect(player).toHaveReceivedMessage(`${PREFIX} Reworded usage.`, { strict: true });
         player.chat('/exams show');
         await expect(player).toHaveReceivedMessage(message('answer.not-taking-exam'));
+    });
+});
+
+test('a message set to nothing is not sent, not even as an empty line', async ({ player, server, env }) => {
+    await withReloaded(server, examsFile(env, 'messages.yml'), original => original!
+        .replace(/^ {2}usage: .*$/m, "  usage: ''")
+        .replace(/^ {2}not-taking-exam: .*$/m, "  not-taking-exam: ''"), async () => {
+        // One is the command's own reply, the other the exam flow's.
+        player.chat('/exams');
+        player.chat('/exams show');
+        await notReceived(player, /^\s*$/);
     });
 });
 

@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.exams.paper.exam;
 
 import com.minecraftcitiesnetwork.exams.core.exam.Attempt;
 import com.minecraftcitiesnetwork.exams.core.requirement.Requirement;
+import com.minecraftcitiesnetwork.exams.paper.i18n.Chat;
 import com.minecraftcitiesnetwork.exams.paper.screen.AnswerHandler;
 import com.minecraftcitiesnetwork.exams.paper.screen.QuestionScreens;
 import java.time.Instant;
@@ -46,7 +47,7 @@ public final class PaperExamPlayers implements ExamPlayers {
     public void send(@NotNull UUID player, @NotNull Component message) {
         Player online = this.server.getPlayer(player);
         if (online != null) {
-            online.sendMessage(message);
+            Chat.send(online, message);
         }
     }
 
