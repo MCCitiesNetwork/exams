@@ -62,6 +62,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Another plugin cancels create: no block | blocks | V |
 | Remove by command removes the block and its row | blocks | V |
 | Another plugin cancels remove, by command and by breaking | blocks | V |
+| Another plugin stops the break after Exams allowed it: the block still works | blocks | V |
 | An operator breaking it removes it; a player cannot break it | blocks | V |
 | A click does not place what is in either hand | blocks | V |
 | A block whose exam is gone says so | blocks | V |
@@ -139,7 +140,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Thousands separators | money, treasury | V T |
 | A named account receives it; refund on cancel takes it back | money, treasury | V T |
 | 1.x `administrator`; not refunded on cancel says so | money | V |
-| An account the economy lacks: Vault refuses and the player keeps the money; Treasury pays Exams' own account, warned once | money, treasury | V T |
+| An account the economy lacks: the exam starts, warned once; with Vault the fee goes to no account, with Treasury to Exams' own | money, treasury | V T |
 | A refund the account can no longer pay: the player and staff told | money, treasury | V T |
 | A time-out keeps the fee even when cancel would refund | money | V |
 | Cancelling after the limit, before a late timer: a time-out | unit only | |
@@ -151,6 +152,8 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | `reload` with another `treasury-account`: fees go there | treasury | T |
 | `reload` looks fee accounts up again (Treasury refuses a government account with a known player's name, so no spec can) | unit only | |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
+| A payment that hangs holds up no database work | treasury | T |
+| `reload` looks Vault's economy up again | unit only | |
 | A second click while paying: "still going through", charged once | treasury | T |
 | Leaving while paying: refunded, no exam | treasury | T |
 | The server stops while a fee is being taken: refunded before it is down | treasury | T |
@@ -236,8 +239,7 @@ Behaviour the specs pin as it is today, which is worth changing:
 
 - **"Imported 1 exam blocks from 1.x"**: no singular form.
 - **Vault through EssentialsX pays a named fee account only once that player has joined.** Until
-  then a paid exam fails with "payment did not go through" and the player keeps their money
-  (money.spec.ts). Treasury accounts have no such gap.
+  then the fee goes to no account, with one warning, and the exam starts as in 1.x (money.spec.ts).
 - **A cancelled attempt keeps its partial score in history**: half the questions answered shows
   50%, beside an outcome of cancelled (history.spec.ts).
 - **Console commands whose reply is asynchronous** (`/exams history`, `/exams reload`) answer an

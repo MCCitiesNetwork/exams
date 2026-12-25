@@ -139,6 +139,31 @@ class ExamBlockServiceTest {
     }
 
     @Test
+    void askingWhetherABlockMayBreakChangesNothing() {
+        this.store.insert(new ExamBlockEntity(WORLD, 1, 64, 1, "driver", NOW));
+        this.service.load();
+        Assertions.assertTrue(this.service.mayBreak(HERE, PLAYER));
+        this.events.cancel = true;
+        Assertions.assertFalse(this.service.mayBreak(HERE, PLAYER));
+        Assertions.assertEquals(List.of("remove driver", "remove driver"), this.events.asked);
+        Assertions.assertEquals(Optional.of("driver"), this.service.examAt(HERE));
+        Assertions.assertTrue(this.pendingIo.isEmpty());
+    }
+
+    @Test
+    void aBrokenBlockIsDeletedWithoutAskingAgain() {
+        this.store.insert(new ExamBlockEntity(WORLD, 1, 64, 1, "driver", NOW));
+        this.service.load();
+        var deleted = this.service.broken(HERE).orElseThrow();
+        Assertions.assertEquals(Optional.empty(), this.service.examAt(HERE));
+        runIo();
+        deleted.join();
+        Assertions.assertTrue(this.store.find(HERE).isEmpty());
+        Assertions.assertEquals(List.of(), this.events.asked);
+        Assertions.assertTrue(this.service.broken(HERE).isEmpty());
+    }
+
+    @Test
     void noEventFiresForABlockThatIsAlreadyThereOrNotThere() {
         this.service.create(HERE, PLAYER, "driver");
         this.service.create(HERE, PLAYER, "chef");

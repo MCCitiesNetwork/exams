@@ -3,11 +3,11 @@ package com.minecraftcitiesnetwork.exams.paper.block;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockEntity;
 import com.minecraftcitiesnetwork.exams.core.storage.ExamBlockPosition;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +48,7 @@ public final class ExamBlockService {
         }
     }
 
-    private final Map<ExamBlockPosition, String> index = new ConcurrentHashMap<>();
+    private final Map<ExamBlockPosition, String> index = new HashMap<>();
     private final ExamBlockStore store;
     private final ExamBlockEvents events;
     private final Executor io;
@@ -64,9 +64,9 @@ public final class ExamBlockService {
         this.clock = clock;
     }
 
-    /** Replaces the index with what is stored. Blocks: call it off the main thread. */
+    /** Replaces the index with what is stored. Blocks, so only for startup. */
     public void load() {
-        Map<ExamBlockPosition, String> loaded = new ConcurrentHashMap<>();
+        Map<ExamBlockPosition, String> loaded = new HashMap<>();
         for (ExamBlockEntity examBlock : this.store.all()) {
             loaded.put(examBlock.position(), examBlock.examId());
         }
@@ -99,8 +99,32 @@ public final class ExamBlockService {
         if (!this.events.allowRemove(position, player, examId)) {
             return new RemoveResult.Cancelled();
         }
+        return new RemoveResult.Removed(delete(position, examId));
+    }
+
+    /**
+     * Asks other plugins whether a block may be broken, and changes nothing: another plugin may still
+     * stop the break. {@link #broken} follows once it is certain.
+     *
+     * @return false when a listener cancelled {@code ExamBlockRemoveEvent}; true for a block that starts no exam
+     */
+    public boolean mayBreak(@NotNull ExamBlockPosition position, @NotNull UUID player) {
+        String examId = this.index.get(position);
+        return examId == null || this.events.allowRemove(position, player, examId);
+    }
+
+    /**
+     * The block is gone from the world, so it starts nothing from now on.
+     *
+     * @return empty when it started no exam; else as {@link RemoveResult.Removed#deleted}
+     */
+    public @NotNull Optional<CompletableFuture<Void>> broken(@NotNull ExamBlockPosition position) {
+        return examAt(position).map(examId -> delete(position, examId));
+    }
+
+    private @NotNull CompletableFuture<Void> delete(@NotNull ExamBlockPosition position, @NotNull String examId) {
         this.index.remove(position);
-        return new RemoveResult.Removed(write(() -> this.store.delete(position), () -> this.index.putIfAbsent(position, examId)));
+        return write(() -> this.store.delete(position), () -> this.index.putIfAbsent(position, examId));
     }
 
     /** Runs {@code write} on the IO executor; on failure, {@code undo} runs on the main thread and the result fails. */

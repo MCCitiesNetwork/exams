@@ -10,6 +10,10 @@ bedrock.button: Bedrock form, hand-verified
 bedrock.choice: Bedrock form, hand-verified
 bedrock.footer: Bedrock form, hand-verified
 
+# Only when an economy plugin refuses the withdrawal itself or throws, which neither EssentialsX nor
+# Treasury does on demand. ExamServiceTest covers it.
+start.payment-failed: the economy itself fails, unit only
+
 # Messages only one environment's specs can assert. They count as asserted only when that
 # environment ran; a matrix without it (treasury needs -PtreasuryRelease) does not fail on them.
 only-in:

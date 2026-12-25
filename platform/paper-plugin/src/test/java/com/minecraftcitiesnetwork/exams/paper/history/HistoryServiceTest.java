@@ -132,6 +132,18 @@ class HistoryServiceTest {
     }
 
     @Test
+    void recentAnswersOnTheMainThreadWhenTheReadFailsToo() {
+        List<Runnable> mainThread = new ArrayList<>();
+        HistoryService history = new HistoryService(this.store, this.io, this.retries::add, mainThread::add, this.warnings::add);
+        this.store.failReads = true;
+        var recent = history.recent(PLAYER, 10);
+        runIo();
+        Assertions.assertFalse(recent.isDone());
+        mainThread.removeFirst().run();
+        Assertions.assertTrue(recent.isCompletedExceptionally());
+    }
+
+    @Test
     void sqlStoreReadsEveryAttemptWithANegativeLimit(@TempDir Path folder) throws Exception {
         try (ExamsDatabase database = new ExamsDatabase(folder.resolve("exams.db"), Logger.getAnonymousLogger())) {
             database.migrate();

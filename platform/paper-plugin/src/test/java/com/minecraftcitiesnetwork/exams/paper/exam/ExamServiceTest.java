@@ -175,6 +175,11 @@ class ExamServiceTest {
         }
 
         @Override
+        public @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
+            return this;
+        }
+
+        @Override
         public boolean blocking() {
             return this.blocking;
         }

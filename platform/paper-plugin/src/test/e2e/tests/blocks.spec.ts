@@ -5,7 +5,7 @@ import { click, examBlock, open, opensNothing } from '../support/exams.js';
 import { withSurvivorRenamed } from '../support/files.js';
 import { loggedNow, notLoggedNow } from '../support/log.js';
 import { message, title } from '../support/text.js';
-import { dig, lot, placeStone, rightClickOffHand, standBefore } from '../support/world.js';
+import { dig, digInCreative, lot, placeStone, rightClickOffHand, standBefore } from '../support/world.js';
 
 const test = testIn([ENVIRONMENTS.vault]);
 
@@ -57,8 +57,23 @@ test('another plugin can stop an exam block being removed, by command or by brea
         await expect(player).toHaveReceivedMessage(message('block.blocked'));
         expect(await serverBlock(server, at)).toBe('STONE');
         await player.setGameMode('creative');
-        await dig(player, at);
+        await digInCreative(player, at);
         await sleep(500);
+        expect(await serverBlock(server, at)).toBe('STONE');
+    });
+    await player.deOp();
+    const dialog = await open(player, at);
+    expect(dialog.title).toBe(title('Smoke Test', 1, 2));
+});
+
+test('a break another plugin stops after Exams allowed it leaves the exam block working', async ({ player, server }) => {
+    const at = await examBlock(player, 'smoke', 'Smoke Test');
+    await withCancelled(server, 'break', async () => {
+        await player.makeOp();
+        await player.setGameMode('creative');
+        await digInCreative(player, at);
+        // Exams allowed it, so what kept the block is the other plugin.
+        await loggedNow(server, `PROBE event remove ${player.username} smoke at ${at.x},${at.y},${at.z}`);
         expect(await serverBlock(server, at)).toBe('STONE');
     });
     await player.deOp();

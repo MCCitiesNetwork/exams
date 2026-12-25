@@ -139,14 +139,13 @@ test('requirements and prerequisites are checked before any fee is taken', async
     expect(await balance(server, player.username!)).toBe(100);
 });
 
-test('a fee for an account the economy does not have is not taken, and the operator is told why', async ({ player, server }) => {
+test('a fee for an account the economy does not have is taken and the exam starts, with one warning', async ({ player, server }) => {
     await setBalance(server, player.username!, 5);
     const at = await examBlock(player, 'ghost-account', 'Ghost Account');
-    await opensNothing(player, at);
-    await expect(player).toHaveReceivedMessage(message('start.payment-failed'));
-    await loggedNow(server, /Could not charge [0-9a-f-]{36} the 5\.0 fee for ghost-account through Vault \(EssentialsX Economy\): Vault refused the deposit to e2e_ghost_bank/);
-    // The withdrawal was put back.
-    await balanceBecomes(server, player.username!, 5);
+    await open(player, at);
+    await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Ghost Account', amount: '5.00' }));
+    await loggedNow(server, /Vault refused the deposit to the fee account 'e2e_ghost_bank'.*so its exam fees are taken from players and go to no account/);
+    await balanceBecomes(server, player.username!, 0);
 });
 
 test('a refund the account can no longer pay is reported to the player and logged for staff', async ({ player, server, createPlayer }) => {

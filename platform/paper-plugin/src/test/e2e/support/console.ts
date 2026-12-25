@@ -11,8 +11,8 @@ export async function probe(server: ServerWrapper, command: string): Promise<str
     return line.substring('PROBE '.length);
 }
 
-/** Runs {@code body} while the probe cancels one of Exams' events, or clicks on blocks, as another plugin might. */
-export async function withCancelled(server: ServerWrapper, event: 'create' | 'remove' | 'commence' | 'commence-kick' | 'click',
+/** Runs {@code body} while the probe cancels one of Exams' events, or clicks on or breaks of blocks, as another plugin might. */
+export async function withCancelled(server: ServerWrapper, event: 'create' | 'remove' | 'commence' | 'commence-kick' | 'click' | 'break',
                                     body: () => Promise<void>): Promise<void> {
     await probe(server, `cancel ${event} on`);
     try {
@@ -28,15 +28,27 @@ export async function withCancelled(server: ServerWrapper, event: 'create' | 're
  * second busy timeout runs out, one after another: they share one thread.
  */
 export async function withLockedDatabase(server: ServerWrapper, body: () => Promise<void>): Promise<void> {
+    await withLock(server, 'lockdb', 60, 'unlockdb', body);
+}
+
+/**
+ * Runs {@code body} while the probe holds every balance in Treasury's database, so that a payment
+ * waits, and releases them however the body ends.
+ */
+export async function withHeldPayments(server: ServerWrapper, body: () => Promise<void>): Promise<void> {
+    await withLock(server, 'lockpayments', 40, 'unlockpayments', body);
+}
+
+/** @param limit in seconds, should this process die before it unlocks */
+async function withLock(server: ServerWrapper, lock: string, limit: number, unlock: string, body: () => Promise<void>): Promise<void> {
     const from = server.session.consoleLog.length;
-    // The seconds are only a limit, should this process die before it unlocks.
-    await probe(server, 'lockdb 60');
-    await loggedNow(server, 'PROBE lockdb held', 5000, from);
+    await probe(server, `${lock} ${limit}`);
+    await loggedNow(server, `PROBE ${lock} held`, 5000, from);
     try {
         await body();
     } finally {
-        await probe(server, 'unlockdb');
-        await loggedNow(server, 'PROBE lockdb released', 5000, from);
+        await probe(server, unlock);
+        await loggedNow(server, `PROBE ${lock} released`, 5000, from);
     }
 }
 

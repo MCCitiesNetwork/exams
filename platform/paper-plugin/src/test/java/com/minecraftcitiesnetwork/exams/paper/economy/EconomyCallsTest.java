@@ -38,6 +38,11 @@ class EconomyCallsTest {
             }
 
             @Override
+            public @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
+                return this;
+            }
+
+            @Override
             public boolean blocking() {
                 return blocking;
             }
@@ -57,18 +62,18 @@ class EconomyCallsTest {
     }
 
     @Test
-    void aBlockingProviderRunsOnTheIoExecutorAndAnswersOnTheMainThread() {
+    void aBlockingProviderRunsOnThePaymentsExecutorAndAnswersOnTheMainThread() {
         List<String> log = new ArrayList<>();
-        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new UnfinishedWork(new Recording("main", log)));
+        EconomyCalls calls = new EconomyCalls(new Recording("payments", log), new UnfinishedWork(new Recording("main", log)));
         CompletableFuture<String> result = calls.run(provider(true), "paying", () -> "paid");
         Assertions.assertEquals("paid", result.join());
-        Assertions.assertEquals(List.of("io", "main"), log);
+        Assertions.assertEquals(List.of("payments", "main"), log);
     }
 
     @Test
     void aProviderThatDoesNoIoRunsInlineOnTheCaller() {
         List<String> log = new ArrayList<>();
-        EconomyCalls calls = new EconomyCalls(new Recording("io", log), new UnfinishedWork(new Recording("main", log)));
+        EconomyCalls calls = new EconomyCalls(new Recording("payments", log), new UnfinishedWork(new Recording("main", log)));
         CompletableFuture<String> result = calls.run(provider(false), "paying", () -> "paid");
         Assertions.assertTrue(result.isDone());
         Assertions.assertEquals("paid", result.join());

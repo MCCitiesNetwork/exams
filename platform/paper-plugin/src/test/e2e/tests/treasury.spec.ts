@@ -1,6 +1,6 @@
 import { expect, poll, sleep } from '@plugwright/runner';
 import type { ServerWrapper } from '@plugwright/runner';
-import { probe, withLockedDatabase } from '../support/console.js';
+import { probe, withHeldPayments } from '../support/console.js';
 import { ENVIRONMENTS, testIn } from '../support/envs.js';
 import { answerLast, click, examBlock, kickedAsItStarts, open } from '../support/exams.js';
 import { examsFile, withReloaded } from '../support/files.js';
@@ -109,10 +109,7 @@ test('a reload with another treasury-account sends fees there', async ({ player,
 
 test('a second click while the fee is still being taken says so, and charges once', async ({ player, server }) => {
     const at = await examBlock(player, 'paid', 'Paid Exam');
-    // Payments queue behind database work on Exams' one IO thread: hold that thread up.
-    await withLockedDatabase(server, async () => {
-        player.chat('/exams history');
-        await sleep(200);
+    await withHeldPayments(server, async () => {
         await click(player, at);
         await click(player, at);
         await expect(player).toHaveReceivedMessage(message('start.payment-pending'), { timeout: 4000 });
@@ -124,9 +121,7 @@ test('a second click while the fee is still being taken says so, and charges onc
 test('a player who leaves while paying gets the fee back, and no exam starts', async ({ player, server, createPlayer }) => {
     const at = await examBlock(player, 'paid', 'Paid Exam');
     const name = player.username!;
-    await withLockedDatabase(server, async () => {
-        player.chat('/exams history');
-        await sleep(200);
+    await withHeldPayments(server, async () => {
         await click(player, at);
         player.bot.quit();
         // The server must see them gone before the payment is let through.
@@ -140,6 +135,21 @@ test('a player who leaves while paying gets the fee back, and no exam starts', a
     await expect(back).toHaveReceivedMessage(message('answer.not-taking-exam'));
 });
 
+test('a payment that hangs holds up no database work', async ({ player, server, createPlayer }) => {
+    const at = await examBlock(player, 'paid', 'Paid Exam');
+    const free = await examBlock(player, 'smoke', 'Smoke Test');
+    // Before the hold: Treasury may need the balances to make a new player's account.
+    const other = await createPlayer();
+    await withHeldPayments(server, async () => {
+        await click(player, at);
+        await open(other, free);
+        other.chat('/exams history');
+        await expect(other).toHaveReceivedMessage(message('history.empty', { player: other.username! }));
+        await notReceived(player, message('start.paid', { exam: 'Paid Exam', amount: '100.00' }), 0);
+    });
+    await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Paid Exam', amount: '100.00' }));
+});
+
 test('a player kicked as the exam starts, once the payment is back, leaves no exam open', async ({ player, server }) => {
     const at = await examBlock(player, 'paid', 'Paid Exam');
     await kickedAsItStarts(player, server, at, 'paid');
@@ -149,11 +159,9 @@ test('a fee paid while the server stops is refunded before it is down', { requir
     async ({ player, server }) => {
         const at = await examBlock(player, 'paid', 'Paid Exam');
         // Nothing can release this lock once the server stops, so it lets go by itself. Until then the
-        // payment waits behind a read, and the stop finds it still to be made.
-        await probe(server, 'lockdb 3');
-        await loggedNow(server, 'PROBE lockdb held');
-        player.chat('/exams history');
-        await sleep(200);
+        // payment waits, and the stop finds it still to be made.
+        await probe(server, 'lockpayments 3');
+        await loggedNow(server, 'PROBE lockpayments held');
         await click(player, at);
         await restartWithPlayersOnline(server);
         await expect(player).toHaveReceivedMessage(message('cancel.refunded', { amount: '100.00' }));

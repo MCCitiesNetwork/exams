@@ -27,6 +27,7 @@ import com.minecraftcitiesnetwork.exams.paper.history.ExamPlaceholders;
 import com.minecraftcitiesnetwork.exams.paper.history.ExamsExpansion;
 import com.minecraftcitiesnetwork.exams.paper.history.HistoryService;
 import com.minecraftcitiesnetwork.exams.paper.history.SqlAttemptStore;
+import com.minecraftcitiesnetwork.exams.paper.i18n.MessageLoading;
 import com.minecraftcitiesnetwork.exams.paper.reward.LuckPermsRewardGranter;
 import com.minecraftcitiesnetwork.exams.paper.reward.NoRewardGranter;
 import com.minecraftcitiesnetwork.exams.paper.reward.RewardGranter;
@@ -82,17 +83,20 @@ public final class ExamsPlugin extends JavaPlugin {
     private record Files(@NotNull ConfigFiles.Loaded config, @NotNull Map<String, ExamDefinition> exams) {
     }
 
-    /** What a reload swaps in. */
+    /** What a reload swaps in, once the economy has looked its accounts up again. */
     private record Reload(@NotNull Files files, @NotNull EconomyProvider economy) {
     }
 
-    private final AtomicReference<ExamsSettings> settings = new AtomicReference<>();
+    /** Set in onEnable, and by each reload. Main thread only, as {@link #economy} is. */
+    private @Nullable ExamsSettings settings;
+    /** Read from any thread: PlaceholderAPI may ask from async chat. */
     private final AtomicReference<Map<String, ExamDefinition>> exams = new AtomicReference<>(Map.of());
-    /** Set in onEnable, and by each reload. */
-    private final AtomicReference<EconomyProvider> economy = new AtomicReference<>();
+    private @Nullable EconomyProvider economy;
     private final MessageContainer messages = new MessageContainer();
     /** One thread: SQLite takes one writer, and HistoryService relies on its tasks running in order. */
     private @Nullable ExecutorService io;
+    /** Treasury's calls, on a thread of their own: one that hangs must not hold up the database. One thread, as it keeps accounts. */
+    private @Nullable ExecutorService payments;
     private @Nullable ExamsDatabase database;
     private @Nullable ExamService examService;
     private @Nullable UnfinishedWork unfinished;
@@ -114,15 +118,17 @@ public final class ExamsPlugin extends JavaPlugin {
         }
         apply(files);
 
-        EconomyProvider economy = economy(this.settings.get());
+        EconomyProvider economy = economy(files.config().settings());
         if (economy == null) {
             disable("Neither Treasury nor Vault with an economy plugin is installed, so exam fees cannot be taken", null);
             return;
         }
-        this.economy.set(economy);
+        this.economy = economy;
         getLogger().info("Exam fees go through " + economy.name());
 
         this.io = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Exams IO").factory());
+        // A daemon, so a call that never returns does not keep the stopped server's process alive.
+        this.payments = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("Exams payments").factory());
         this.database = new ExamsDatabase(getDataFolder().toPath().resolve("exams.db"), getLogger());
         SqlExamBlockStore blockStore = new SqlExamBlockStore(this.database);
         Executor retry = CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS, this.io);
@@ -162,13 +168,13 @@ public final class ExamsPlugin extends JavaPlugin {
         this.history = history;
         BedrockForms floodgate = optional("floodgate", ", so Bedrock players get the Java dialog",
                 () -> FloodgateForms.create(mainThread()));
-        QuestionScreens screens = new QuestionScreens(this.messages, this.settings::get,
+        QuestionScreens screens = new QuestionScreens(this.messages, () -> this.settings,
                 floodgate == null ? new NoBedrockForms() : floodgate);
         this.unfinished = new UnfinishedWork(mainThread());
-        ExamService service = new ExamService(this.exams::get, this.settings::get, this.messages,
+        ExamService service = new ExamService(this.exams::get, () -> this.settings, this.messages,
                 new PaperExamPlayers(getServer(), screens, new RequirementEvaluator(this.messages), placeholders, getLogger()),
-                new BukkitExamEvents(getServer()), new WallClockDelays(new BukkitDelays(this), Instant::now), this.economy::get,
-                new EconomyCalls(this.io, this.unfinished), rewards, history,
+                new BukkitExamEvents(getServer()), new WallClockDelays(new BukkitDelays(this), Instant::now), () -> this.economy,
+                new EconomyCalls(this.payments, this.unfinished), rewards, history,
                 new AttemptFactory(RandomGenerator.getDefault()), openAttempts, this.unfinished, Instant::now, getLogger());
         this.examService = service;
         service.restore(savedAttempts);
@@ -187,7 +193,7 @@ public final class ExamsPlugin extends JavaPlugin {
             this.unregisterExpansion = ExamsExpansion.register(history, new ExamPlaceholders(
                     id -> Optional.ofNullable(this.exams.get().get(id)), Instant::now), getPluginMeta().getVersion());
         }
-        registerCommand(new ExamsCommand.Dependencies(service, examBlocks, history, this.exams::get, this.settings::get,
+        registerCommand(new ExamsCommand.Dependencies(service, examBlocks, history, this.exams::get, () -> this.settings,
                 this.messages, this::reload, getLogger()));
         getLogger().info("Loaded " + this.exams.get().size() + " exams");
     }
@@ -208,6 +214,11 @@ public final class ExamsPlugin extends JavaPlugin {
         if (this.unfinished != null) {
             this.unfinished.finish(UNFINISHED_WORK_LIMIT).forEach(what -> getLogger().severe("Stopped before this was done, "
                     + "so check it by hand: " + what));
+        }
+        if (this.payments != null) {
+            // Nothing is left on it but what was just logged. That must not be paid after all, with nobody
+            // to finish it, nor be waited for: the database work below still has to be done.
+            this.payments.shutdownNow();
         }
         if (this.openAttempts != null) {
             this.openAttempts.finish();
@@ -235,28 +246,33 @@ public final class ExamsPlugin extends JavaPlugin {
 
     /**
      * Reads every file again off the main thread, then swaps them in at once on it. When one cannot
-     * be used nothing changes. Open attempts keep the exam they started with. The future never fails.
+     * be used nothing changes. Open attempts keep the exam they started with. The future never fails,
+     * and completes on the main thread.
      */
     private @NotNull CompletableFuture<ReloadResult> reload() {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                Files files = read();
-                // Here, as Treasury does IO, and before anything changes, as it can fail.
-                return new Reload(files, this.economy.get().reloaded(files.config().settings().treasuryAccount()));
+                return read();
             } catch (IOException ex) {
                 throw new UncheckedIOException(ex);
             }
-        }, this.io).<ReloadResult>thenApplyAsync(reload -> {
+        }, this.io).thenComposeAsync(files -> {
+            // Before anything changes, as it can fail.
+            EconomyProvider current = this.economy;
+            return CompletableFuture.supplyAsync(
+                    () -> new Reload(files, current.reloaded(files.config().settings().treasuryAccount())),
+                    current.blocking() ? this.payments : Runnable::run);
+        }, mainThread()).<ReloadResult>thenApplyAsync(reload -> {
             Files files = reload.files();
             apply(files);
-            this.economy.set(reload.economy());
+            this.economy = reload.economy();
             warnAboutRewards(files.exams());
             return new ReloadResult.Reloaded(files.exams().size());
-        }, mainThread()).exceptionally(failure -> {
+        }, mainThread()).exceptionallyAsync(failure -> {
             Throwable cause = failure.getCause() == null ? failure : failure.getCause();
             getLogger().log(Level.SEVERE, "Reload failed, so nothing has changed: " + cause.getMessage(), cause);
             return new ReloadResult.Failed();
-        });
+        }, mainThread());
     }
 
     /** Any thread. Blocks. */
@@ -268,8 +284,8 @@ public final class ExamsPlugin extends JavaPlugin {
 
     /** Main thread. */
     private void apply(@NotNull Files files) {
-        this.messages.load(files.config().messages());
-        this.settings.set(files.config().settings());
+        MessageLoading.load(this.messages, files.config().messages());
+        this.settings = files.config().settings();
         this.exams.set(Map.copyOf(files.exams()));
     }
 

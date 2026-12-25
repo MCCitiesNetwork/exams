@@ -6,10 +6,11 @@ import io.paradaux.treasury.model.economy.AccountType;
 import io.paradaux.treasury.model.economy.TransferRequest;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -32,10 +33,10 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
     private final String accountName;
     private final int systemAccountId;
     private final Logger logger;
-    /** Each named account found, by its id; dropped when a transfer to or from it fails, and by a reload. */
-    private final Map<String, Integer> destinations = new ConcurrentHashMap<>();
-    /** Names not found, warned about once. They are looked up again each time, in case the account is made. */
-    private final Set<String> unresolved = ConcurrentHashMap.newKeySet();
+    /** Each named account found, by its id; dropped when a transfer to or from it fails, and by a reload. Payments thread only. */
+    private final Map<String, Integer> destinations = new HashMap<>();
+    /** Names not found, warned about once. They are looked up again each time, in case the account is made. Payments thread only. */
+    private final Set<String> unresolved = new HashSet<>();
 
     TreasuryEconomyProvider(@NotNull TreasuryApi api, @NotNull String accountName, int systemAccountId, @NotNull Logger logger) {
         this.api = api;

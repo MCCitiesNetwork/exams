@@ -58,7 +58,7 @@ checksum. So is every plugin: its version, the site's id for it and its SHA-256 
 | `lib/dialogs.ts` | Reading and pressing Paper dialogs over the protocol, from homeland-security |
 | `fixtures/exams/` | Exam files written for the tests. Never production exams: those hold the answer keys |
 | `fixtures/server/` | `server.properties`: a flat, peaceful world |
-| `../../e2eProbe/` | ExamsProbe, a test-only plugin: cancels Exams' events, sets statistics, locks the database, seeds attempts, reports ticks |
+| `../../e2eProbe/` | ExamsProbe, a test-only plugin: cancels Exams' events, sets statistics, locks the database, holds up Treasury's payments, seeds attempts, reports ticks |
 | `generated/` | Servers, logs, coverage and `stress-report.json`. Git-ignored |
 
 ## Writing a spec
@@ -72,4 +72,6 @@ checksum. So is every plugin: its version, the site's id for it and its SHA-256 
 - **Pick answers by their text** (`answerAndFollow(player, dialog, 'Right')`): shuffled exams move
   them between letters.
 - **One fresh lot per block** (`lot()`): the server and its exam blocks carry from test to test.
+- **Aim with `aimAt` before a command that takes the block looked at** (`placeStone` does): in a slow tick
+  the server runs a command before the look sent ahead of it. A break the server may refuse is `digInCreative`.
 - **Spacing clicks**: Exams lets one block click per player through every 500 ms; `click` waits it out.

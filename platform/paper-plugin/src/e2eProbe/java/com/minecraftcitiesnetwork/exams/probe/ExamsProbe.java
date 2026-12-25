@@ -29,11 +29,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -48,10 +51,12 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("UnstableApiUsage")
 public final class ExamsProbe extends JavaPlugin implements Listener {
 
-    /** Which events the probe cancels: Exams' create, remove and commence, and a click on a block. "commence-kick" kicks the player instead. */
+    /** Which events the probe cancels: Exams' create, remove and commence, a click on a block and breaking one. "commence-kick" kicks the player instead. */
     private final Set<String> cancelling = ConcurrentHashMap.newKeySet();
     /** Counted down to release the database lock. Main thread only. */
     private CountDownLatch releaseDatabase = new CountDownLatch(0);
+    /** Counted down to release Treasury's balances. Main thread only. */
+    private CountDownLatch releasePayments = new CountDownLatch(0);
     private final TickTimes tickTimes = new TickTimes(getLogger());
 
     @Override
@@ -76,6 +81,9 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
                         .then(Commands.literal("lockdb")
                                 .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120)).executes(this::lockDatabase)))
                         .then(Commands.literal("unlockdb").executes(this::unlockDatabase))
+                        .then(Commands.literal("lockpayments")
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 40)).executes(this::lockPayments)))
+                        .then(Commands.literal("unlockpayments").executes(this::unlockPayments))
                         .then(Commands.literal("plugin")
                                 .then(Commands.argument("name", StringArgumentType.word()).executes(this::plugin)))
                         .then(Commands.literal("tick").executes(this::tick))
@@ -257,22 +265,68 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
      */
     private int lockDatabase(@NotNull CommandContext<CommandSourceStack> context) {
         int seconds = IntegerArgumentType.getInteger(context, "seconds");
-        CountDownLatch release = new CountDownLatch(1);
-        this.releaseDatabase = release;
-        Thread.ofPlatform().name("ExamsProbe lock").start(() -> {
-            try (Connection connection = openDatabase();
-                 Statement statement = connection.createStatement()) {
-                statement.execute("BEGIN EXCLUSIVE");
-                say(null, "lockdb held");
-                release.await(seconds, TimeUnit.SECONDS);
-                statement.execute("ROLLBACK");
-                say(null, "lockdb released");
-            } catch (Exception ex) {
-                say(null, "lockdb failed " + ex);
-            }
-        });
+        this.releaseDatabase = lock("lockdb", seconds, this::openDatabase, "BEGIN EXCLUSIVE");
         say(context, "lockdb " + seconds);
         return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * Holds every balance in Treasury's database, so a transfer waits, until {@code unlockpayments} or
+     * until {@code seconds} have passed: under the 50 seconds after which the database gives a
+     * waiting transfer up. Balances can still be read.
+     */
+    private int lockPayments(@NotNull CommandContext<CommandSourceStack> context) {
+        int seconds = IntegerArgumentType.getInteger(context, "seconds");
+        this.releasePayments = lock("lockpayments", seconds, this::openTreasuryDatabase, "START TRANSACTION",
+                "SELECT account_id FROM account_balances_mat FOR UPDATE");
+        say(context, "lockpayments " + seconds);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int unlockPayments(@NotNull CommandContext<CommandSourceStack> context) {
+        this.releasePayments.countDown();
+        say(context, "unlockpayments");
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private interface Database {
+        @NotNull Connection open() throws SQLException;
+    }
+
+    /**
+     * Runs {@code statements}, which take a lock, on a thread of the probe's own, and keeps it.
+     *
+     * @return counted down to let go before {@code seconds} have passed
+     */
+    private @NotNull CountDownLatch lock(@NotNull String name, int seconds, @NotNull Database database,
+                                         @NotNull String... statements) {
+        CountDownLatch release = new CountDownLatch(1);
+        Thread.ofPlatform().name("ExamsProbe " + name).start(() -> {
+            try (Connection connection = database.open();
+                 Statement statement = connection.createStatement()) {
+                for (String sql : statements) {
+                    statement.execute(sql);
+                }
+                say(null, name + " held");
+                release.await(seconds, TimeUnit.SECONDS);
+                statement.execute("ROLLBACK");
+                say(null, name + " released");
+            } catch (Exception ex) {
+                say(null, name + " failed " + ex);
+            }
+        });
+        return release;
+    }
+
+    /** Where Treasury's own config says its database is, through the MySQL driver Paper ships. */
+    private @NotNull Connection openTreasuryDatabase() throws SQLException {
+        Path file = getDataFolder().toPath().getParent().resolve("Treasury").resolve("config.yml");
+        ConfigurationSection database = YamlConfiguration.loadConfiguration(file.toFile()).getConfigurationSection("database");
+        if (database == null) {
+            throw new SQLException("Treasury's config.yml has no database section");
+        }
+        return DriverManager.getConnection("jdbc:mysql://" + database.getString("host") + ":" + database.getInt("port") + "/"
+                + database.getString("database"), database.getString("username"), database.getString("password"));
     }
 
     private int unlockDatabase(@NotNull CommandContext<CommandSourceStack> context) {
@@ -294,6 +348,14 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.NORMAL)
     public void onClick(@NotNull PlayerInteractEvent event) {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && this.cancelling.contains("click")) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Refuses a break after Exams has allowed it, as another plugin may. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBreak(@NotNull BlockBreakEvent event) {
+        if (this.cancelling.contains("break")) {
             event.setCancelled(true);
         }
     }

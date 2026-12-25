@@ -18,12 +18,10 @@ public interface EconomyProvider {
 
     /**
      * This provider after a reload: accounts are looked up again, and fees that name none go to the
-     * one called {@code ownAccount}. Does IO when {@link #blocking}. Fees already paid are refunded
-     * from where they went. One that keeps nothing about accounts, such as Vault, stays as it is.
+     * one called {@code ownAccount}. Vault has no account of its own, and looks its economy plugin up
+     * again. Runs on the thread {@link #blocking} says. Fees already paid are refunded from where they went.
      */
-    default @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
-        return this;
-    }
+    @NotNull EconomyProvider reloaded(@NotNull String ownAccount);
 
     /** True when calls do IO and must run off the main thread; false when they must run on it. */
     boolean blocking();

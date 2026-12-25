@@ -57,7 +57,7 @@ public final class ConfigFiles {
             this.warn.accept(CONFIG + " lacks these settings, so their defaults are used: " + String.join(", ", missing)
                     + ". See defaults/" + CONFIG + ".");
         }
-        // The defaults are the bundled file's values, filled in as messages are.
+        // The defaults are the bundled file's values. No setting means anything when empty, so mergeFrom does.
         config.mergeFrom(bundledConfig);
         ExamsSettings settings;
         try {
@@ -70,9 +70,20 @@ public final class ConfigFiles {
             throw new IOException(CONFIG + " is empty");
         }
         ConfigurationNode messages = read(MESSAGES);
-        // mergeFrom fills only what the receiver lacks, so the operator's wording wins.
-        messages.mergeFrom(parse(reference(MESSAGES)));
+        fillMissing(messages, parse(reference(MESSAGES)));
         return new Loaded(settings, messages);
+    }
+
+    /**
+     * Copies in what the operator's file lacks. Not {@code mergeFrom}, which also replaces an empty
+     * text: {@code ''} is how an operator turns a message off.
+     */
+    private static void fillMissing(@NotNull ConfigurationNode operator, @NotNull ConfigurationNode bundled) {
+        if (operator.raw() == null) {
+            operator.from(bundled);
+        } else if (operator.isMap()) {
+            bundled.childrenMap().forEach((key, child) -> fillMissing(operator.node(key), child));
+        }
     }
 
     /** 1.x kept an attempt for a fixed five minutes, behind a switch: a server that had it on keeps that. */

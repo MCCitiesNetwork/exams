@@ -1,5 +1,9 @@
 package com.minecraftcitiesnetwork.exams.paper.config;
 
+import com.minecraftcitiesnetwork.exams.paper.i18n.MessageKeys;
+import com.minecraftcitiesnetwork.exams.paper.i18n.MessageLoading;
+import com.minecraftcitiesnetwork.exams.paper.i18n.TestMessages;
+import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -96,5 +100,28 @@ class ConfigFilesTest {
         var messages = files().load().messages();
         Assertions.assertEquals("Nope", messages.node("answer", "not-taking-exam").getString());
         Assertions.assertFalse(messages.node("cancel", "cancelled").virtual());
+    }
+
+    @Test
+    void aMessageSetToNothingStaysEmpty() throws IOException {
+        Files.writeString(this.folder.resolve("messages.yml"), "prefix: ''\nbedrock:\n  footer: ''\n");
+        var messages = files().load().messages();
+        Assertions.assertEquals("", messages.node("prefix").getString());
+        Assertions.assertEquals("", messages.node("bedrock", "footer").getString());
+        Assertions.assertFalse(messages.node("bedrock", "prompt").virtual());
+
+        MessageContainer loaded = new MessageContainer();
+        MessageLoading.load(loaded, messages);
+        Assertions.assertEquals("", TestMessages.text(loaded.messageFor(MessageKeys.BEDROCK_FOOTER)));
+        Assertions.assertEquals("Only players can do that.",
+                TestMessages.text(loaded.messageFor(MessageKeys.COMMON_PLAYERS_ONLY)).strip());
+    }
+
+    @Test
+    void aMessageKeyWithNoValueGetsTheBundledText() throws IOException {
+        Files.writeString(this.folder.resolve("messages.yml"), "prefix:\nbedrock:\n");
+        var messages = files().load().messages();
+        Assertions.assertNotNull(messages.node("prefix").getString());
+        Assertions.assertNotNull(messages.node("bedrock", "footer").getString());
     }
 }

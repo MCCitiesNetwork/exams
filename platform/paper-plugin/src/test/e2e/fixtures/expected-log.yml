@@ -30,7 +30,7 @@ vault:
   - "\\[Exams\\] Could not read the exam history of "
   - "\\[Exams\\] Could not load the exam records of "
   # money.spec.ts: an account Essentials does not have.
-  - "\\[Exams\\] Could not charge [0-9a-f-]{36} the 5\\.0 fee for ghost-account through Vault \\(EssentialsX Economy\\): Vault refused the deposit to e2e_ghost_bank"
+  - "\\[Exams\\] Vault refused the deposit to the fee account 'e2e_ghost_bank'"
   # rewards.spec.ts: a group and a track LuckPerms does not have.
   - "\\[Exams\\] LuckPerms has no group called 'e2e-missing-group'"
   - "\\[Exams\\] LuckPerms has no track called 'e2e-no-such-track' to clear"
@@ -44,8 +44,6 @@ floodgate:
   - "\\[Exams\\] Exam 'rewarded(-fail)?' has rewards, but LuckPerms is not"
 
 treasury:
-  # treasury.spec.ts: the same lock, to hold a payment up.
-  - "\\[Exams\\] Could not read the exam history of "
   - "\\[Exams\\] Treasury has no government account or player called 'e2e_ghost_bank'"
 
 noeconomy:

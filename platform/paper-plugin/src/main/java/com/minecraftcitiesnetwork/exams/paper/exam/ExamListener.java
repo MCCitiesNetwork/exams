@@ -74,28 +74,27 @@ public final class ExamListener implements Listener {
         });
     }
 
+    /** Decides whether the block may break. Its record goes in {@link #onBroken}, as a later listener can still stop the break. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(@NotNull BlockBreakEvent event) {
         ExamBlockPosition position = Positions.of(event.getBlock());
-        Optional<String> examId = this.examBlocks.examAt(position);
-        if (examId.isEmpty()) {
+        if (this.examBlocks.examAt(position).isEmpty()) {
             return;
         }
         Player player = event.getPlayer();
-        if (!player.hasPermission(ExamsPermissions.REMOVE)) {
+        if (!player.hasPermission(ExamsPermissions.REMOVE) || !this.examBlocks.mayBreak(position, player.getUniqueId())) {
             event.setCancelled(true);
-            return;
         }
-        switch (this.examBlocks.remove(position, player.getUniqueId())) {
-            case ExamBlockService.RemoveResult.Cancelled ignored -> event.setCancelled(true);
-            case ExamBlockService.RemoveResult.NotAnExamBlock ignored -> {
-            }
-            case ExamBlockService.RemoveResult.Removed removed -> removed.deleted().exceptionally(failure -> {
-                this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
-                        + "back in memory and starts " + examId.get() + " again", failure);
-                return null;
-            });
-        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBroken(@NotNull BlockBreakEvent event) {
+        ExamBlockPosition position = Positions.of(event.getBlock());
+        this.examBlocks.broken(position).ifPresent(deleted -> deleted.exceptionally(failure -> {
+            this.logger.log(Level.SEVERE, "The broken exam block at " + position + " could not be deleted; it is "
+                    + "back in memory and starts its exam again", failure);
+            return null;
+        }));
     }
 
     @EventHandler

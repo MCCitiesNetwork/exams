@@ -59,10 +59,15 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   one is a lost pass. `HistoryService` adds what is not yet written to what it reads.
 - **A refund names the account `PaymentResult.Success.account()` gave for the charge**, never the exam's `fee-account`:
   the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
+- **A fee account Vault refuses does not stop the exam**, as in 1.x: the fee goes to no account, with one warning per
+  account. One that throws does stop it, and the player is paid back.
+- **A message set to `''` is off**, so `ConfigFiles` fills in only keys that are missing (`mergeFrom` would
+  refill it) and `MessageLoading` keeps it (`MessageContainer.load` skips it, and the key would show).
+- **Breaking an exam block is decided at `HIGH` and recorded at `MONITOR`**: another plugin can stop the break between.
 - **Exam blocks change only through `ExamBlockService`**, which asks other plugins through the `ExamBlockEvents` port
   first, so the command and the break listener only turn its results into messages.
 - **The economy provider is asked for at each payment** (`ExamsPlugin.economy`), never kept: a reload replaces it, so
-  accounts are looked up again. A reload never switches between Treasury and Vault.
+  accounts, and Vault's economy plugin, are looked up again. A reload never switches between Treasury and Vault.
 - **A fee is rounded to cents once, when the exam file is read** (`ExamDefinition`); nothing after rounds it again.
 - **A pass is a recorded pass or the `exams.exam.<id>` permission** (`ExamPasses`): passes from 1.x exist only as the
   permission.
@@ -79,8 +84,9 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 - **A number an operator mistyped is refused, never read as 0** (`ExamDefinitionParser.number`): 0 means free, no limit
   or everyone. Configurate's `getInt` and `getDouble` give 0 for text.
 - **Permissions** are constants on `ExamsPermissions`, declared in `paper-plugin.yml`; `PermissionsTest` compares them.
-- **Threads:** one IO thread (`ExamsPlugin.io`). SQLite takes one writer, and `HistoryService` relies on its tasks
-  running in order. `onDisable` saves open attempts (`suspendAll`) before it shuts that thread down.
+- **Threads:** one IO thread (`ExamsPlugin.io`) for SQLite and files. SQLite takes one writer, and `HistoryService`
+  relies on its tasks running in order. Treasury's calls have a thread of their own (`ExamsPlugin.payments`), since one
+  that hangs must not hold up the database. `onDisable` saves open attempts (`suspendAll`) before it shuts that thread down.
 - **sqlite-jdbc is not bundled.** Paper ships it on the server classpath, and its native library binds to the
   `org.sqlite` class names, so a relocated copy cannot connect. Keep it `testRuntimeOnly` and keep the catalog version
   at the one Paper ships (`run/libraries/org/xerial/sqlite-jdbc`).
@@ -93,7 +99,7 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
 
 - **`docs/` is git-ignored on purpose.** Specs and plans in `docs/superpowers/` stay local.
 - **Vault calls run inline on the main thread** (`VaultEconomyProvider.blocking()` is false): Vault providers expect it.
-  Treasury calls run on the IO thread.
+  Treasury calls run on the payments thread.
 - **Exam files keep 1.x's snake_case keys** (`min_pass_score`, `take_cmds`, `pass_cmds`) beside the new kebab-case
   ones, so existing exam files load unchanged. `responses` pair with questions by position, as in 1.x, not by key.
 - **`shuffle-answers` is opt-in per exam**, and a question can pin its order with `shuffle: false`: many exams have

@@ -133,12 +133,13 @@ public final class HistoryService {
         return this.unsaved.left().stream().filter(attempt -> attempt.player().equals(player)).toList();
     }
 
-    /** The player's latest attempts, newest first, online or not. Completes on the main thread. */
+    /** The player's latest attempts, newest first, online or not. Completes on the main thread, also when it fails. */
     public @NotNull CompletableFuture<List<AttemptRecord>> recent(@NotNull UUID player, int limit) {
         return CompletableFuture.supplyAsync(() -> Stream.concat(unsavedOf(player).stream(), this.store.byPlayer(player, limit).stream())
                         .sorted(Comparator.comparing(AttemptRecord::finished).reversed())
                         .limit(limit)
                         .toList(), this.io)
-                .thenApplyAsync(attempts -> attempts, this.mainThread);
+                // Unlike thenApplyAsync, this changes thread for a failure too.
+                .whenCompleteAsync((attempts, failure) -> { }, this.mainThread);
     }
 }

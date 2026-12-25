@@ -1,5 +1,7 @@
 package com.minecraftcitiesnetwork.exams.paper.economy;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -21,6 +23,8 @@ public final class VaultEconomyProvider implements EconomyProvider {
     private final Economy economy;
     private final Server server;
     private final Logger logger;
+    /** Fee accounts that refused their last fee, each warned about once. Main thread only. */
+    private final Set<String> refusing = new HashSet<>();
 
     /** @return null when no economy plugin registered with Vault. Call only when Vault is enabled. */
     public static @Nullable EconomyProvider find(@NotNull Server server, @NotNull Logger logger) {
@@ -37,6 +41,16 @@ public final class VaultEconomyProvider implements EconomyProvider {
     @Override
     public @NotNull String name() {
         return "Vault (" + this.economy.getName() + ")";
+    }
+
+    @Override
+    public @NotNull EconomyProvider reloaded(@NotNull String ownAccount) {
+        EconomyProvider registered = find(this.server, this.logger);
+        if (registered == null) {
+            this.logger.warning("No economy plugin is registered with Vault any more, so exam fees still go through " + name());
+            return this;
+        }
+        return registered;
     }
 
     @Override
@@ -58,13 +72,27 @@ public final class VaultEconomyProvider implements EconomyProvider {
         if (account == null) {
             return new PaymentResult.Success(null);
         }
-        EconomyResponse deposit = answered(() -> depositTo(account, amount));
-        if (!deposit.transactionSuccess()) {
-            // The account did not take it, so the player gets it back rather than paying for nothing.
+        EconomyResponse deposit;
+        try {
+            deposit = depositTo(account, amount);
+        } catch (RuntimeException | LinkageError ex) {
+            // Broken, rather than refusing: the player gets it back.
             putBack(() -> this.economy.depositPlayer(payer, amount), amount, player.toString(), memo);
-            return failed(deposit, "deposit to " + account);
+            return new PaymentResult.Failed("The deposit to " + account + " failed: " + ex);
         }
-        return new PaymentResult.Success(account);
+        if (deposit.transactionSuccess()) {
+            // So that refusing again is warned about again.
+            this.refusing.remove(account);
+            return new PaymentResult.Success(account);
+        }
+        // As in 1.x, the exam goes ahead. EssentialsX refuses a name until that player has joined.
+        if (this.refusing.add(account)) {
+            this.logger.warning("Vault refused the deposit to the fee account '" + account + "'"
+                    + (deposit.errorMessage == null ? "" : " (" + deposit.errorMessage + ")")
+                    + ", so its exam fees are taken from players and go to no account.");
+        }
+        // No account was paid, so a refund must not take it from this one.
+        return new PaymentResult.Success(null);
     }
 
     @Override

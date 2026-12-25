@@ -7,17 +7,17 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs an economy call on the thread its provider needs: the IO executor for Treasury, which does
- * database IO, and inline for Vault, whose providers expect the main thread. Called from the main
+ * Runs an economy call on the thread its provider needs: the payments executor for Treasury, which
+ * does database IO, and inline for Vault, whose providers expect the main thread. Called from the main
  * thread; the future completes on it.
  */
 public final class EconomyCalls {
 
-    private final Executor io;
+    private final Executor payments;
     private final UnfinishedWork unfinished;
 
-    public EconomyCalls(@NotNull Executor io, @NotNull UnfinishedWork unfinished) {
-        this.io = io;
+    public EconomyCalls(@NotNull Executor payments, @NotNull UnfinishedWork unfinished) {
+        this.payments = payments;
         this.unfinished = unfinished;
     }
 
@@ -32,6 +32,6 @@ public final class EconomyCalls {
                 return CompletableFuture.failedFuture(ex);
             }
         }
-        return this.unfinished.track(what, CompletableFuture.supplyAsync(call, this.io));
+        return this.unfinished.track(what, CompletableFuture.supplyAsync(call, this.payments));
     }
 }

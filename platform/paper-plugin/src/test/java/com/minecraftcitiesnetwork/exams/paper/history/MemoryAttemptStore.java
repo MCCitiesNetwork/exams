@@ -16,6 +16,9 @@ final class MemoryAttemptStore implements AttemptStore {
 
     @Override
     public synchronized @NotNull List<AttemptRecord> byPlayer(@NotNull UUID player, int limit) {
+        if (this.failReads) {
+            throw new IllegalStateException("database is down");
+        }
         return this.rows.stream()
                 .filter(row -> row.player().equals(player))
                 .sorted(Comparator.comparing(AttemptRecord::finished).reversed())
