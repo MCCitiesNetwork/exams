@@ -1,0 +1,161 @@
+# Written for the live-server tests; nothing here comes from a production exam. Each exam has one
+# behaviour to show. An answer reads "Right" or "Wrong ..." so a spec picks it by its text, however
+# it is shuffled.
+
+# Free, two questions in a fixed order, every answer counted.
+smoke:
+  meta:
+    name: "Smoke Test"
+    min_pass_score: 100
+    cost: 0
+  responses:
+    0: 1
+    1: 0
+  questions:
+    0:
+      question: "First question"
+      response:
+        0: "Wrong A"
+        1: "Right"
+    1:
+      question: "Second question"
+      response:
+        0: "Right"
+        1: "Wrong B"
+
+# Four questions, pass at 75: three right passes, two right fails.
+quarters:
+  meta:
+    name: "Quarters"
+    min_pass_score: 75
+  responses:
+    0: 0
+    1: 0
+    2: 0
+    3: 0
+  questions:
+    0:
+      question: "Q1"
+      response: { 0: "Right", 1: "Wrong" }
+    1:
+      question: "Q2"
+      response: { 0: "Right", 1: "Wrong" }
+    2:
+      question: "Q3"
+      response: { 0: "Right", 1: "Wrong" }
+    3:
+      question: "Q4"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A pass mark of 0 passes whatever is answered.
+anything-goes:
+  meta:
+    name: "Anything Goes"
+    min_pass_score: 0
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Any answer passes"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A second free exam, for a player who is already taking one.
+second:
+  meta:
+    name: "Second Exam"
+    min_pass_score: 100
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Only question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# The most answers a question has letters for, and a question with one answer.
+alphabet:
+  meta:
+    name: "Alphabet"
+    min_pass_score: 100
+  responses:
+    0: 25
+    1: 0
+  questions:
+    0:
+      question: "The last letter"
+      response:
+        0: "Wrong 1"
+        1: "Wrong 2"
+        2: "Wrong 3"
+        3: "Wrong 4"
+        4: "Wrong 5"
+        5: "Wrong 6"
+        6: "Wrong 7"
+        7: "Wrong 8"
+        8: "Wrong 9"
+        9: "Wrong 10"
+        10: "Wrong 11"
+        11: "Wrong 12"
+        12: "Wrong 13"
+        13: "Wrong 14"
+        14: "Wrong 15"
+        15: "Wrong 16"
+        16: "Wrong 17"
+        17: "Wrong 18"
+        18: "Wrong 19"
+        19: "Wrong 20"
+        20: "Wrong 21"
+        21: "Wrong 22"
+        22: "Wrong 23"
+        23: "Wrong 24"
+        24: "Wrong 25"
+        25: "Right"
+    1:
+      question: "Only one answer"
+      response:
+        0: "Right"
+
+# Text from the exam file is MiniMessage with no placeholders: tags format it, and command syntax
+# such as /find <item> shows as written. A broken tag shows the text raw.
+markup:
+  meta:
+    name: "<gold>Fancy <bold>Exam"
+    min_pass_score: 100
+  responses:
+    0: 0
+    1: 1
+  questions:
+    0:
+      question: "Which command finds an item? Use <red>/find</red>"
+      response:
+        0: "/find <item>"
+        1: "Wrong <prefix> <player>"
+    1:
+      question: "A broken <gold tag"
+      response:
+        0: "Wrong <unclosed"
+        1: "Right"
+
+# The player's own placeholders, in the name, the question and an answer. %exams_attempts_whoami%
+# needs PlaceholderAPI; a lone percent sign is only that.
+whoami:
+  meta:
+    name: "Exam of %player_name%"
+  responses:
+    0: 1
+  questions:
+    0:
+      question: "Are you 100% %player_name%? Attempts: %exams_attempts_whoami%"
+      response:
+        0: "Wrong %"
+        1: "I am %player_name%"
+
+# An id that is not one plain word.
+"driver's tést":
+  meta:
+    name: "Odd Id"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Odd id question"
+      response: { 0: "Right", 1: "Wrong" }

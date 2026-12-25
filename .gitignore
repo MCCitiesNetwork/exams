@@ -197,3 +197,5 @@ run
 
 # Local documentation
 docs/
+# Production data handed over for reference; never committed.
+*.tar.gz

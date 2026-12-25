@@ -1,0 +1,138 @@
+# Timing, pools, shuffling, cooldowns and prerequisites.
+
+# Four seconds to answer.
+timed:
+  meta:
+    name: "Timed"
+    min_pass_score: 100
+    time-limit-seconds: 4
+  responses:
+    0: 0
+    1: 0
+  questions:
+    0:
+      question: "Quickly"
+      response: { 0: "Right", 1: "Wrong" }
+    1:
+      question: "Again"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A time limit that reads in minutes.
+long-timed:
+  meta:
+    name: "Long Timed"
+    time-limit-seconds: 125
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Plenty of time"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Three of six questions each attempt, answers shuffled, the last question pinned.
+pooled:
+  meta:
+    name: "Pooled"
+    min_pass_score: 0
+    questions-per-attempt: 3
+    shuffle-answers: true
+  responses:
+    0: 0
+    1: 0
+    2: 0
+    3: 0
+    4: 0
+    5: 3
+  questions:
+    0:
+      question: "Pool 1"
+      response: { 0: "Right", 1: "Wrong a", 2: "Wrong b", 3: "Wrong c" }
+    1:
+      question: "Pool 2"
+      response: { 0: "Right", 1: "Wrong a", 2: "Wrong b", 3: "Wrong c" }
+    2:
+      question: "Pool 3"
+      response: { 0: "Right", 1: "Wrong a", 2: "Wrong b", 3: "Wrong c" }
+    3:
+      question: "Pool 4"
+      response: { 0: "Right", 1: "Wrong a", 2: "Wrong b", 3: "Wrong c" }
+    4:
+      question: "Pool 5"
+      response: { 0: "Right", 1: "Wrong a", 2: "Wrong b", 3: "Wrong c" }
+    5:
+      question: "Pool 6 pinned"
+      shuffle: false
+      response: { 0: "Wrong a", 1: "Wrong b", 2: "Wrong c", 3: "All of the above" }
+
+# Five seconds to wait after an attempt that does not pass.
+cooldown:
+  meta:
+    name: "Cooldown"
+    min_pass_score: 100
+    retake-cooldown-seconds: 5
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Cooldown question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A cooldown long enough to read in days.
+long-cooldown:
+  meta:
+    name: "Long Cooldown"
+    min_pass_score: 100
+    retake-cooldown-seconds: 200000
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Long cooldown question"
+      response: { 0: "Right", 1: "Wrong" }
+
+prereq-base:
+  meta:
+    name: "Base Exam"
+    min_pass_score: 100
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Base question"
+      response: { 0: "Right", 1: "Wrong" }
+
+prereq-other:
+  meta:
+    name: "Other Base"
+    min_pass_score: 100
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Other base question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Needs both bases passed.
+prereq-advanced:
+  meta:
+    name: "Advanced Exam"
+    min_pass_score: 100
+    need: [prereq-base, prereq-other]
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Advanced question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Needs an exam no file has: met only by its permission. Warned about at load.
+prereq-ghost:
+  meta:
+    name: "Ghost Prerequisite"
+    need: [ghost-exam]
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Ghost question"
+      response: { 0: "Right", 1: "Wrong" }

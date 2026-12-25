@@ -1,0 +1,77 @@
+# Shaped like the production exam files: snake_case keys, comments, odd spacing.
+  driver:
+    meta:
+      name: "Drivers Licence"
+      min_pass_score: 79
+      cost: 50
+      administrator: "GovEducation"
+      need:
+        - "basic"
+      predicates:
+        statistics:
+          # The statistic
+          statistic: "minecraft:PLAY_ONE_MINUTE"
+          # The error message for when a player cannot take the exam
+          error-message: "<red>You need to have %operator% %time_played% played</red>"
+          value: 432000
+          operator: GREATER_THAN
+        permission:
+          required-nodes:
+          # The nodes needed
+            - "dhs.exam.detective"
+            - "group.solicitor"
+          error-message: "<red>Please resign from one job by doing /quit <job>."          # trailing comment
+          inclusive: true
+    take_cmds:
+      - ""
+    pass_cmds:
+      - "lp user %player_name% parent add driver"
+      - "sync-player-details %player_name%"
+    responses:
+      0: 1
+      1: 5
+      2:  0
+    questions:
+      0:
+        question: "On which side of the road do you drive?"
+        response:
+          0: "Left"
+          1: "Right"
+      1:
+        question: "Pick the last one."
+        response:
+          0: "One"
+          1: "Two"
+          2: "Three"
+          3: "Four"
+          4: "All of the above"
+          5: "None of the above"
+      2:
+        question: "What is your name?"
+        response:
+          0: "%player_name%"
+          1: "Steve"
+  percent:
+    meta:
+      name: "Percent"
+      min_pass_score: 100.0%
+    responses:
+      0: 0
+    questions:
+      0:
+        question: "Yes?"
+        response:
+          0: "Yes"
+  offset:
+    # Question keys need not match response keys: 1.x paired them by position.
+    meta:
+      name: "Offset"
+      min_pass_score: 0
+    responses:
+      0: 1
+    questions:
+      1:
+        question: "Sworn to secrecy?"
+        response:
+          0: "Yes"
+          1: "No"

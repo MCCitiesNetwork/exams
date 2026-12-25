@@ -1,0 +1,162 @@
+# Exams that are skipped with a warning, each for one reason, beside one that still loads. Named
+# to sort last, so the duplicate below comes after the exam it copies.
+
+# A second exam called smoke: the first file's wins.
+smoke:
+  meta:
+    name: "Duplicate Smoke"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Duplicate"
+      response: { 0: "Right" }
+
+no-questions:
+  meta:
+    name: "No Questions"
+
+mismatched-responses:
+  meta:
+    name: "Mismatched"
+  responses:
+    0: 0
+    1: 0
+  questions:
+    0:
+      question: "Only one"
+      response: { 0: "Right" }
+
+answer-out-of-range:
+  meta:
+    name: "Out Of Range"
+  responses:
+    0: 5
+  questions:
+    0:
+      question: "Two answers"
+      response: { 0: "Right", 1: "Wrong" }
+
+bad-pass-score:
+  meta:
+    name: "Bad Pass Score"
+    min_pass_score: "most of them"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Bad score"
+      response: { 0: "Right" }
+
+cost-not-a-number:
+  meta:
+    name: "Cost Not A Number"
+    cost: "4,000"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Thousands"
+      response: { 0: "Right" }
+
+infinite-cost:
+  meta:
+    name: "Infinite Cost"
+    cost: .inf
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Infinite"
+      response: { 0: "Right" }
+
+time-limit-with-a-unit:
+  meta:
+    name: "Time Limit With A Unit"
+    time-limit-seconds: 10m
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Ten minutes"
+      response: { 0: "Right" }
+
+negative-cost:
+  meta:
+    name: "Negative Cost"
+    cost: -1
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Negative"
+      response: { 0: "Right" }
+
+too-many-per-attempt:
+  meta:
+    name: "Too Many"
+    questions-per-attempt: 3
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "One"
+      response: { 0: "Right" }
+
+negative-cooldown:
+  meta:
+    name: "Negative Cooldown"
+    retake-cooldown-seconds: -5
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Negative cooldown"
+      response: { 0: "Right" }
+
+negative-time-limit:
+  meta:
+    name: "Negative Time Limit"
+    time-limit-seconds: -5
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Negative time"
+      response: { 0: "Right" }
+
+no-question-text:
+  meta:
+    name: "No Question Text"
+  responses:
+    0: 0
+  questions:
+    0:
+      response: { 0: "Right" }
+
+twenty-seven-answers:
+  meta:
+    name: "Twenty Seven"
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Too many answers"
+      response: { 0: a, 1: b, 2: c, 3: d, 4: e, 5: f, 6: g, 7: h, 8: i, 9: j, 10: k, 11: l, 12: m,
+                  13: n, 14: o, 15: p, 16: q, 17: r, 18: s, 19: t, 20: u, 21: v, 22: w, 23: x, 24: y, 25: z, 26: aa }
+
+# Loads: the broken ones beside it do not take it down.
+survivor:
+  meta:
+    name: "Survivor"
+    min_pass_score: "50%"
+  responses:
+    0: 0
+    1: 0
+  questions:
+    0:
+      question: "Survivor 1"
+      response: { 0: "Right", 1: "Wrong" }
+    1:
+      question: "Survivor 2"
+      response: { 0: "Right", 1: "Wrong" }

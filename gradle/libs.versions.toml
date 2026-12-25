@@ -1,0 +1,65 @@
+[versions]
+java = "25"
+minecraft = "26.3"
+paper-api = "26.3.build.277-stable"
+annotations = "26.0.2"
+configurate = "4.2.0"
+plugin-infrastructure = "1.0.0-SNAPSHOT"
+mybatis = "3.5.19"
+sqlite-jdbc = "3.49.1.0"
+vault = "1.7.1"
+treasury-api = "2026.12.86.1-g9c46311ae0b2"
+luckperms-api = "5.5"
+placeholderapi = "2.11.6"
+floodgate = "2.2.5-SNAPSHOT"
+junit = "5.11.4"
+checkstyle = "14.3.0"
+shadow = "9.6.1"
+run-paper = "3.1.0"
+# MCCitiesNetwork's fork, whose bots speak 26.3. Its runner is the tag of the same version, in
+# platform/paper-plugin/src/test/e2e/package.json.
+plugwright = "3.1.0-SNAPSHOT"
+
+# Only for the live-server tests (./gradlew plugwrightTest). The Paper build is the one paper-api
+# names, addressed by its SHA-256; e2eDownloads fails and says what to change if they drift apart.
+e2e-paper-build = "277"
+e2e-paper-sha256 = "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425"
+# Each plugin's download is checked against its SHA-256, so a new version needs both. The -file entries are
+# the site's own ids for a version. Vault is 1.7.3: CurseForge names the file by its id alone.
+e2e-vault-file = "3007/470"
+e2e-vault-sha256 = "a6b5ed97f43a5cf5bbaf00a7c8cd23c5afc9bd003f849875af8b36e6cf77d01d"
+e2e-essentials = "2.22.0"
+e2e-essentials-file = "nY6VN1XH"
+e2e-essentials-sha256 = "bda4685105977fca2e209820a9f0ad24275bd103390a03236f38e59bfdac58e6"
+e2e-luckperms = "5.5.71"
+e2e-luckperms-file = "b0mk8uS6"
+e2e-luckperms-sha256 = "49cecb66fa1fd22a133039a490e9c1e5095a238e7cd66eb9d2a16fe6c897550d"
+e2e-placeholderapi = "2.12.3"
+e2e-placeholderapi-file = "pIvQcXW8"
+e2e-placeholderapi-sha256 = "fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437"
+e2e-floodgate = "2.2.5"
+e2e-floodgate-build = "143"
+e2e-floodgate-sha256 = "139e2cf7fbe5cc58f2533c1fc560395cbf1b7cd304667c6b19537e1486c628f1"
+# The live-server tests' Treasury database: the version Treasury's own tests use.
+e2e-mariadb = "11.7"
+
+[libraries]
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
+configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
+plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastructure", version.ref = "plugin-infrastructure" }
+mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+vault-api = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
+treasury-api = { module = "io.paradaux:treasury-api", version.ref = "treasury-api" }
+luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms-api" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
+floodgate-api = { module = "org.geysermc.floodgate:api", version.ref = "floodgate" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
+plugwright = { id = "com.minecraftcitiesnetwork.plugwright", version.ref = "plugwright" }

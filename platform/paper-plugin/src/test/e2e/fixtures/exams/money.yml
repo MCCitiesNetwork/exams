@@ -1,0 +1,129 @@
+# Fees. A fee is rounded half up to cents when the file is read.
+
+# Paid to no account: the fee leaves the player and goes nowhere.
+paid:
+  meta:
+    name: "Paid Exam"
+    min_pass_score: 100
+    cost: 100
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Paid question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Paid to a named account, refunded on /exams cancel.
+refundable:
+  meta:
+    name: "Refundable"
+    cost: 25.5
+    fee-account: e2e_bank
+    refund-on-cancel: true
+  responses:
+    0: 0
+    1: 0
+  questions:
+    0:
+      question: "Refundable 1"
+      response: { 0: "Right", 1: "Wrong" }
+    1:
+      question: "Refundable 2"
+      response: { 0: "Right", 1: "Wrong" }
+
+# 1.x's administrator key names the account; not refunded on cancel.
+kept-fee:
+  meta:
+    name: "Kept Fee"
+    cost: 10
+    administrator: e2e_bank
+  responses:
+    0: 0
+    1: 0
+  questions:
+    0:
+      question: "Kept 1"
+      response: { 0: "Right", 1: "Wrong" }
+    1:
+      question: "Kept 2"
+      response: { 0: "Right", 1: "Wrong" }
+
+# 12.345 rounds half up to 12.35.
+rounded:
+  meta:
+    name: "Rounded"
+    min_pass_score: 0
+    cost: 12.345
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Rounded question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# 0.004 rounds to nothing, so the exam is free.
+tiny:
+  meta:
+    name: "Tiny Fee"
+    min_pass_score: 0
+    cost: 0.004
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Tiny question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# More than a player starts with.
+expensive:
+  meta:
+    name: "Expensive"
+    cost: 1234567.89
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Expensive question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A timed, paid, refundable exam: a time-out is not a cancel, so it keeps the fee.
+paid-timed:
+  meta:
+    name: "Paid Timed"
+    cost: 5
+    refund-on-cancel: true
+    time-limit-seconds: 3
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Paid timed question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# A fee behind a requirement: nobody pays for an exam they cannot take.
+paid-gated:
+  meta:
+    name: "Paid Gated"
+    cost: 50
+    predicates:
+      permission:
+        required-nodes: [e2e.req.never]
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Paid gated question"
+      response: { 0: "Right", 1: "Wrong" }
+
+# Paid to an account the economy has never heard of.
+ghost-account:
+  meta:
+    name: "Ghost Account"
+    cost: 5
+    fee-account: e2e_ghost_bank
+  responses:
+    0: 0
+  questions:
+    0:
+      question: "Ghost account question"
+      response: { 0: "Right", 1: "Wrong" }

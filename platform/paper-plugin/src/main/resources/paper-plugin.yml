@@ -1,0 +1,60 @@
+name: Exams
+version: "${version}"
+main: com.minecraftcitiesnetwork.exams.paper.ExamsPlugin
+api-version: "26.3"
+description: Exams players take at blocks, with fees and rewards
+authors: [md5sha256, bronze]
+
+# Every integration is optional and loads first, so Exams can see it at enable.
+dependencies:
+  server:
+    Treasury:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    Vault:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    LuckPerms:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    PlaceholderAPI:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    floodgate:
+      required: false
+      load: BEFORE
+      join-classpath: true
+
+# Every permission is declared here with a description and a default.
+permissions:
+  exams.command.answer:
+    description: Answer the current question with /exams <letter>.
+    default: true
+  exams.command.list:
+    description: List the exams with /exams list.
+    default: true
+  exams.command.show:
+    description: Reopen the current question with /exams show.
+    default: true
+  exams.command.cancel:
+    description: Cancel the current exam with /exams cancel.
+    default: true
+  exams.command.history:
+    description: See your own recent attempts with /exams history.
+    default: true
+  exams.command.history.others:
+    description: See another player's recent attempts with /exams history <player>.
+    default: op
+  exams.command.create:
+    description: Make the block you look at start an exam with /exams create <exam>.
+    default: op
+  exams.command.remove:
+    description: Remove an exam block with /exams remove, or by breaking it.
+    default: op
+  exams.command.reload:
+    description: Reload the settings, messages and exams with /exams reload.
+    default: op

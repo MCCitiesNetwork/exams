@@ -1,0 +1,147 @@
+# Every sentence Exams sends, in MiniMessage. A new version's messages are listed in
+# defaults/messages.yml; any you lack are taken from there, so your file never has to be updated.
+#
+# Colours:  <green> happened  <red> did not  <yellow> a state  <gold> the exam or thing acted on
+#           <white> a live value or a command  <gray> a hint  <dark_gray> structure only
+# <prefix> is on lines that stand alone, not on rows inside a list. The currency symbol is
+# written here, next to <amount>.
+prefix: '<#00aaff><bold>EXAMS</bold> <dark_gray>»<reset>'
+
+common:
+  players-only: '<prefix> <red>Only players can do that.'
+  error: '<prefix> <red>Something went wrong. Please tell staff.'
+  usage: '<prefix> <yellow>Answer with <white>/exams <letter></white>. Also: <white>/exams show</white>, <white>/exams cancel</white>, <white>/exams list</white>, <white>/exams history</white>.'
+
+answer:
+  not-taking-exam: '<prefix> <red>You are not taking an exam.'
+  # <first>, <last>
+  no-such-answer: '<prefix> <red>This question takes the letters <white><first></white> to <white><last></white>.'
+
+start:
+  # <exam>
+  already-taking: '<prefix> <red>You are already taking <gold><exam></gold>. Finish or cancel it first.'
+  # <exams>
+  missing-prerequisites: '<prefix> <red>Pass these exams first: <gold><exams></gold>.'
+  prerequisite-separator: '<gray>, '
+  # <exam>, <time>
+  cooldown: '<prefix> <red>You can take <gold><exam></gold> again in <white><time></white>.'
+  records-loading: '<prefix> <yellow>Your exam records are still loading. Try again in a moment.'
+  payment-pending: '<prefix> <yellow>Your payment is still going through.'
+  # <amount>
+  not-enough-money: '<prefix> <red>You need <white>$<amount></white> to take this exam.'
+  payment-failed: '<prefix> <red>The payment did not go through, so the exam did not start.'
+  # <exam>, <amount>
+  paid: '<prefix> <green>You paid <white>$<amount></white> for <gold><exam></gold>.'
+  # <exam>, <time>
+  time-limit: '<prefix> <yellow>You have <white><time></white> to finish <gold><exam></gold>.'
+  cancelled-by-plugin: '<prefix> <red>The exam could not start.'
+
+requirement:
+  # Shown when an exam's requirement has no error-message of its own.
+  not-met: '<prefix> <red>You do not meet a requirement for this exam.'
+  # <placeholder>, <operator>, <required>, <actual>
+  placeholder-not-met: '<prefix> <red>Requirement not met: <placeholder> must be <operator> <required> (it is <actual>).'
+  misconfigured: '<prefix> <red>This exam is misconfigured. Please tell staff.'
+  unavailable: '<prefix> <red>A requirement of this exam cannot be checked right now. Please tell staff.'
+  operator:
+    greater-than: 'greater than'
+    equal: 'equal to'
+    less-than: 'less than'
+
+# How lengths of time read. <days>, <hours>, <minutes>, <seconds>
+duration:
+  days: '<days>d <hours>h <minutes>m'
+  hours: '<hours>h <minutes>m'
+  minutes: '<minutes>m <seconds>s'
+  seconds: '<seconds>s'
+
+result:
+  # <score> is a whole percentage
+  score: '<prefix> <yellow>Your score: <white><score>%</white>'
+  # <exam>
+  passed: '<prefix> <green>You passed <gold><exam></gold>!'
+  failed: '<prefix> <red>You did not pass <gold><exam></gold>.'
+  timed-out: '<prefix> <red>Time is up for <gold><exam></gold>.'
+
+cancel:
+  cancelled: '<prefix> <yellow>You cancelled the exam.'
+  # <amount>
+  refunded: '<prefix> <green>Your <white>$<amount></white> fee was refunded.'
+  not-refunded: '<prefix> <gray>The fee for this exam is not refunded.'
+  refund-failed: '<prefix> <red>The refund did not go through. Please tell staff.'
+
+# An attempt that was open when the server stopped, when its player is back.
+resume:
+  # <exam>, <number>, <count>
+  resumed: '<prefix> <yellow>The server restarted during <gold><exam></gold>. Carrying on at question <white><number></white> of <white><count></white>.'
+  # <exam>. A paid exam's refund follows, in the cancel messages' words.
+  exam-changed: '<prefix> <red><gold><exam></gold> was changed while the server was down, so your attempt was cancelled.'
+
+list:
+  header: '<prefix> <yellow>Exams:'
+  # <exam>, <amount>
+  row: '<dark_gray>- <gold><exam></gold> <gray>(<white>$<amount></white>)'
+  empty: '<prefix> <gray>There are no exams.'
+
+history:
+  # <player>
+  header: '<prefix> <yellow>Recent attempts by <white><player></white>:'
+  # <exam>, <date>, <outcome>, <score>
+  row: '<dark_gray>- <gold><exam></gold> <gray><date></gray> <outcome> <white><score>%</white>'
+  empty: '<prefix> <gray><white><player></white> has not attempted any exams.'
+  unknown-player: '<prefix> <red>No player called <white><player></white> has played here.'
+  outcome:
+    passed: '<green>passed'
+    failed: '<red>failed'
+    timed-out: '<red>timed out'
+    cancelled: '<gray>cancelled'
+    abandoned: '<gray>abandoned'
+    exam-changed: '<gray>exam changed'
+
+block:
+  # <exam>
+  created: '<prefix> <green>This block now starts <gold><exam></gold>.'
+  already-exists: '<prefix> <red>That block already starts an exam.'
+  # <distance>
+  no-block: '<prefix> <red>Look at a block within <white><distance></white> blocks.'
+  not-an-exam-block: '<prefix> <red>That block does not start an exam.'
+  removed: '<prefix> <green>The exam block was removed.'
+  # <exam>
+  unknown-exam: '<prefix> <red>There is no exam called <white><exam></white>.'
+  blocked: '<prefix> <red>Another plugin stopped that.'
+
+reload:
+  # <count>
+  done: '<prefix> <green>Reloaded <white><count></white> exams.'
+  failed: '<prefix> <red>The reload failed, so the previous settings stay. See the console.'
+
+# The question screen for Java players.
+dialog:
+  # <exam>, <index>, <count>
+  title: '<aqua><exam> <dark_gray>- <white>Question <index> / <count>'
+  # <question>
+  prompt: '<yellow><bold><question>'
+  answers-header: '<underlined><gold>Answers'
+  # <letter>, <answer>
+  choice: '<gold><bold><letter></bold> <dark_gray>» <white><answer>'
+  footer: '<yellow>Reopen this question with <gold>/exams show</gold>, or cancel with <gold>/exams cancel</gold>.'
+  # <time>
+  time-left: '<gray>Time left: <white><time>'
+  # <letter>
+  answer-button: '<yellow><letter>'
+  answer-tooltip: '<gray>Select this answer'
+  save-exit: '<gold>Save & Exit'
+  save-exit-tooltip: '<gray>Reopen this exam with /exams show.'
+
+# The question form for Bedrock players, with Floodgate. Bedrock cannot show underlined text, and
+# long bold lines get cut off.
+bedrock:
+  # <exam>, <index>, <count>. Bedrock shows one line of the title.
+  title: '<exam> <index>/<count>'
+  # <question>
+  prompt: '<yellow><question>'
+  # One answer button. <letter>, <answer>
+  button: '<letter> » <answer>'
+  # An answer listed in the form when they do not fit on the buttons. <letter>, <answer>
+  choice: '<gold><letter></gold> <dark_gray>»</dark_gray> <white><answer>'
+  footer: '<gray>Close this form to pause. Reopen it with /exams show'

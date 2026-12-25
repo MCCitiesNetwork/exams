@@ -1,0 +1,23 @@
+# Messages no live spec asserts, each with the reason. scripts/check-coverage.mjs fails on any
+# message of messages.yml that is neither asserted nor here, and on an entry here that is now
+# asserted or gone, so this list only shrinks by being right.
+
+# A bot speaks Java Edition only: Floodgate's Bedrock forms cannot be opened by one. Verified by
+# hand with a Bedrock client through Geyser (see TESTING.md).
+bedrock.title: Bedrock form, hand-verified
+bedrock.prompt: Bedrock form, hand-verified
+bedrock.button: Bedrock form, hand-verified
+bedrock.choice: Bedrock form, hand-verified
+bedrock.footer: Bedrock form, hand-verified
+
+# Only when an economy plugin refuses the withdrawal itself or throws, which neither EssentialsX nor
+# Treasury does on demand. ExamServiceTest covers it.
+start.payment-failed: the economy itself fails, unit only
+
+# Messages only one environment's specs can assert. They count as asserted only when that
+# environment ran; a matrix without it (treasury needs -PtreasuryRelease) does not fail on them.
+only-in:
+  treasury:
+    # Only Treasury takes a fee off the main thread, so only there can a second click land while
+    # the first is still paying.
+    - start.payment-pending

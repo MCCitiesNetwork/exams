@@ -1,0 +1,24 @@
+# The shape 1.x files have: questions numbered from 1 and responses from 0, paired by position;
+# a percent sign on the pass mark; empty command lists written as [""].
+legacy:
+  meta:
+    name: "Legacy Exam"
+    min_pass_score: "100.0%"
+    cost: 0
+  take_cmds: [""]
+  pass_cmds: [""]
+  responses:
+    0: 2
+    1: 0
+  questions:
+    1:
+      question: "Legacy first"
+      response:
+        0: "Wrong a"
+        1: "Wrong b"
+        2: "Right"
+    2:
+      question: "Legacy second"
+      response:
+        0: "Right"
+        1: "Wrong"
