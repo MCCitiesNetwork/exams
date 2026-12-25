@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 import org.bukkit.Bukkit;
 import org.bukkit.Statistic;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -88,6 +89,8 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
                                         .then(Commands.argument("exam", StringArgumentType.word())
                                                 .then(Commands.argument("count", IntegerArgumentType.integer(1, 1_000_000))
                                                         .executes(this::seed)))))
+                        .then(Commands.literal("target")
+                                .then(Commands.argument("player", StringArgumentType.word()).executes(this::target)))
                         .then(Commands.literal("block")
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
                                         .then(Commands.argument("y", IntegerArgumentType.integer())
@@ -198,6 +201,14 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
         int y = IntegerArgumentType.getInteger(context, "y");
         int z = IntegerArgumentType.getInteger(context, "z");
         say(context, "block " + x + "," + y + "," + z + " " + Bukkit.getWorlds().getFirst().getBlockAt(x, y, z).getType());
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** The block a player looks at, as the server has it now: what a command that takes that block would use. */
+    private int target(@NotNull CommandContext<CommandSourceStack> context) {
+        Player player = Bukkit.getPlayerExact(StringArgumentType.getString(context, "player"));
+        Block block = player == null ? null : player.getTargetBlockExact(5);
+        say(context, "target " + (block == null ? "none" : block.getX() + "," + block.getY() + "," + block.getZ()));
         return Command.SINGLE_SUCCESS;
     }
 

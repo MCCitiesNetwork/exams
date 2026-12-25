@@ -1,6 +1,7 @@
 import { poll, sleep } from '@plugwright/runner';
-import type { PlayerWrapper } from '@plugwright/runner';
+import type { PlayerWrapper, ServerWrapper } from '@plugwright/runner';
 import { Vec3 } from 'vec3';
+import { probe } from './console.js';
 
 /** The flat world's surface: the first air block above the grass. */
 export const GROUND = -60;
@@ -51,6 +52,19 @@ export async function standBefore(player: PlayerWrapper, block: { x: number; y: 
     await player.bot.waitForTicks(2);
 }
 
+/**
+ * Stands before a block and waits until the server has the bot looking at it, for a command that takes
+ * the block looked at. Paper queues a look for its next tick but runs a command as soon as it can, so in
+ * a slow tick the command overtakes the look sent before it. A click needs no such wait: it is queued too.
+ */
+export async function aimAt(player: PlayerWrapper, block: { x: number; y: number; z: number }): Promise<void> {
+    await standBefore(player, block);
+    const { serverWrapper } = player as unknown as { serverWrapper: ServerWrapper };
+    const expected = `target ${block.x},${block.y},${block.z}`;
+    await poll(async () => await probe(serverWrapper, `target ${player.username}`) === expected || undefined,
+        { message: `the server does not have the bot looking at ${block.x} ${block.y} ${block.z}` });
+}
+
 /** Waits until the bot sees this block as {@code name}, such as {@code stone} or {@code air}. */
 export async function blockIs(player: PlayerWrapper, at: { x: number; y: number; z: number }, name: string): Promise<void> {
     const seen = () => player.bot.blockAt(new Vec3(at.x, at.y, at.z))?.name;
@@ -83,6 +97,16 @@ export async function dig(player: PlayerWrapper, at: { x: number; y: number; z: 
 }
 
 /**
+ * Breaks a block in creative when the server may refuse, and the spec then uses the block. As a client does, it sends
+ * only the start: {@code bot.dig} also marks the block as air a moment later, over the server's word that it stayed.
+ */
+export async function digInCreative(player: PlayerWrapper, at: { x: number; y: number; z: number }): Promise<void> {
+    await standBefore(player, at);
+    const bot = player.bot as PlayerWrapper['bot'] & { _nextSequence(): number };
+    bot._client.write('block_dig', { status: 0, location: new Vec3(at.x, at.y, at.z), face: 1, sequence: bot._nextSequence() });
+}
+
+/**
  * Puts a stone at a lot, as an operator, and stands before it. The bot goes there first: a
  * /setblock in a chunk nobody has loaded fails, and the bot would then aim past the block.
  */
@@ -90,5 +114,5 @@ export async function placeStone(player: PlayerWrapper, at: { x: number; y: numb
     await goBefore(player, at);
     player.chat(`/setblock ${at.x} ${at.y} ${at.z} minecraft:stone`);
     await blockIs(player, at, 'stone');
-    await standBefore(player, at);
+    await aimAt(player, at);
 }

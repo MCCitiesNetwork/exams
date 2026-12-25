@@ -33,6 +33,8 @@ export function watchDialogsFromJoin(player: PlayerWrapper): void {
 /** Exams lets one click per player through every 500 ms; a spec waits out the window between its own. */
 const CLICK_WINDOW_MS = 600;
 const lastClick = new WeakMap<object, number>();
+/** From when to wait the window out: the last click, or the dialog that showed the server had handled it. */
+const windowFrom = new WeakMap<object, number>();
 
 /** Places a stone on a fresh lot and makes it start {@code examId}, as an operator does. */
 export async function examBlock(player: PlayerWrapper, examId: string, examName: string): Promise<Position> {
@@ -48,15 +50,23 @@ export async function examBlock(player: PlayerWrapper, examId: string, examName:
 /** Right-clicks an exam block, after the click window of the last one has passed. */
 export async function click(player: PlayerWrapper, at: Position): Promise<void> {
     await standBefore(player, at);
-    const wait = (lastClick.get(player.bot) ?? 0) + CLICK_WINDOW_MS - Date.now();
+    const wait = (windowFrom.get(player.bot) ?? 0) + CLICK_WINDOW_MS - Date.now();
     if (wait > 0) await sleep(wait);
     lastClick.set(player.bot, Date.now());
+    windowFrom.set(player.bot, Date.now());
     await rightClick(player, at);
 }
 
-/** Right-clicks an exam block and returns the question dialog it opens. */
-export function open(player: PlayerWrapper, at: Position): Promise<Dialog> {
-    return dialogAfter(player.bot, () => click(player, at), 8000);
+/**
+ * Right-clicks an exam block and returns the question dialog it opens. The bot goes there first, so the
+ * time allowed is the server's alone: forty bots wait many seconds for their teleports. The click window
+ * starts again at the dialog, as a slow tick can bring two clicks sent 600 ms apart within 500 ms of each other.
+ */
+export async function open(player: PlayerWrapper, at: Position): Promise<Dialog> {
+    await standBefore(player, at);
+    const dialog = await dialogAfter(player.bot, () => click(player, at), 8000);
+    windowFrom.set(player.bot, Date.now());
+    return dialog;
 }
 
 /** How long ago the bot last clicked: after {@link open}, how long the server took to show the dialog. */
