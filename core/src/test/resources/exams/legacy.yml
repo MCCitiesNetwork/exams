@@ -18,7 +18,7 @@
         permission:
           required-nodes:
           # The nodes needed
-            - "dhs.exam.detective"
+            - "example.job.detective"
             - "group.solicitor"
           error-message: "<red>Please resign from one job by doing /quit <job>."          # trailing comment
           inclusive: true
@@ -26,14 +26,14 @@
       - ""
     pass_cmds:
       - "lp user %player_name% parent add driver"
-      - "sync-player-details %player_name%"
+      - "say %player_name% passed"
     responses:
       0: 1
       1: 5
       2:  0
     questions:
       0:
-        question: "On which side of the road do you drive?"
+        question: "Pick the second one."
         response:
           0: "Left"
           1: "Right"
