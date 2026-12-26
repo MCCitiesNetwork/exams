@@ -107,6 +107,22 @@ test('a reload with another treasury-account sends fees there', async ({ player,
         });
 });
 
+/** The probe pays through Vault, as Exams 1.x did, so Treasury makes a SYSTEM account with the probe's name. */
+test('an account Treasury made for a plugin that paid through Vault is used, not made again', async ({ player, server, env }) => {
+    const at = await examBlock(player, 'paid', 'Paid Exam');
+    await probe(server, `vaultpay ${player.username!}`);
+    await loggedNow(server, `PROBE vaultpay ${player.username!} = SUCCESS`);
+    await amountBecomes(() => balance(server, 'vault:ExamsProbe'), -1, 'ExamsProbe');
+    const from = server.session.consoleLog.length;
+    await withReloaded(server, examsFile(env, 'config.yml'),
+        original => original!.replace(/^treasury-account:.*$/m, 'treasury-account: "ExamsProbe"'), async () => {
+            await click(player, at);
+            await expect(player).toHaveReceivedMessage(message('start.paid', { exam: 'Paid Exam', amount: '100.00' }));
+            await amountBecomes(() => balance(server, 'vault:ExamsProbe'), 99, 'ExamsProbe');
+        });
+    expect(server.session.consoleLog.slice(from).filter(line => line.includes('Created the Treasury account'))).toEqual([]);
+});
+
 test('a second click while the fee is still being taken says so, and charges once', async ({ player, server }) => {
     const at = await examBlock(player, 'paid', 'Paid Exam');
     await withHeldPayments(server, async () => {

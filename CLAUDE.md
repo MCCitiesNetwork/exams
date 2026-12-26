@@ -59,6 +59,9 @@ In `paper`: `config` (files), `economy` (Treasury, Vault), `reward` (LuckPerms),
   one is a lost pass. `HistoryService` adds what is not yet written to what it reads.
 - **A refund names the account `PaymentResult.Success.account()` gave for the charge**, never the exam's `fee-account`:
   the fee may have gone elsewhere. Treasury's is `#<account id>`, and `OpenAttempt.feeAccount` holds it.
+- **Exams' own Treasury account may be one Treasury made.** A plugin that pays through Vault gets a SYSTEM account with
+  its name, owned by `VAULT_ACCOUNT_OWNER`, and SYSTEM names are unique: servers that ran 1.x have an `Exams` account
+  already, so it is looked up under that owner too before one is created.
 - **A fee account Vault refuses does not stop the exam**, as in 1.x: the fee goes to no account, with one warning per
   account. One that throws does stop it, and the player is paid back.
 - **A message set to `''` is off**, so `ConfigFiles` fills in only keys that are missing (`mergeFrom` would

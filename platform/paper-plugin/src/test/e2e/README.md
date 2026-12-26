@@ -58,7 +58,7 @@ checksum. So is every plugin: its version, the site's id for it and its SHA-256 
 | `lib/dialogs.ts` | Reading and pressing Paper dialogs over the protocol, from homeland-security |
 | `fixtures/exams/` | Exam files written for the tests. Never production exams: those hold the answer keys |
 | `fixtures/server/` | `server.properties`: a flat, peaceful world |
-| `../../e2eProbe/` | ExamsProbe, a test-only plugin: cancels Exams' events, sets statistics, locks the database, holds up Treasury's payments, seeds attempts, reports ticks |
+| `../../e2eProbe/` | ExamsProbe, a test-only plugin: cancels Exams' events, sets statistics, locks the database, holds up Treasury's payments, pays through Vault, seeds attempts, reports ticks |
 | `generated/` | Servers, logs, coverage and `stress-report.json`. Git-ignored |
 
 ## Writing a spec

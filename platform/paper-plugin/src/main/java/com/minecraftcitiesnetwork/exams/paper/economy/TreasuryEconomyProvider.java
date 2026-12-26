@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,6 +28,12 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
 
     /** Treasury cannot look SYSTEM accounts up by name, so Exams owns its account under this id. No player has it. */
     static final UUID ACCOUNT_OWNER = UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8));
+    /**
+     * Owns the SYSTEM account Treasury makes for each plugin that pays through Vault, named after the plugin. Exams 1.x
+     * paid that way, and no two SYSTEM accounts share a name, so Exams uses that one rather than fail to make its own.
+     * Treasury's API does not name this id: it is VIRTUAL_TREASURY_INITIATOR in its TreasuryConstants.
+     */
+    static final UUID VAULT_ACCOUNT_OWNER = new UUID(0, 1);
     static final String PLUGIN_SYSTEM = "exams";
 
     private final TreasuryApi api;
@@ -45,10 +52,11 @@ public final class TreasuryEconomyProvider implements EconomyProvider {
         this.logger = logger;
     }
 
-    /** Finds Exams' SYSTEM account with this name, or creates it. Does Treasury IO. */
+    /** Finds the SYSTEM account with this name, Exams' own or the one Treasury made for it, or creates it. Does Treasury IO. */
     static @NotNull TreasuryEconomyProvider create(@NotNull TreasuryApi api, @NotNull String accountName,
                                                    @NotNull Logger logger) {
-        Account account = api.getAccountsByTypeAndOwner(AccountType.SYSTEM, ACCOUNT_OWNER).stream()
+        Account account = Stream.of(ACCOUNT_OWNER, VAULT_ACCOUNT_OWNER)
+                .flatMap(owner -> api.getAccountsByTypeAndOwner(AccountType.SYSTEM, owner).stream())
                 .filter(existing -> !existing.isArchived() && accountName.equals(existing.getDisplayName()))
                 .findFirst()
                 .orElse(null);

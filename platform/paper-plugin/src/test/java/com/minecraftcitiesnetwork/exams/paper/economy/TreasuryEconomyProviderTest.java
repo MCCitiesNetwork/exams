@@ -25,6 +25,8 @@ class TreasuryEconomyProviderTest {
     private final Map<String, Integer> government = new HashMap<>();
     /** Exams' own accounts, by name. */
     private final Map<String, Integer> system = new HashMap<>(Map.of("Exams", EXAMS));
+    /** Accounts Treasury made for plugins that paid through Vault, by name. */
+    private final Map<String, Integer> madeForVault = new HashMap<>();
     /** Each transfer, as "from > to". */
     private final List<String> transfers = new ArrayList<>();
     private final TreasuryApi api = (TreasuryApi) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -33,9 +35,13 @@ class TreasuryEconomyProviderTest {
                 case "getBalanceByAccountId" -> BigDecimal.valueOf(1000);
                 case "getGovernmentAccountByName" -> this.government.containsKey((String) arguments[0])
                         ? account(this.government.get((String) arguments[0])) : null;
-                case "getAccountsByTypeAndOwner" -> this.system.entrySet().stream()
+                case "getAccountsByTypeAndOwner" -> (TreasuryEconomyProvider.ACCOUNT_OWNER.equals(arguments[1])
+                        ? this.system : this.madeForVault).entrySet().stream()
                         .map(entry -> account(entry.getValue(), entry.getKey())).toList();
                 case "createAccount" -> {
+                    if (this.madeForVault.containsKey((String) arguments[2])) {
+                        throw new IllegalStateException("Duplicate entry '" + arguments[2] + "' for key 'uq_one_system_per_plugin'");
+                    }
                     this.system.put((String) arguments[2], 10 + this.system.size());
                     yield account(this.system.get((String) arguments[2]), (String) arguments[2]);
                 }
@@ -87,6 +93,15 @@ class TreasuryEconomyProviderTest {
         Assertions.assertEquals(new PaymentResult.Success("#11"), changed.charge(PLAYER, null, 50, "fee"));
         changed.refund(PLAYER, paid, 50, "refund");
         Assertions.assertEquals(List.of("1 > 2", "1 > 11", "2 > 1"), this.transfers);
+    }
+
+    @Test
+    void theAccountTreasuryMadeWhenExamsPaidThroughVaultIsUsed() {
+        this.system.clear();
+        this.madeForVault.put("Exams", 5);
+        TreasuryEconomyProvider created = TreasuryEconomyProvider.create(this.api, "Exams", quiet());
+        Assertions.assertEquals(new PaymentResult.Success("#5"), created.charge(PLAYER, null, 50, "fee"));
+        Assertions.assertEquals(Map.of(), this.system);
     }
 
     @Test
