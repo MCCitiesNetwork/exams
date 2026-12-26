@@ -2,7 +2,7 @@
 
 Paper plugin for Minecraft 26.3, Java 25. Players take multiple-choice exams by right-clicking an exam block, pay a fee
 to the exam's account, and on a pass get LuckPerms groups and permissions and run console commands. The repository is
-private.
+open to the public, so nothing from the live server belongs in it, in commits, issues or pull requests.
 
 ## Commands
 

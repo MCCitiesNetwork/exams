@@ -99,7 +99,7 @@ class ExamDefinitionParserTest {
                 .filter(Requirement.PermissionRequirement.class::isInstance)
                 .map(Requirement.PermissionRequirement.class::cast)
                 .findFirst().orElseThrow();
-        Assertions.assertEquals(Set.of("dhs.exam.detective", "group.solicitor"), permission.nodes());
+        Assertions.assertEquals(Set.of("example.job.detective", "group.solicitor"), permission.nodes());
         Assertions.assertTrue(permission.all());
         Assertions.assertEquals("<red>Please resign from one job by doing /quit <job>.", permission.message());
     }
