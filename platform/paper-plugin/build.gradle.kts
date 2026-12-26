@@ -240,6 +240,7 @@ dependencies {
     "e2eProbeCompileOnly"(libs.paper.api)
     "e2eProbeCompileOnly"(projects.api)
     "e2eProbeCompileOnly"(libs.treasury.api) { isTransitive = false }
+    "e2eProbeCompileOnly"(libs.vault.api) { isTransitive = false }
 }
 val e2eProbeJar = tasks.register<Jar>("e2eProbeJar") {
     description = "Builds the live-server tests' probe plugin."

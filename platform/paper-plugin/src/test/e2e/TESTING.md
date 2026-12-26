@@ -151,6 +151,7 @@ Environments: **V** vault, **B** bare, **F** floodgate, **T** treasury, **N** no
 | Treasury: a refund comes from the account paid, though its name now leads elsewhere | unit only | |
 | Cancelled by another plugin: refunded, and told so | money | V |
 | `reload` with another `treasury-account`: fees go there | treasury | T |
+| `treasury-account` names the account Treasury made when the plugin paid through Vault: used, none made | treasury | T |
 | `reload` looks fee accounts up again (Treasury refuses a government account with a known player's name, so no spec can) | unit only | |
 | Leaving a paid exam abandons it and keeps the fee | money | V |
 | A payment that hangs holds up no database work | treasury | T |

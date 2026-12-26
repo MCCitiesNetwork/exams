@@ -92,6 +92,8 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
                         .then(Commands.literal("balance")
                                 .then(Commands.argument("holder", StringArgumentType.greedyString())
                                         .executes(this::balance)))
+                        .then(Commands.literal("vaultpay")
+                                .then(Commands.argument("player", StringArgumentType.word()).executes(this::vaultPay)))
                         .then(Commands.literal("seed")
                                 .then(Commands.argument("player", StringArgumentType.word())
                                         .then(Commands.argument("exam", StringArgumentType.word())
@@ -234,6 +236,20 @@ public final class ExamsProbe extends JavaPlugin implements Listener {
             }
         });
         say(context, "balance " + holder);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Pays a player 1 through Vault, logged once done: the first such payment makes Treasury open an account named after this plugin. */
+    private int vaultPay(@NotNull CommandContext<CommandSourceStack> context) {
+        String player = StringArgumentType.getString(context, "player");
+        Thread.ofPlatform().name("ExamsProbe vaultpay").start(() -> {
+            try {
+                say(null, "vaultpay " + player + " = " + VaultPayment.pay(player));
+            } catch (RuntimeException | LinkageError ex) {
+                say(null, "vaultpay " + player + " failed " + ex);
+            }
+        });
+        say(context, "vaultpay " + player);
         return Command.SINGLE_SUCCESS;
     }
 

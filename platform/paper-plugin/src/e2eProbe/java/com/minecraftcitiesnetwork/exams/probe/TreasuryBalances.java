@@ -24,8 +24,9 @@ final class TreasuryBalances {
     /**
      * Blocks on Treasury's database; call it off the main thread.
      *
-     * @param holder a player's name, {@code gov:<name>} for a government account, or
-     *     {@code exams:<name>} for one of Exams' own
+     * @param holder a player's name, {@code gov:<name>} for a government account,
+     *     {@code exams:<name>} for one of Exams' own, or {@code vault:<name>} for one Treasury made
+     *     for a plugin that paid through Vault
      * @return null when Treasury or the account is missing
      */
     static @Nullable BigDecimal balance(@NotNull String holder) {
@@ -38,12 +39,17 @@ final class TreasuryBalances {
         if (holder.startsWith("gov:")) {
             account = api.getGovernmentAccountByName(holder.substring("gov:".length()));
         } else if (holder.startsWith("exams:")) {
-            UUID owner = UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8));
-            account = api.getAccountsByTypeAndOwner(AccountType.SYSTEM, owner).stream()
-                    .filter(own -> holder.substring("exams:".length()).equals(own.getDisplayName())).findFirst().orElse(null);
+            account = system(api, UUID.nameUUIDFromBytes("exams:fees".getBytes(StandardCharsets.UTF_8)), holder.substring("exams:".length()));
+        } else if (holder.startsWith("vault:")) {
+            account = system(api, new UUID(0, 1), holder.substring("vault:".length()));
         } else {
             account = api.resolveOrCreatePersonal(Bukkit.getOfflinePlayer(holder).getUniqueId());
         }
         return account == null ? null : api.getBalanceByAccountId(account.getAccountId());
+    }
+
+    private static @Nullable Account system(@NotNull TreasuryApi api, @NotNull UUID owner, @NotNull String name) {
+        return api.getAccountsByTypeAndOwner(AccountType.SYSTEM, owner).stream()
+                .filter(account -> name.equals(account.getDisplayName())).findFirst().orElse(null);
     }
 }

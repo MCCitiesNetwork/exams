@@ -10,6 +10,10 @@ dependencies:
       required: false
       load: BEFORE
       join-classpath: true
+    Vault:
+      required: false
+      load: BEFORE
+      join-classpath: true
     Treasury:
       required: false
       load: BEFORE
